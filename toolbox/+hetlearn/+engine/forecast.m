@@ -109,8 +109,12 @@ for k = 1:numel(hz)
     [s, d, stepInfo] = hetlearn.engine.step(m, d, t, C(k));
     ev = [ev, stepInfo.events]; %#ok<AGROW>   % 'explosive' when the backward system was used (DESIGN 11)
     % (4) store and read the forecasts made in t
-    for i = 1:numel(names)
-        d.(names{i})(t) = s.(names{i})(t);
+    if stepInfo.fast
+        d = s;                          % s = d with every variable and shock at t set
+    else
+        for i = 1:numel(names)
+            d.(names{i})(t) = s.(names{i})(t);
+        end
     end
     getVal = @(name, j) d.(name)(t + j);
     if isNT
