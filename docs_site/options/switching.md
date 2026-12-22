@@ -107,6 +107,23 @@ L.n2(qq(2022, 2))              % 0.591, computed at the end of 2022Q2
 In modes other than `'switching'`, `n1` and `n2` are still computed as a diagnostic; the
 model uses the fixed shares.
 
+## In the project
+
+Both parameters change how far and how fast the learners' share moves. The figure compares the baseline
+with a weaker intensity of choice and with a longer memory, over the data to 2022Q2 and the zero-shock
+forecast of Application 1.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Learners' share under other switching parameters**</figcaption>
+<div class="hl-chart" data-chart="switching"></div>
+<p class="hl-figure__note" markdown>The baseline is the same in both panels. The scenarios are `v5_chi050` and `v5_omega095`.</p>
+</figure>
+
+In the baseline the share swings by more than ten percentage points around the inflation surge. With an
+intensity of 0.5 agents respond much less to the same errors and the share stays near one half. A longer
+memory averages over more quarters and smooths the share. In both cases fewer agents become learners after
+the peak, and inflation comes down somewhat faster ([Application 1](../applications/app1-peak.md)).
+
 ## With zero future shocks
 
 With no shocks over the forecast, both types' errors shrink and both fitness measures decay
