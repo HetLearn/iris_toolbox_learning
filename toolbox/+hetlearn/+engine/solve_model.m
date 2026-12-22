@@ -51,7 +51,7 @@ function [m, ok, msg, si] = solve_model(m, spec)
 msg = '';
 if isfield(spec, 'sstate') && ~isempty(spec.sstate)
     if ischar(spec.sstate) || isstring(spec.sstate)
-        m = feval(char(spec.sstate), m);
+        m = hetlearn.util.call_in(spec.folder, spec.sstate, m);
     else
         m = spec.sstate(m);
     end
@@ -110,27 +110,12 @@ if noLeads
         bw.flag = msg;
         si.backward = true;
         si.maxroot = bw.maxroot;
-        m = store_backward(m, bw);
+        u.hetlearn_backward = bw;
+        m = userdata(m, u);
         ok = true;
         msg = sprintf('%s; backward system used, largest abs root %.6g', msg, bw.maxroot);
     else
         msg = sprintf('%s; no backward system (%s)', msg, bw.reason);
     end
 end
-end
-
-
-function m = store_backward(m, bw)
-u = userdata(m);
-if isempty(bw)
-    if isstruct(u) && isfield(u, 'hetlearn_backward')
-        m = userdata(m, rmfield(u, 'hetlearn_backward'));
-    end
-    return
-end
-if ~isstruct(u)
-    u = struct();
-end
-u.hetlearn_backward = bw;
-m = userdata(m, u);
 end
