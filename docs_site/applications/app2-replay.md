@@ -1,11 +1,30 @@
 # Application 2: replay of the RE-smoothed shocks
 
-**Question.** The rational expectations (RE) smoother says which shocks hit the economy in
-2022Q3-2026Q2. Feed those same shocks, quarter by quarter, into the economy with learners. How
-far does the result move from what actually happened?
+The smoother of the rational expectations (RE) model says which shocks hit the US economy between
+2022Q3 and 2026Q2. What happens when the same shocks, quarter by quarter, hit an economy with learners?
+{ .lead }
 
-Under RE the replay must give back the data exactly: that is a check on the machinery. Under
-learning the same shocks meet different expectations, so the paths differ.
+Under rational expectations the replay must give back the data, because the shocks were estimated with
+that model. This is a check on the machinery. With learners the same shocks meet different expectations,
+and the result is a different history.
+
+## Results
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 1.** The shocks of 2022Q3-2026Q2 replayed in both economies</figcaption>
+<div class="hl-chart" data-chart="replay"></div>
+<p class="hl-figure__note" markdown>The replay under rational expectations lies on top of the data.</p>
+</figure>
+
+The RE replay reproduces all seven observables to numerical precision. In the learning economy inflation
+comes down later and stays above the data in every quarter: it averages 4.64% over the four years against
+3.21% in the data. The gap opens at once, peaks at 2.8 percentage points in 2022Q4, and is
+concentrated in the first year. The policy rate follows inflation up, by nearly two percentage points in
+2023.
+
+The shocks that bring inflation down under rational expectations are therefore not enough when learners
+extrapolate the surge. If learners are part of the economy, the shocks that produced the data must have
+been different ones. [Application 6](app6-history.md) backs them out with the learning model.
 
 ## Scenario files
 
@@ -35,23 +54,6 @@ simulation with the beliefs and shares of that quarter.
 ```matlab
 run_applications('app2')
 ```
-
-## Results
-
-| | RE replay | Learning replay | Data |
-|---|---:|---:|---:|
-| Average inflation 2022Q3-2026Q2 (%) | 3.21 | 4.64 | 3.21 |
-
-The RE replay `a2_re` reproduces all seven observables to 5.9e-13. The learning replay misses
-the data: the root-mean-square gap is 1.62 percentage points (pp) for inflation, 1.22 pp for
-the policy rate, 0.83 pp for output growth and 0.71 pp for consumption growth. Most of the miss
-is in the first year. The inflation gap is +2.60 pp in 2022Q3 and peaks at +2.81 pp in 2022Q4;
-62% of the squared inflation gap falls in 2022Q3-2023Q2, and after 2023Q2 the largest gap is
-1.79 pp.
-
-The shocks that bring inflation down under RE are not enough when learners extrapolate the
-peak. To match the data with learners in the economy, the shocks themselves must differ;
-[Application 6](app6-history.md) backs them out with the learning model.
 
 ## Variations
 
