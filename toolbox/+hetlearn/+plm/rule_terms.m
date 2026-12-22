@@ -130,7 +130,13 @@ lags = [R.terms(strcmp({R.terms.kind}, 'var')).lag];
 if ~isempty(lags)
     R.maxlag = max(lags);
 end
-check_linear(R, where, ID);
+const = NaN(1, max(1, numel(R.terms)));          % the constants of params held at their values
+for j = 1:numel(R.terms)
+    if strcmp(R.terms(j).kind, 'param')
+        const(j) = R.param_values.(R.terms(j).name);
+    end
+end
+hetlearn.plm.check_linear(R.mexpr, const, where, ID);
 end
 
 
@@ -194,38 +200,4 @@ end
 function [txt, mx] = put(txt, mx, t, j)
 txt{end+1} = t;
 mx{end+1} = sprintf('v(%d)', j);
-end
-
-
-function check_linear(R, where, ID)
-% the rule must be affine in its data terms, the constants held at their values (an IRIS linear model
-% would linearise it silently)
-try
-    f = str2func(['@(v) ' R.mexpr]);
-    nT = max(1, numel(R.terms));
-    isP = false(nT, 1);
-    v0 = zeros(nT, 1);
-    for j = 1:numel(R.terms)
-        if strcmp(R.terms(j).kind, 'param')
-            isP(j) = true;
-            v0(j) = R.param_values.(R.terms(j).name);
-        end
-    end
-    rs = RandStream('mt19937ar', 'Seed', 20261020);
-    a = (rand(rs, nT, 1) + 0.5) .* ~isP;
-    b = (rand(rs, nT, 1) - 1.5) .* ~isP;
-    f0 = f(v0);
-    fa = f(v0 + a);
-    fb = f(v0 + b);
-    fab = f(v0 + a + 2 * b);
-catch err
-    error(ID, '%s is not a valid expression: %s', where, err.message);
-end
-if ~(isscalar(f0) && isfinite(f0) && isfinite(fa) && isfinite(fb) && isfinite(fab))
-    error(ID, '%s does not evaluate to a finite number.', where);
-end
-d = abs((fab - f0) - ((fa - f0) + 2 * (fb - f0)));
-if d > 1e-9 * max([1, abs(fa), abs(fb), abs(fab)])
-    error(ID, '%s is not linear in its terms (products or quotients of terms are not allowed).', where);
-end
 end
