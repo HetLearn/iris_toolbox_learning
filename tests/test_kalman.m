@@ -24,8 +24,8 @@ function R = test_kalman(part)
 %   K4 expectations.re_info = 'current' with the a1_learn settings of the test calibration
 %      (constant gain 0.0585, chi 0.51, memory 0.6, facility 'plm_alm', swX1 parameters),
 %      'stochastic' start, 1965Q1-2026Q2: l_t, the log likelihood from 1966Q1, beliefs,
-%      shares, model shares, forecasts and facility events = hlest.loglik_learn at the same
-%      parameters (estimation/, read only; < 1e-8)
+%      shares, model shares, forecasts and facility events = those of an implementation written
+%      for this model only, at the same parameters (tests/reference/kalman_independent.mat; < 1e-8)
 %   K5 outputs: the forecast starts from the filtered state at the origin (res.paths
 %      at the origin, lags included, = res.kalman.a_origin, exact; <x>_exp1_BR to 1e-12,
 %      since res.paths holds the learners' recorded forecasts there); res.kalman fields;
@@ -188,65 +188,40 @@ catch err
     R = add(R, nm, false, err.message);
 end
 
-% ---- K4: = hlest.loglik_learn (re_info 'current', a1_learn settings) ------------------------------
-nm = 'kalman K4: re_info current, a1_learn settings, stochastic start = hlest.loglik_learn at the same parameters (< 1e-8)';
+% ---- K4: = an independent implementation (re_info 'current', a1_learn settings) --------------------
+nm = 'kalman K4: re_info current, a1_learn settings, stochastic start = an independent implementation at the same parameters (< 1e-8)';
 try
-    est = fullfile(fileparts(here), 'estimation');
-    addpath(est);
-    cl = onCleanup(@() rmpath(est));
-    pb = hlest.problem('learn');                 % a1_learn under the test master_options
-    x0 = pb.tab.x0;
-    [ll, out] = hlest.loglik_learn(pb, x0, 'paths', true);
+    L = load(fullfile(here, 'reference', 'kalman_independent.mat'));
+    ref = L.ref;
     c = kalman_cfg(a1_learn(), 'tk_k4', qq(2026, 2), 'stochastic');
     c.expectations.re_info = 'current';
     c.gain.rule = 'constant';
-    c.gain.value = x0(pb.ig);
-    c.switching.memory = x0(pb.iom);
-    c.switching.intensity = x0(pb.ichi);
+    c.gain.value = ref.gain;
+    c.switching.memory = ref.memory;
+    c.switching.intensity = ref.intensity;
     c.projection.facility = 'plm_alm';
+    c.param_values = ref.params;                  % the 36 parameters that the reference was computed at
     r4 = run(c);
     K = r4.kalman;
-    % the same parameters: the 36 estimated SW07 entries in the run's model
-    P = hlest.theta_struct(pb, x0);
-    [mR, ~] = hetlearn.load_model(spec, hetlearn.load_options(c));
-    pm = get(mR, 'parameters');
-    sd = get(mR, 'std');
-    dp = 0;
-    for j = 1:pb.nstruct
-        g = pb.tab.target{j};
-        if isfield(pm, g)
-            dp = max(dp, abs(pm.(g) - P.(g)));
-        else
-            dp = max(dp, abs(sd.(g) - P.(g)));
-        end
-    end
-    assert(isequal(round(100*double(K.dates)), round(100*pb.dates)), 'filter dates differ');
-    dl = max(abs(K.llt - out.llt));
-    dL = abs(K.loglik - ll);
-    td = qq(1966, 1):qq(2026, 2);
-    idx = pb.t0:pb.nT;
+    assert(isequal(round(100*double(K.dates)), round(100*ref.dates)), 'filter dates differ');
+    dl = max(abs(K.llt - ref.llt));
+    dL = abs(K.loglik - ref.loglik);
+    td = qq(ref.first(1), ref.first(2)):qq(ref.last(1), ref.last(2));
     Lg = r4.learning.pinf;
     cmp = @(a, b) max(abs(reshape(a, 1, []) - reshape(b, 1, [])));
-    d = [cmp(Lg.alpha_pinf(td), out.phi(1, idx)), cmp(Lg.beta_pinf(td), out.phi(2, idx)), cmp(Lg.n1(td), out.n1(idx)), ...
-        cmp(Lg.n1_model(td), out.n1m(idx)), cmp(Lg.fRE(td), out.fRE(idx)), cmp(Lg.fBR(td), out.fBR(idx))];
+    d = [cmp(Lg.alpha_pinf(td), ref.alpha), cmp(Lg.beta_pinf(td), ref.beta), cmp(Lg.n1(td), ref.n1), ...
+        cmp(Lg.n1_model(td), ref.n1_model), cmp(Lg.fRE(td), ref.fRE), cmp(Lg.fBR(td), ref.fBR)];
     evE = {};
     if ~isempty(r4.events)
         keep = ismember(r4.events.type, {'projection_plm', 'projection_alm', 'projection_alm_shares'});
         evE = reshape(sort(r4.events.date(keep)), 1, []);
     end
-    evL = {};
-    for q = 1:size(out.events, 2)
-        if out.events(2, q) <= 3
-            evL{end+1} = char(dat2str(qq(1965, 1) + out.events(1, q) - 1)); %#ok<AGROW>
-        end
-    end
-    evL = sort(evL);
-    evOk = isequal(evE, evL);
-    fprintf(['KALMAN-K4 | parameters max diff %.2g; l_t max diff %.3g; log lik 1966Q1-2026Q2 kalman %.8f, loglik_learn ' ...
-        '%.8f (diff %.3g); alpha %.2g beta %.2g n1 %.2g n1_model %.2g fRE %.2g fBR %.2g; events kalman {%s} ' ...
-        'loglik_learn {%s}\n'], dp, dl, K.loglik, ll, dL, d, strjoin(evE, ','), strjoin(evL, ','));
-    R = add(R, nm, dp == 0 && dl < 1e-8 && dL < 1e-7 && all(d < 1e-8) && evOk && strcmp(out.status, 'ok'), ...
-        sprintf('l_t %.3g, log lik %.10g vs %.10g (diff %.3g), paths max %.3g, events equal %d (%d)', dl, K.loglik, ll, ...
+    evOk = isequal(evE, reshape(ref.events, 1, []));
+    fprintf(['KALMAN-K4 | l_t max diff %.3g; log lik 1966Q1-2026Q2 %.8f, reference %.8f (diff %.3g); alpha %.2g beta %.2g ' ...
+        'n1 %.2g n1_model %.2g fRE %.2g fBR %.2g; events {%s}, reference {%s}\n'], dl, K.loglik, ref.loglik, dL, d, ...
+        strjoin(evE, ','), strjoin(ref.events, ','));
+    R = add(R, nm, dl < 1e-8 && dL < 1e-7 && all(d < 1e-8) && evOk, ...
+        sprintf('l_t %.3g, log lik %.10g vs %.10g (diff %.3g), paths max %.3g, events equal %d (%d)', dl, K.loglik, ref.loglik, ...
         dL, max(d), evOk, numel(evE)));
 catch err
     R = add(R, nm, false, getReport(err, 'basic'));
