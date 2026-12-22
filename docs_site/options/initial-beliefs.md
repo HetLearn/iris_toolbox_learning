@@ -42,10 +42,11 @@ cfg.beliefs.init.method = 'training_ols';
 cfg.beliefs.init.training_range = [qq(1966, 1), qq(1984, 4)];
 res = hetlearn.run(cfg, 'save', false);
 
-% Imposed starting beliefs: perceived mean 0.1/(1 - 0.8) = 0.5% a quarter (2% a year)
+% Imposed starting beliefs. pinf is a deviation from the steady state (0.818% a quarter), so a perceived
+% mean of 2% a year (0.5% a quarter) needs alpha = (0.5 - 0.818)*(1 - 0.8) = -0.064
 cfg = a1_learn(); cfg.id = 'a1_init_user';
 cfg.beliefs.init.method = 'user';
-cfg.beliefs.init.values.pinf = struct('alpha', 0.1, 'beta', 0.8);
+cfg.beliefs.init.values.pinf = struct('alpha', -0.064, 'beta', 0.8);
 res = hetlearn.run(cfg, 'save', false);
 
 % Only the moment matrix (Kostyshyna, Ozden and Zhang's R0 = 0.001*I)
@@ -69,7 +70,7 @@ way to ask "what if the learners believed this in 2022Q2":
 cfg = a1_learn(); cfg.id = 'a1_whatif_beliefs';
 cfg.history.learn = false;
 cfg.beliefs.init.method = 'user';
-cfg.beliefs.init.values.pinf = struct('alpha', 0.1, 'beta', 0.8);   % perceived mean of 2% a year
+cfg.beliefs.init.values.pinf = struct('alpha', -0.064, 'beta', 0.8);   % perceived mean of 2% a year
 cfg.shares.init_n2 = 0.5;
 res = hetlearn.run(cfg, 'save', false);
 ```
