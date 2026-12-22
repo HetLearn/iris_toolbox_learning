@@ -90,8 +90,24 @@ Each of them runs with `hetlearn.run(cfg)`.
 
 ## In the project
 
-Model variant 2 runs Application 1 with each PLM in the Smets and Wouters (2007) model (SW07).
-Averages over 2022Q3-2026Q2:
+The learners' model is the choice that matters most for the forecast of
+[Application 1](../applications/app1-peak.md). Five alternatives to the baseline AR(1) are run in the Smets
+and Wouters (2007) model (SW07), each from the same 2022Q2 peak and without further shocks.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Inflation from the 2022Q2 peak under different learners' models**</figcaption>
+<div class="hl-chart" data-chart="plm"></div>
+<p class="hl-figure__note" markdown>The two reference paths, rational expectations and the baseline AR(1), are the same in every panel.</p>
+</figure>
+
+Learners who look only at past inflation (the two AR(1) rules and the AR(2)) extrapolate the surge, and
+inflation comes down slowly. Learners who also look at the output gap and the policy rate do so for only
+two or three quarters. Then the negative output gap and the higher rate enter their forecasts, and
+inflation drops quickly, below the rational expectations path. Its four-year average is therefore close to
+the one under rational expectations although the path is not. With all twelve forward-looking variables in
+the model, inflation declines smoothly between the two reference paths for about two years.
+
+<div class="numbers" markdown>
 
 | PLM for inflation | Scenario | Inflation (%) | Rate (%) | Output growth (%) | Share 2022Q2 | Peak share | Largest root 2022Q2 | Mean root 1966-2022 |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
@@ -103,13 +119,8 @@ Averages over 2022Q3-2026Q2:
 | VAR(1) in \(\pi, x, r\) | `v2_var3` | 2.57 | 4.53 | 3.77 | 0.598 | 0.659 | 1.030 | 0.953 |
 | VAR(1) in 12 variables | `v2_var12` | 3.19 | 5.09 | 3.46 | 0.611 | 0.618 | 1.004 | 0.998 |
 
-![Perceived laws of motion](../assets/figures/fig_plm.png){ .figure }
+</div>
 
-*Inflation, the learners' share and the largest root of the PLM, four PLMs; the reference line
-marks a root of 1.*
-
-Every PLM has a largest root at or above 1 at the 2022Q2 origin, so none has a finite
-perceived mean there. PLMs that include the output gap and the policy rate (`v2_reg`,
-`v2_var3`) bring inflation down about as fast as RE; AR PLMs, which see only past inflation,
-keep it higher for longer. The VAR learners perceive inflation as close to a unit root over the
-whole history (mean root 0.95-1.00). No projection-facility event occurs in any of these runs.
+Averages are over 2022Q3-2026Q2, in percent. Every PLM has a largest root at or above one at the 2022Q2
+origin, so none has a finite perceived mean there. The VAR learners perceive inflation as close to a unit
+root over the whole history. No projection-facility event occurs in any of these runs.
