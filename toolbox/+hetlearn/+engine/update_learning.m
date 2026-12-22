@@ -35,7 +35,8 @@ function [S, out, ev] = update_learning(ctx, S, t, getVal, fRE, fBR, first, A)
 %          check kept them, the model shares in force in t+1 (read by
 %          hetlearn.engine.shares_for_mode)
 %     out  struct: .FE_RE.<x>, .FE_BR.<x> own squared errors (x_t - f_{t-1})^2
-%          (NaN if first); .gain.<target> gain used (NaN if no update);
+%          (NaN if first); .gain.<target> gain of the RLS candidate, whether or
+%          not the projection facility kept it (NaN if there was none);
 %          .alm = r of hetlearn.engine.facility('alm', ...) (.checked,
 %          .skipped, .reverted, .pv, .m = the model solved with the beliefs
 %          and shares in force in t+1, .n_solve, .time)
@@ -373,7 +374,7 @@ for j = 1:numel(nt.types)
     gk = ty.gain;
     rule = ['hetlearn.gain.' gk.rule];
     if ~isfield(S, 'gain') || ~isfield(S.gain, k) || isempty(S.gain.(k))
-        S.gain.(k) = feval(rule, 'init', ty.sys, intersect(ty.vars, ty.sys.targets, 'stable'), gk);
+        S.gain.(k) = feval(rule, 'init', ty.sys, ty.gain_vars, gk);
     end
     errs = struct('t', t, 'first', logical(first), 'targets', {tgs}, 'rls', rls, ...
         'forecast', fk, 'fe_hist', fh, 'phi_hist', ph);
