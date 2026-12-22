@@ -4,10 +4,11 @@ HetLearn is a MATLAB toolbox on IRIS 20230622 (MATLAB R2025a) for forecasts and 
 two kinds of agents: rational-expectations (RE) agents and adaptive learners, who forecast with a
 perceived law of motion (PLM) updated by recursive least squares (RLS) and whose population shares
 switch on past forecast errors, after Özden (2025, International Journal of Central Banking (IJCB)
-21(1)). This guide covers the project's model packages and scenario tree, where each assumption
-lives, the checks every option is subject to, the outputs and the project runner.
+21(1)). It also estimates the parameters of such models. This guide covers the project's model
+packages and scenario tree, where each assumption lives, the checks every option is subject to, the
+outputs, the project runner and the estimation (section 8).
 
-This version describes the toolbox as of 23 October 2026.
+This version describes the toolbox as of 22 December 2026.
 
 The website, <https://hetlearn.github.io/iris_toolbox_learning/> (source in `docs_site/`), is the
 introduction: installation, quick start, the Application 1 tutorial, the applications, one page
@@ -32,20 +33,19 @@ The README gives the short layout; this table adds who writes each file.
 | `config/master_options.m` | Project-wide option values: the project baseline (the `o.*` lines; 1.4) and commented knobs below them | By hand |
 | `scenarios/sw07/<folder>/<id>.m` | The scenario files (66) of the Smets and Wouters (2007; SW07) package, one function per file. Each calls its parent and sets what differs | By hand |
 | `scenarios/ijcb3/app1_peak/`, `scenarios/as07/app1_peak/` | Application 1 on the two template packages: `i1_re`, `i1_learn`, `a1as_re`, `a1as_learn` (3.6) | By hand |
+| `scenarios/ijcb3/estimation/`, `scenarios/as07/estimation/` | The estimations `est_*` and the forecasts at the estimates `i1_*_estimated` (8.7) | By hand |
 | `scenarios/sw07/INDEX.csv` | One row per SW07 scenario file: folder, id, parent, options it sets, compare_with, has_results, title | Written by `python scenarios/build_index.py` |
-| `models/sw07/`, `models/ijcb3/`, `models/as07/` | Model packages: model file, parameters, data, `model_spec.m`, validation (1.2); ijcb3 and as07 are templates | By hand, when the model, its parameters or its data change |
+| `models/sw07/`, `models/ijcb3/`, `models/as07/` | Model packages: model file, parameters, data, `model_spec.m`, validation (1.2); ijcb3 and as07 are templates. `models/<name>/estimates/` holds copies of estimates (8.6) | By hand, when the model, its parameters or its data change |
 | `run_applications.m` | Runner for the SW07 applications, model variants and forecast evaluation: run groups, run log, evaluation parts and merge | By hand, to change a group, the decompositions or the evaluation settings |
 | `run_br_app1.m`, `run_br_portfolio.m` | Runners of the seven further expectation rules (section 7): Application 1, then impulse responses and the Kalman one-step errors; both write `results/br_portfolio/` | By hand |
 | `results/<id>/` | Output of one scenario run (5.1) | Written by each run (overwritten) |
 | `results/run_log.csv` | One row per run, decomposition and evaluation part | Appended by `run_applications` |
 | `results/eval_sw07_v3/` | The project's forecast evaluation: parts and merged tables (5.3) | Written by `run_applications('eval')` |
 | `results/summary_v3/build_summary_v3.m` | Summary tables and checks of the SW07 runs | By hand |
-| `reports/build_estimation_report.py` | Builder of the HTML report of the estimation module (Python 3 with pandas); the HTML it writes is not versioned | By hand |
-| `estimation/` | A separate Bayesian estimation module (5.5) | By hand |
 | `toolbox/+hetlearn/` | The toolbox | Not edited for a scenario or model change |
 | `toolbox/iris_patches/+model/Insertable.m` | Shadow copy of one IRIS file so that IRIS 20230622 optimal policy runs on R2025a; the IRIS installation is untouched | Not edited |
 | `models/<name>/generated/` | Extended model files and RE filter caches (6.2) | Written by the toolbox; delete a file to force a rebuild |
-| `tests/` | `run_tests.m` (25 suites), the toy New Keynesian (NK) package `tests/toy_nk/`, test scenarios `tests/scenarios/tsw07_*.m` and the test master options `tests/scenarios/master_options.m` (6.3), references `tests/reference/`, the test models of `test_re_info` in `tests/models/` (a hand-written SW07 model in which RE agents use t-1 information, the RE(t-1) model; a Dynare cross-check, a closed-form Phillips curve) | Only when the toolbox changes |
+| `tests/` | `run_tests.m` (26 suites), the toy New Keynesian (NK) package `tests/toy_nk/`, test scenarios `tests/scenarios/tsw07_*.m` and the test master options `tests/scenarios/master_options.m` (6.3), references `tests/reference/`, the test models of `test_re_info` in `tests/models/` (a hand-written SW07 model in which RE agents use t-1 information, the RE(t-1) model; a Dynare cross-check, a closed-form Phillips curve) | Only when the toolbox changes |
 | `tests/output/` | Test runs | Disposable |
 | `docs/` | This guide, `DESIGN.md`, `technical_appendix/` | By hand |
 | `docs_site/`, `mkdocs.yml`, `.github/workflows/docs.yml` | The website: its MkDocs sources, the configuration, and the workflow that builds and publishes it on every push to `main` that touches the site | By hand |
@@ -67,11 +67,11 @@ packages (3.6).
 
 Each package has a `README.md` (model, parameters, units, open issues), `data/README.md` and
 `data/build_database.m` (how the database is built and refreshed), and `validation/` (checks
-against Dynare or the authors' code). The toolbox does not estimate parameters: scenarios use the
-parameter sets in the table. swX1 was estimated with Dynare 4.6.1 outside this repository;
+against Dynare or the authors' code). Scenarios use the parameter sets in the table, except the
+forecasts at the estimates (8.7); `hetlearn.estimate` estimates parameters of any package
+(section 8). swX1 was estimated with Dynare 4.6.1 outside this repository;
 `models/sw07/estimation/` holds copies of that run (`swX1.mod`, the mode, the log, a comparison
-with the published mode) for provenance, and nothing re-runs them. The repository also holds a
-separate Bayesian estimation module, `estimation/` (5.5). No scenario in this guide depends on it.
+with the published mode) for provenance, and nothing re-runs them.
 
 SW07 data note. `models/sw07/data/build_database.m` sets all seven observables to NaN in
 2020Q1-2020Q3 (`covid_nan_quarters`; `[]` keeps those quarters). The RE filter treats them as
@@ -103,7 +103,7 @@ from 2020 on. swX1 was estimated with those quarters in the data.
 | Toolbox folder | Contents |
 |---|---|
 | `toolbox/+hetlearn/` | Public functions (listed on the website's Functions and outputs page) |
-| `+engine/` | `core`, `history` (with `history_db`, the databank of the history loop), `forecast`, `step`, `update_learning`, `ntypes`, `facility`, `shares_for_mode`, `state_init`, `build_shocks`, `conditions_prepare`, `conditions_key`, `backward_simulate`, `solve_model`, `record`, `assemble`, `save_results`, `load_result`, `kalman_history` |
+| `+engine/` | `core`, `history` (with `history_db`, the databank of the history loop), `forecast`, `step`, `update_learning`, `ntypes`, `facility`, `shares_for_mode`, `state_init`, `build_shocks`, `conditions_prepare`, `conditions_key`, `backward_simulate`, `solve_model`, `fast_solver`, `record`, `assemble`, `save_results`, `load_result`, `kalman_history` |
 | `+plm/` | PLM system (`build_system`), PLM blocks for the facility (`blocks`), companion matrix, the learners' forecast expressions and values, anchored-RE parameter names, rule terms |
 | `+rls/update.m` | One RLS step (IJCB eq. 13) |
 | `+gain/` | Gain rules `constant`, `koz` (the endogenous gain) and `decreasing` (4.4); `gain.rule` names the function |
@@ -111,7 +111,8 @@ from 2020 on. swX1 was estimated with those quarters in the data.
 | `+init/` | Initial beliefs: `re_moments`, `training_ols`, `user` (`beliefs.init.method`) |
 | `+policy/` | Ramsey setup, policy loss, `loss.csv` |
 | `+density/` | Draws, the RE fast path, quantiles, density outputs |
-| `+util/` | Dates, MD5 hashes, the writer of comma-separated values (CSV) files |
+| `+estimation/` | Priors, bounds, likelihood and posterior, the search for the mode, the Hessian, the chains, the marginal likelihood (section 8; DESIGN 20) |
+| `+util/` | Dates, MD5 hashes, the reader of a loaded model, the writer of comma-separated values (CSV) files |
 
 ### 1.4 The project baseline
 
@@ -259,8 +260,15 @@ sw07_re                          base: every option listed, commented at the val
             br23_intercept_only, br24_mean_only, br26_experience      further rules (section 7)
 i1_re                            ijcb3 template (starts from struct(), not from sw07_re)
     i1_learn
+    est_ijcb3_re                 estimation, rational expectations (section 8)
+        i1_re_estimated          forecast at the estimates
+        est_ijcb3_learn          estimation, switching (blocks from i1_learn: expectations, gain, switching)
+            i1_learn_estimated
+            est_ijcb3_learners   estimation, learners only
+                i1_learners_estimated
 a1as_re                          as07 template
     a1as_learn
+est_as07_re                      estimation, a published posterior reproduced (section 8)
 ```
 
 An edit to `a1_learn.m` therefore reaches every learning application and variant, the seven
@@ -388,6 +396,11 @@ the website's Functions and outputs page and in `help hetlearn.<name>`.
 - `model`: a folder under `models/`, or a folder path.
 - `model_params`: see 1.4. A name that is not a file of the package stops the run
   (`hetlearn:load_model:params`).
+- `param_values`: a struct with values that replace those of the parameter function, e.g.
+  `struct('kappa', 0.05)`; it can hold any parameter of the model file and `std_<shock>`. A child
+  scenario's fields are added to its parent's. `hetlearn.at_estimates` fills it (8.6). A name that
+  is not a parameter stops the run (`hetlearn:load_model:params`).
+- `estimation`: read by `hetlearn.estimate` only (8.1).
 - `forecast.origin` is required: the last quarter of data used; the forecast starts the quarter
   after. `forecast.horizon` is a positive integer.
 - `compare_with`: writes `compare_<id>.csv` (this run minus that one, observables, horizon); a
@@ -562,6 +575,10 @@ Details:
 
 - `history.learn`: `false` makes the initial beliefs apply at the origin. `'inversion'` and
   `'kalman'` need `true`.
+- `history.start`: the first quarter that the filter reads, in every mode; `[]` = the first quarter
+  of `spec.filter_range`. The data have to begin by then (error `hetlearn:re_filter:start`). Two
+  uses: a history that starts later, and a run with the history of an estimation, for which
+  `hetlearn.at_estimates` sets it (8.6).
 - `history.mode`: `'re_smoother'` (learning on the RE-smoothed history); `'inversion'` (the
   history backed out with the learning model, one quarter at a time, observables exogenized and
   shocks endogenized; it does not take N agent types or transforms); `'kalman'` (a time-varying
@@ -691,7 +708,7 @@ loads: removed fields at their old off values are dropped.
 | `hetlearn:options:notImplemented` | `history.mode = 'hetero_filter'` |
 | `hetlearn:options:noEffect` (a warning) | A setting that the other options leave unread, e.g. `shares.fixed_n2` with mode `'switching'`; a learning mode without learning variables; a name in `gain.by_var` or `shares.fixed_n2` that no learned variable has |
 
-Free-form subtrees, merged without name checks: `beliefs.init.values`, `beliefs.plm.by_var`,
+Free-form subtrees, merged without name checks: `param_values`, `beliefs.init.values`, `beliefs.plm.by_var`,
 `beliefs.plm.derived` (must hold strings), `gain.by_var`, `shares.fixed_n2` (as a struct),
 `shocks.add`, `report`. Replaced as a whole, not merged: `conditions`, `policy.loss`,
 `expectations.types`, `expectations.transforms`, `shares.init`, `shares.fixed`. A `policy.loss`
@@ -782,13 +799,10 @@ the expectations side of a variant's scenario file matters.
 - Report units = model units x scale: the summary CSVs, `errors_long.csv`, the `value_report`
   columns. Learning fields are in model units.
 
-### 5.5 The estimation module
+### 5.5 Estimations
 
-`estimation/` estimates SW07 by Bayesian methods, under rational expectations and with a learning
-block like that of `a1_learn` (anchored RE agents, AR(1) inflation learners with a constant gain),
-on 1966Q1-2026Q2 with 2020Q1-Q3 missing. It calls the toolbox's loaders but carries its own
-solver, filter and learning recursion, and nothing in `toolbox/`, `models/` or `scenarios/` uses
-it. Run order, outputs and status: `estimation/README.md`.
+`hetlearn.estimate` writes `estimation.mat`, `estimates.csv` and four more files to
+`results/<id>/`, next to the files of a run with the same id; the table is in 8.6.
 
 ---
 
@@ -799,10 +813,13 @@ it. Run order, outputs and status: `estimation/README.md`.
 Run one group first so that the model caches in `models/sw07/generated/` exist. Two sessions
 must never write the same `results/<id>/` or the same evaluation part. A `compare_with` target
 without results is run first, so every target needs its results before parallel sessions start.
-One PowerShell window per session, each with its own log file:
+Each session should use one thread (`maxNumCompThreads(1)` as its first command): the matrices are
+small, and several threads per session slow each other down. With six sessions on 16 processor cores
+the SW07 runs of a test took 50 seconds with one thread each and about three minutes with MATLAB's
+default. One PowerShell window per session, each with its own log file:
 
 ```powershell
-& "C:\Program Files\MATLAB\R2025a\bin\matlab.exe" -batch "try, cd('<project root>'), run_applications('eval_part', {'e01_re', 'e02_learn'}, 1:6), catch e, disp(getReport(e)), exit(1), end" -logfile eval_s1.log
+& "C:\Program Files\MATLAB\R2025a\bin\matlab.exe" -batch "maxNumCompThreads(1); try, cd('<project root>'), run_applications('eval_part', {'e01_re', 'e02_learn'}, 1:6), catch e, disp(getReport(e)), exit(1), end" -logfile eval_s1.log
 ```
 
 - **Evaluation:** split the variants (or the parts) over the sessions with
@@ -853,9 +870,10 @@ first before parallel ones.
 - **Stored references.** `test_inversion` S3b, `test_gain` G14, `test_re_states` S1,
   `test_re_info` T6b and `test_br_regression` compare with `tests/reference/` and allow 1e-9: the
   number of threads and the processor change results by about 1e-12.
-- `run_tests` runs the 25 suites in `tests/run_tests.m` (398 checks), up to an hour in one
-  session. The suites of the further expectation rules are `test_kalman`, `test_ntypes`,
-  `test_transforms`, `test_anchor` and `test_br_regression`.
+- `run_tests` runs the 26 suites in `tests/run_tests.m` (480 checks), about 40 minutes in one
+  session that starts with `maxNumCompThreads(1)`. The suites of the further expectation rules are `test_kalman`, `test_ntypes`,
+  `test_transforms`, `test_anchor` and `test_br_regression`. `test_estimation` is the suite of
+  section 8; `test_estimation('tools')`, `('toy')`, `('estimate')` and `('packages')` run its parts.
 - A subset: `run_tests({'test_options', 'test_rls', 'test_switching'})`. `test_re_info` alone
   takes about 8 min; `test_re_info('toy')`, `('sw07_model')`, `('sw07_runs')` and
   `('sw07_stages')` run its parts. Its Dynare check reads stored impulse responses
@@ -1118,3 +1136,231 @@ put the run there.
 | events | the types of 5.2; the N-type path adds none |
 
 `learning.csv` carries the same series in long form.
+
+
+---
+
+## 8. Estimation
+
+`hetlearn.estimate(cfg)` estimates parameters of a scenario by Bayesian methods: the posterior
+mode, the Hessian there, Metropolis-Hastings chains and the marginal likelihood. The parameters
+can be those of the model, the standard deviations of its shocks, and options that hold a number,
+such as the gain or the intensity of the switching. The scenario is an ordinary one plus the
+option block `estimation`; the model, the parameters that are not estimated and the expectations
+are read as in `hetlearn.run`. The website's Estimation page goes through an example and the
+technical appendix has the equations. This section gives the options and their checks, what the
+likelihood contains, how each step is computed, and the outputs.
+
+```matlab
+cfg = i1_learn();                                       % any scenario
+cfg.id = 'my_estimation';
+cfg.estimation.sample = [qq(1957, 1), qq(2019, 4)];
+cfg.estimation.presample = 12;
+%    name          prior        mean    sd      lower  upper
+cfg.estimation.params = {
+    'kappa',       'beta',      0.05,   0.025,  [],    []
+    'std_eps_r',   'inv_gamma', 0.1,    2,      [],    []
+    'gain.value',  'gamma',     0.035,  0.015,  0,     1};
+cfg.estimation.sampler.draws = 10000;                   % 0 (the default): mode and Hessian only
+est = hetlearn.estimate(cfg);                           % writes results/my_estimation/
+
+c = hetlearn.at_estimates(i1_learn(), est);             % a scenario at the posterior mode
+res = hetlearn.run(c, 'save', false);
+```
+
+### 8.1 The option block `estimation`
+
+| Option | Default | Meaning |
+|---|---|---|
+| `estimation.params` | `{}` | One row per parameter (8.2); required |
+| `estimation.database` | `''` | Data file in the package folder; `''` = `spec.database` |
+| `estimation.sample` | `[]` | First and last quarter that the filter reads; `[]` = `spec.filter_range`, from `history.start` on if that is set |
+| `estimation.presample` | 4 | Quarters at the start of the sample that the filter reads and the likelihood leaves out; learning starts after them |
+| `estimation.mode.starts` | 1 | Searches for the mode: the first from the start values, the others from prior draws |
+| `estimation.mode.max_iter` | 300 | Iterations of one search |
+| `estimation.mode.tol` | 1e-5 | A search ends when it improves the log posterior by less |
+| `estimation.mode.seed` | 0 | Random numbers of the prior draws |
+| `estimation.sampler.draws` | 0 | Draws per chain, the burn-in included; 0 = mode and Hessian only |
+| `estimation.sampler.chains` | 4 | Number of chains |
+| `estimation.sampler.burn` | 0.5 | Share of the draws discarded |
+| `estimation.sampler.acceptance` | 0.33 | Acceptance rate that the scale of the proposals is set for |
+| `estimation.sampler.seed` | 0 | Random numbers of the chains |
+
+`hetlearn.run` reads nothing in this block, so an estimation scenario with a forecast origin also
+runs as an ordinary one.
+
+### 8.2 Parameters and priors: `estimation.params`
+
+One row per parameter: `{name, prior, p1, p2, lower, upper, start}`. The last three may be `[]` or
+left out.
+
+- **`name`**: a parameter of the package's parameter function, `std_<shock>`, or the path of a
+  number in `gain`, `switching`, `shares` or `expectations.transforms`, e.g. `'gain.by_var.pinf'`
+  or `'expectations.transforms(1).value'`. The scenario has to hold a number there. Beliefs,
+  shares and the other parameters that the toolbox adds to the model file follow from the run and
+  cannot be estimated. With `expectations.mode = 'rational'` a learning option has no effect and
+  is refused.
+- **`lower`, `upper`**: bounds of the search and of the draws, on top of the support of the prior.
+  The prior is divided by its mass between the bounds, so it stays a proper density and marginal
+  likelihoods stay comparable. The bounds of an option have to lie inside the values that
+  `hetlearn.load_options` accepts (the gain: 0 to 1).
+- **`start`**: where the first search begins; `[]` = the value of the scenario, or the prior mean
+  when that value is outside the bounds.
+
+| `prior` | `p1`, `p2` | Support |
+|---|---|---|
+| `'normal'` | mean, standard deviation | all values |
+| `'gamma'` | mean, standard deviation | above 0 |
+| `'beta'` | mean, standard deviation | between 0 and 1 |
+| `'inv_gamma'` | mean, standard deviation (may be `Inf`) | above 0; Dynare's `inv_gamma_pdf` |
+| `'inv_gamma_scale'` | scale s, degrees of freedom | above 0; the form of An and Schorfheide (2007) |
+| `'uniform'` | lower end, upper end (Dynare's `uniform_pdf` takes mean and standard deviation) | the interval |
+
+A single parameter that is not estimated can be changed without a new parameter file:
+`cfg.param_values.kappa = 0.05` replaces the value of the parameter function in every function
+that loads the model.
+
+### 8.3 What the likelihood contains
+
+The likelihood is the one of the Kalman history (7.6), whatever `history.mode` the scenario has:
+the density of the one-step prediction errors of the law of motion in force in each quarter. The
+beliefs and shares in it were formed from data up to the quarter before, so they are known when
+the quarter's data arrive and the Kalman filter applies. Under rational expectations it is the
+usual filter with constant coefficients.
+
+- **Sample.** The filter starts from the asymptotic distribution of the rational-expectations
+  model. Learning starts in the first quarter of the likelihood, from the initial beliefs of
+  `beliefs.init.method` at the parameter values being evaluated; `beliefs.init.date` must be
+  empty or that quarter. Missing values are allowed in any observable and quarter except that the first and the
+  last quarter of the sample need at least one value.
+- **No likelihood.** Values without a unique stable solution, and values at which the projection
+  facility finds no stable law of motion from the first quarter on, have log posterior `-Inf`. The
+  second output argument of `hetlearn.estimation.likelihood` says why.
+- **Jumps.** When the facility acts in a quarter, the beliefs go back one step. Whether it acts
+  depends on the parameters, so the likelihood jumps wherever the set of these quarters changes.
+  Search and Hessian take this into account (8.4).
+- **Against `hetlearn.run`.** A run with `history.mode = 'kalman'` at the estimates and on the same
+  data file gives the same log likelihood in every quarter of the sample: `hetlearn.at_estimates` lets
+  its filter and its learning start where those of the estimation did (8.6).
+- **Not supported:** nonlinear models, Ramsey policy, `beliefs.init.method = 'training_ols'`,
+  `history.kalman.init = 'smoothed'`, `history.learn = false`.
+
+An evaluation solves the model once per quarter when agents learn.
+`hetlearn.engine.fast_solver` does this without IRIS, to rounding error, for models it can take
+apart; otherwise the output of `hetlearn.estimate` says that IRIS solves every quarter, and the
+estimation is slower by an order of magnitude. With an estimated forecast transform the solver is
+prepared anew for every parameter vector, which takes longer than with fixed transforms. Whether a
+model has a stable solution is always decided by IRIS.
+
+### 8.4 How each step is computed
+
+- **Mode** (`hetlearn.estimation.maximize`). A quasi-Newton search in unbounded coordinates.
+  Steps that end at a jump continue along it, and before a search ends it compares the point with
+  its neighbors on both sides of every parameter. `est.mode.searches` has one row per search. When
+  searches end at different values the posterior has several maxima, and `mode.starts` should be
+  larger.
+- **Hessian** (`hetlearn.estimation.hessian`). Finite differences with steps of a tenth of the
+  conditional standard deviation. A mode at a bound has a slope there and no curvature; its
+  parameter is left out of the covariance matrix. With learning the mode often lies next to a
+  jump: the density falls smoothly on one side and drops on the other. The differences are then
+  taken beside the mode, on the smooth side, with smaller steps. In both cases there is no Laplace
+  approximation, because the density around the mode is not close to normal; the chains and their
+  marginal likelihood are not affected. A Hessian that is not positive definite is reported as it
+  is: there is no Laplace approximation either, and asking for chains is an error. The message
+  names the combination of parameters along which the density does not fall.
+- **Chains** (`hetlearn.estimation.metropolis`). Random-walk proposals with the covariance of the
+  Hessian, from points spread around the mode. Scale and covariance adapt during the burn-in only.
+  `est.params.rhat` and `est.params.ess` are the convergence statistics of Vehtari et al. (2021).
+  Split R-hat is the larger of the values for the draws and for their distances from the median, so
+  it finds chains with different centers and chains with different spreads. Values above about 1.01
+  to 1.05 mean that the chains are too short. The effective number of draws is the one for the center
+  of the distribution. A draw with a higher log posterior than the mode gives the warning
+  `hetlearn:estimate:higher_draw`, and `est.chains.highest.x` is then the place to search from.
+- **Marginal likelihood** (`hetlearn.estimation.marginal_likelihood`). The Laplace approximation
+  at the mode and, with chains, Geweke's modified harmonic mean over nine shares of the draws;
+  `est.marginal.by_share` should vary by a few tenths at most.
+
+### 8.5 Pieces and parallel sessions
+
+Every piece of the work is written to `results/<id>/estimation/` with a hash of the model file,
+the data, the options and the priors. A call that was interrupted goes on where it stopped, a
+second call reads what is finished, and a change of any of these starts the work again. A finished
+search goes on when `mode.tol` is made smaller, or `mode.max_iter` larger if that had stopped it.
+`'redo', true` starts again in any case, together with `'part'` only that piece. The pieces can run in
+separate MATLAB sessions:
+
+```matlab
+hetlearn.estimate(cfg, 'part', 'search', 'number', k)     % k = 1 .. estimation.mode.starts
+hetlearn.estimate(cfg, 'part', 'hessian')                 % when every search has ended
+hetlearn.estimate(cfg, 'part', 'chain', 'number', k)      % k = 1 .. estimation.sampler.chains
+est = hetlearn.estimate(cfg);                             % collects the pieces
+```
+
+Random numbers come from separate streams by chain, so the draws are the same in one session or
+in several. `hetlearn.estimate` computes on one thread: the matrices are small, and with a model of
+the size of SW07 two threads per session took three to four times as long on a busy computer. More
+processor cores are used by more sessions.
+
+### 8.6 After the estimation
+
+- `hetlearn.at_estimates(cfg, est)` returns a scenario with the estimated values: model parameters
+  in `cfg.param_values`, options at their place. Where the scenario leaves `history.start` and
+  `beliefs.init.date` empty, they become the first quarter of the estimation's sample and of its
+  likelihood, so a run with `history.mode = 'kalman'` has the states, beliefs and shares of the
+  estimation. This does not hold after an estimation with a data file of its own
+  (`estimation.database`), because `hetlearn.run` reads the file of the package; a warning says so.
+  `est` is the output of
+  `hetlearn.estimate`, the id of a saved estimation, or an `estimates.csv` (its path, or its path in
+  the package folder, as in `'estimates/est_ijcb3_re.csv'`); `'at', 'mean'` takes the posterior means.
+  The scenario has to have the model and the other parameters of the estimation. A csv file records
+  neither these nor the sample, so a scenario that reads one should start from the estimation scenario.
+- `hetlearn.compare_estimates({'id1', 'id2'})` compares marginal likelihoods. It stops when the
+  data, the quarters or the presample differ.
+- `hetlearn.plot_estimates(est)` draws the prior and the posterior density of each parameter.
+
+| File in `results/<id>/` | Content |
+|---|---|
+| `estimation.mat` | `est`, all of the results (`help hetlearn.estimate` lists the fields) |
+| `estimates.csv` | one row per parameter: prior with its mean and 90 percent interval inside the bounds, bounds, start, mode, standard deviation at the mode and, with chains, mean, median, standard deviation, 5th and 95th percentile, R-hat, effective number of draws |
+| `estimation_loglik.csv` | by quarter at the mode: log density, number of observations, prediction errors |
+| `estimation_densities.csv` | prior and posterior densities on a grid, for figures |
+| `estimation.txt` | the summary that the function prints |
+| `estimation/` | the pieces (8.5) |
+
+### 8.7 The estimations in the repository
+
+| Scenario | What it estimates | Size |
+|---|---|---|
+| `est_as07_re` | The An and Schorfheide (2007) model with the data and priors of Herbst and Schorfheide (2016), rational expectations: a check against published results | 13 parameters, 80 quarters |
+| `est_ijcb3_re` | The three-equation model with rational expectations | 13 parameters, 240 quarters |
+| `est_ijcb3_learners` | The same, every agent learns about inflation | 14 parameters |
+| `est_ijcb3_learn` | The same with switching between rational agents and learners | 16 parameters |
+
+The files are in `scenarios/as07/estimation/` and `scenarios/ijcb3/estimation/`. The three-equation
+estimations have the same data, priors and fixed parameters, so their marginal likelihoods can be
+compared. The trends of inflation and the interest rate are set to the sample means through
+`param_values`; `est_ijcb3_re.m` says why. The results are on the website (Application 8 and the
+Estimation page), and the estimates are in `models/<name>/estimates/<scenario>.csv`.
+
+`i1_re_estimated`, `i1_learners_estimated` and `i1_learn_estimated` in the same folder run the
+forecast from the 2022Q2 peak at these estimates, with `history.mode = 'kalman'`, so that history
+and forecast are those of the estimated model.
+
+Run times on a laptop, added up over all pieces: `est_as07_re` 15 minutes, `est_ijcb3_re` half an
+hour, `est_ijcb3_learners` about 6 hours and `est_ijcb3_learn` about 17 hours, because its chains are
+the longest. With four sessions side by side (8.5) the last two take about 2 and 5 hours. The forecasts
+take a few seconds each.
+
+### 8.8 Errors and warnings
+
+| Identifier | Cause |
+|---|---|
+| `hetlearn:estimation:params` | A row of `estimation.params`: unknown name, invalid prior, bounds without values, an option without a number |
+| `hetlearn:estimation:problem` | The scenario or the sample cannot be estimated (8.3) |
+| `hetlearn:estimate` | A step cannot be done: no likelihood at the start values, a piece that is missing, chains with a Hessian that is not positive definite |
+| `hetlearn:load_model:params` | A name in `param_values` that is not a parameter of the model |
+| `hetlearn:at_estimates:other`, `:mean`, `:none`, `:at` | Another model or other fixed parameters than in the estimation; no posterior means; no saved estimation; `'at'` is neither `'mode'` nor `'mean'` |
+| `hetlearn:at_estimates:database` (a warning) | The estimation read another data file than `hetlearn.run` does, so the run has another history (8.6) |
+| `hetlearn:compare_estimates:data`, `:none` | Estimations on different data; no saved estimation |
+| `hetlearn:estimate:flat` (a warning) | The likelihood does not change with a parameter at the start values, so its posterior is the prior |
+| `hetlearn:estimate:higher_draw` (a warning) | A draw of the chains lies above the mode (8.4) |
