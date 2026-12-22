@@ -195,7 +195,13 @@ cfg.forecast.origin = hetlearn.find_peak(db, 'pinfobs', qq(2020, 1), qq(2024, 4)
 cfg.forecast.horizon = 16;
 cfg.expectations.mode = 'rational';
 cfg.expectations.variables = {'pinf'};
-cfg.model_params = '';                     % this package's own parameters, whatever the master says
+
+% settings of config/master_options.m that belong to the Smets-Wouters baseline, set back here
+cfg.model_params = '';                     % this package's own parameters
+cfg.gain.rule = 'constant';
+cfg.expectations.re_info = 'current';
+cfg.history.re_states = 'smoothed';
+cfg.projection.facility = 'plm_alm';
 end
 
 function cfg = i1_learn()
@@ -217,8 +223,8 @@ res_re = hetlearn.run(i1_re());
 res    = hetlearn.run(i1_learn());
 ```
 
-Values set in `config/master_options.m` reach these scenarios too, so anything the master sets
-for another model is pinned in the scenario, as `cfg.model_params = ''` does here.
+Values set in `config/master_options.m` reach these scenarios too. The master file holds the baseline
+of the Smets and Wouters model, so the scenario sets those options back for the new model.
 
 ## What the toolbox writes into the model
 
@@ -241,13 +247,15 @@ behind `!if` switches that the toolbox sets from the options:
 
 `expectations.re_info = 'lagged'` uses a second generated file,
 `<name>_ext_<tag>_relag.model`, in which the RE expectations of the learning set use data up to
-t-1. Generated files and RE filter caches live in `models/<name>/generated/`; their names carry
-a hash of the model text, the specification of the perceived laws of motion and the
-parameters, so a stale file is never used. Deleting the folder forces a rebuild.
+t-1. Generated files and RE filter caches live in `models/<name>/generated/`; their names or
+contents carry a hash of the model text (included files too), the specification of the perceived laws
+of motion and the parameters, so a file that no longer matches is rebuilt. Deleting the folder forces
+a rebuild.
 
 ## Limits
 
-- Linear models only; `spec.sstate` exists for nonlinear models but no package uses it.
+- Linear models only; `spec.sstate` exists for nonlinear models but no package uses it. Model files with
+  `!log_variables` are refused (`hetlearn:extend_model:logVariables`).
 - Anchored RE agents need plain state names (`hetlearn:load_model:anchored` otherwise).
 - `expectations.re_info = 'lagged'` needs learning variables with a maximum lead of 1.
 - The inversion history needs at least as many shocks as observables.
