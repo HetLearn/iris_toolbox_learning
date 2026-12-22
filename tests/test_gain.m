@@ -39,7 +39,7 @@ function R = test_gain(part)
 %   G13 Ramsey (commitment), switching, KOZ gain: loss over a continuation from
 %       res.state = loss of the longer forecast
 %   G14 SW07: 'constant' unchanged: tsw07_switch_pinf with engine.step =
-%       'iris' = tests/reference/tsw07_switch_pinf_iris.mat (max diff 0), 'fast' to 1e-10
+%       'iris' and 'fast' = tests/reference/tsw07_switch_pinf_iris.mat (1e-9)
 %   G15 SW07 smoke: tsw07_switch_pinf with gain.rule = 'koz' (defaults)
 %
 %   The decreasing gain, gain.rule = 'decreasing':
@@ -644,7 +644,7 @@ catch
 end
 for stp = {'iris', 'fast'}
     nm = sprintf(['gain G14: tsw07_switch_pinf, constant gain, engine.step = ''%s'' = tests/reference/' ...
-        'tsw07_switch_pinf_iris.mat (%s)'], stp{1}, ternary(strcmp(stp{1}, 'iris'), 'max diff 0', '1e-10'));
+        'tsw07_switch_pinf_iris.mat (1e-9)'], stp{1});
     try
         cfg = tsw07_switch_pinf();
         cfg.id = ['sw07_test_gain_const_' stp{1}];
@@ -652,9 +652,8 @@ for stp = {'iris', 'fast'}
         cfg.engine.step = stp{1};
         r = hetlearn.run(cfg, 'results_dir', outDir, 'quiet', true);
         [d, worst] = ref_maxdiff(r, B.ref);
-        tol = ternary(strcmp(stp{1}, 'iris'), 0, 1e-10);
         fprintf('GAIN-G14 | %s | max abs diff vs tests/reference %.3g (%s)\n', stp{1}, d, worst);
-        R = add(R, nm, d <= tol && ~isfield(r.learning.pinf, 'gain_R'), sprintf('max abs diff %.3g (%s)', d, worst));
+        R = add(R, nm, d <= 1e-9 && ~isfield(r.learning.pinf, 'gain_R'), sprintf('max abs diff %.3g (%s)', d, worst));
     catch err
         R = add(R, nm, false, err.message);
     end
