@@ -5,7 +5,6 @@ function varargout = constant(cmd, varargin)
 %   gstate       = hetlearn.gain.constant('init', sys, learnVars, gopts)
 %   g            = hetlearn.gain.constant('gain', gstate, errors, gopts)
 %   [gstate, ev] = hetlearn.gain.constant('update', gstate, errors, gopts)
-%   g            = hetlearn.gain.constant(state, opts)   % earlier per-equation form
 %
 %   Interface of every gain rule hetlearn.gain.<rule> (gain.rule):
 %     'fields'  cellstr of extra per-equation series the rule records; each
@@ -44,16 +43,6 @@ function varargout = constant(cmd, varargin)
 %     gstate  gain state at the end of t (unchanged here)
 %     ev      events (struct array date, type, variable, detail; none here)
 
-if isstruct(cmd)                    % earlier per-equation interface g = constant(state, opts)
-    opts = varargin{1};
-    g = opts.value;
-    if isfield(opts, 'by_var') && isstruct(opts.by_var) && isfield(cmd, 'target') ...
-            && isfield(opts.by_var, cmd.target)
-        g = opts.by_var.(cmd.target);
-    end
-    varargout{1} = g;
-    return
-end
 switch char(cmd)
     case 'fields'
         varargout{1} = {};
