@@ -78,7 +78,7 @@ function out = run_br_portfolio(cmd, varargin)
 %   sessions can also take disjoint id lists; 'csv' runs after all of them.
 %
 %   See also run_br_app1, hetlearn.run, hetlearn.engine.core, hetlearn.engine.forecast,
-%   hetlearn.engine.kalman_history, hetlearn.evaluate_tables, reports/build_br_portfolio_report.py.
+%   hetlearn.engine.kalman_history, hetlearn.evaluate_tables.
 
 root = fileparts(mfilename('fullpath'));
 if exist('Model', 'class') ~= 8 || isempty(which('hetlearn.run'))
@@ -1038,6 +1038,10 @@ end
 
 
 function T = cat_blocks(B)
+if isempty(B)
+    error('run_br_portfolio:noRuns', ['No saved runs to tabulate. Run run_br_portfolio(''irf'') and ' ...
+        'run_br_portfolio(''rmse'') before ''csv''.']);
+end
 nC = numel(B{1});
 T = cell(1, nC);
 for j = 1:nC
