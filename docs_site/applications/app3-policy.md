@@ -1,9 +1,55 @@
 # Application 3: policy 100 basis points looser or tighter than the rule
 
-**Question.** From the 2022Q2 peak, the central bank sets the policy rate 100 basis points (bp)
-a year below (looser) or above (tighter) what its Taylor rule prescribes, for the four quarters
-2022Q3-2023Q2. How do inflation and output respond, and does learning make the responses
-asymmetric?
+From the 2022Q2 peak, the central bank keeps the policy rate 100 basis points (bp) a year below or above
+what its Taylor rule prescribes, for four quarters. How do inflation and output respond, and does
+learning make looser and tighter policy asymmetric?
+{ .lead }
+
+## Results
+
+The figure shows the effect of the deviation: each scenario minus the forecast of
+[Application 1](app1-peak.md) with the same expectations. The upper lines for inflation belong to looser
+policy, the lower lines to tighter policy.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 1.** Effect of a policy rate 100 bp a year off the rule, 2022Q3-2023Q2</figcaption>
+<div class="hl-chart" data-chart="policy" data-panels="inflation growth"></div>
+<p class="hl-figure__note" markdown>Deviations from Application 1. Looser policy raises inflation and, during the four quarters, output growth.</p>
+</figure>
+
+Learning delays the response of inflation and makes it slightly larger. Under rational expectations (RE)
+the effect of looser policy peaks at 0.67 percentage points (pp) in 2023Q3; with learners it starts
+smaller, because they react only to inflation they have already seen, and peaks at 0.72 pp two quarters
+later. Output growth responds almost in the same way in both economies.
+
+Under RE the model is linear, so looser and tighter policy are exact mirror images. With learners the
+size of the response depends on their beliefs and share, and these move with inflation. Figure 2 looks
+for the asymmetry this creates.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 2.** Learners' share and the asymmetry of the inflation response</figcaption>
+<div class="hl-chart" data-chart="policy" data-panels="share asymmetry"></div>
+<p class="hl-figure__note" markdown>Right panel: the effect of looser policy plus the effect of tighter policy, on a much finer scale than Figure 1.</p>
+</figure>
+
+Looser policy keeps inflation high, the learners' forecasts do better, and their share rises; tighter
+policy lowers it. The resulting asymmetry in inflation is small, about 2% of the effect itself. The table
+gives the largest effects.
+
+<div class="numbers" markdown>
+
+| Variable | Statistic | RE, looser | Learning, looser | Learning, tighter | Looser + tighter |
+|---|---|---:|---:|---:|---:|
+| Inflation | largest effect | +0.666 (2023Q3) | +0.717 (2024Q1) | −0.730 (2024Q1) | −0.0138 (2023Q4) |
+| | average effect | +0.366 | +0.413 | −0.415 | −0.0015 |
+| Output growth | largest effect | +1.322 (2023Q2) | +1.382 (2023Q2) | −1.380 (2023Q2) | +0.0065 (2024Q2) |
+| Policy rate | largest effect | −1.735 (2023Q2) | −1.817 (2023Q2) | +1.815 (2023Q2) | −0.0099 (2024Q2) |
+| Learners' share in force | largest effect | | +0.0244 (2024Q3) | −0.0295 (2024Q2) | −0.0053 (2024Q2) |
+
+</div>
+
+Effects are in pp of annualized rates, the share as a fraction. The effect on the policy rate includes the
+rule's own response to the higher or lower inflation.
 
 ## How the deviation is set: a condition
 
@@ -56,33 +102,6 @@ end
 ```matlab
 run_applications('app3')
 ```
-
-## Results
-
-![Application 3](../assets/figures/fig_app3.png){ .figure }
-
-*Deviations from Application 1 (percentage points (pp) of annualized rates) when the rate is
-held 100 bp a year below or above the Taylor rule in 2022Q3-2023Q2 (shaded). Top: inflation
-and output growth. Bottom: looser + tighter, which is zero when the responses are symmetric.*
-
-Effects under rational expectations (RE) and learning, in pp (the share as a fraction):
-
-| Variable | Statistic | RE, looser | Learning, looser | Learning, tighter | Looser + tighter |
-|---|---|---:|---:|---:|---:|
-| Inflation | largest effect | +0.666 (2023Q3) | +0.717 (2024Q1) | −0.730 (2024Q1) | −0.0138 (2023Q4) |
-| | average effect | +0.366 | +0.413 | −0.415 | −0.0015 |
-| Output growth | largest effect | +1.322 (2023Q2) | +1.382 (2023Q2) | −1.380 (2023Q2) | +0.0065 (2024Q2) |
-| Policy rate | largest effect | −1.735 (2023Q2) | −1.817 (2023Q2) | +1.815 (2023Q2) | −0.0099 (2024Q2) |
-| Learners' share in force | largest effect | | +0.0244 (2024Q3) | −0.0295 (2024Q2) | −0.0053 (2024Q2) |
-
-Learning delays the inflation response and makes it slightly larger: the peak effect of looser
-policy is +0.72 pp in 2024Q1 against +0.67 pp in 2023Q3 under RE. The policy-rate effect
-includes the rule's own response to the higher or lower inflation.
-
-The asymmetry is small, at most 0.014 pp of inflation, about 2% of the effect. Under RE the two
-responses are exact mirror images, to 6e-14. Under learning the asymmetry comes from the
-learning states: looser policy raises the learners' share in force by up to 0.024, and tighter
-policy lowers it by up to 0.030.
 
 ## Variations
 
