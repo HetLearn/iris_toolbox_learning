@@ -15,7 +15,7 @@ Forecasts and policy scenarios when not everyone has rational expectations.
 
 HetLearn is a MATLAB toolbox built on the IRIS Toolbox. It takes a linear macroeconomic model with
 rational expectations, lets part of the population learn from past data instead, and runs the
-model forward with expectations updating every quarter.
+model forward with expectations updating every quarter. It also estimates such models.
 
 [Quick start](getting-started/quick-start.md){ .md-button .md-button--primary }
 [Main tutorial](applications/app1-peak.md){ .md-button }
@@ -82,8 +82,8 @@ has every equation and timing convention.
 
 ## Applications
 
-Seven worked examples on the Smets and Wouters model, each with its scenario files, results and
-variations to try.
+Nine worked examples, each with its scenario files and results: seven on the Smets and Wouters model
+and two estimations on smaller models.
 { .hl-side }
 
 </div>
@@ -95,6 +95,8 @@ variations to try.
 <a class="hl-card" href="applications/app5-density/"><span class="hl-spark" data-chart="density" data-panel="markup_inflation"></span><strong>Density forecasts</strong><span>How much wider is the range of outcomes with learners?</span></a>
 <a class="hl-card" href="applications/app6-history/"><span class="hl-spark" data-chart="inversion" data-panel="share"></span><strong>History and decompositions</strong><span>Which shocks drove inflation according to the learning model?</span></a>
 <a class="hl-card" href="applications/app7-rules/"><span class="hl-spark" data-chart="rules" data-panel="br10_diagnostic"></span><strong>Further expectation rules</strong><span>How do seven other rules change the forecast?</span></a>
+<a class="hl-card" href="applications/app8-estimation/"><span class="hl-spark" data-chart="est_fit" data-panel="fit"></span><strong>Estimated expectations</strong><span>Which expectations do the data prefer when every parameter is estimated?</span></a>
+<a class="hl-card" href="applications/app9-published-posterior/"><span class="hl-spark" data-chart="published" data-panel="psi1"></span><strong>A published posterior</strong><span>Does the estimation reproduce a posterior computed elsewhere?</span></a>
 </div>
 </div>
 
@@ -143,8 +145,9 @@ settings reach a run.
 </div>
 <div markdown>
 
-### Diagnostics
+### Estimation and diagnostics
 
+- [Estimation](options/estimation.md) of model and learning parameters
 - [Shock decompositions](options/decompositions.md) with moving beliefs
 - [Forecast evaluation](options/evaluation.md) in real time
 - [Output files](reference/functions-outputs.md) of a run
@@ -167,7 +170,7 @@ settings reach a run.
   model file, its parameters, a database and a short specification are enough
   ([Adding a model](adding-a-model.md)).
 - **Published parameter values.** The model packages use the parameters published by their authors.
-  The toolbox does not estimate models.
+  The parameters of any package can be [estimated](options/estimation.md), by Bayesian methods.
 
 </div>
 </div>
