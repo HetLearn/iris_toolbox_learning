@@ -16,11 +16,13 @@ Central Banking* 21(1)).
 The toolbox takes a linear IRIS model file and a database, writes the
 heterogeneous-expectations version of the model, learns beliefs and shares over the history,
 and runs a scenario forward one quarter at a time with beliefs and shares updating as it goes.
-Its functions are in the MATLAB package `hetlearn` (for example `hetlearn.run`).
+It also estimates the parameters of such a model, those of the learning rules included, by
+Bayesian methods. Its functions are in the MATLAB package `hetlearn` (for example `hetlearn.run`
+and `hetlearn.estimate`).
 The project's main model is Smets and Wouters (2007), SW07, on US data 1965Q1-2026Q2.
 
 **Documentation website:** <https://hetlearn.github.io/iris_toolbox_learning/>, with every option,
-the seven applications and the [technical appendix](docs_site/assets/technical_appendix.pdf)
+nine applications and the [technical appendix](docs_site/assets/technical_appendix.pdf)
 (PDF). **License:** MIT, see [`LICENSE`](LICENSE).
 
 ## 1. What it does
@@ -39,6 +41,7 @@ the seven applications and the [technical appendix](docs_site/assets/technical_a
 | Policy | The model's own rule or Ramsey policy under commitment; a discounted policy loss for every run |
 | Uncertainty | Density forecasts (normal or bootstrapped shocks), with learning re-run in every draw |
 | Diagnostics | Shock decompositions with time-varying beliefs; recursive real-time forecast evaluation with Diebold-Mariano tests |
+| Estimation | Posterior mode, Markov chains and marginal likelihoods for parameters of the model, standard deviations of its shocks and learning parameters, on the likelihood of the time-varying Kalman filter |
 | Further rules | Seven bounded-rationality rules: cognitive discounting, myopia and anchoring, diagnostic expectations, target believers, intercept-only learners, mean-only learners, experience-based gain |
 
 Every option is checked by name and value, and every result stores the options that made it.
@@ -51,8 +54,9 @@ Every option is checked by name and value, and every result stores the options t
 | IRIS Toolbox | release 20230622 | model parsing, solution, filtering, simulation |
 | MkDocs Material | `docs_site/requirements.txt` | only to build the documentation site |
 
-No other MATLAB toolbox and no Dynare are needed. The toolbox handles linear IRIS models only,
-and the model packages use published parameter values: it does not estimate them.
+No other MATLAB toolbox and no Dynare are needed. The toolbox handles linear IRIS models only.
+The model packages use published parameter values; `hetlearn.estimate` estimates parameters of any
+package.
 
 ## 3. Installation
 
@@ -131,9 +135,12 @@ inflation as explosive and extrapolate the peak. The full walkthrough:
 | [5. Density forecasts](https://hetlearn.github.io/iris_toolbox_learning/applications/app5-density/) | 500 draws of mark-up or demand shocks | 90% inflation band 14.6 vs 4.8 percentage points (learning vs RE) with mark-up shocks |
 | [6. History](https://hetlearn.github.io/iris_toolbox_learning/applications/app6-history/) | The history backed out with the learning model; decompositions; Kalman likelihood | learners' share 0.811 (inversion) vs 0.591 at 2022Q2 |
 | [7. Further expectation rules](https://hetlearn.github.io/iris_toolbox_learning/applications/app7-rules/) | Seven bounded-rationality rules in Application 1 | average inflation from 2.94% (intercept-only learners) to 4.75% (diagnostic expectations) |
+| [8. Estimated expectations](https://hetlearn.github.io/iris_toolbox_learning/applications/app8-estimation/) | Which expectations do the data prefer in the three-equation model? | learning: the version in which every agent learns fits best, switching comes second, rational expectations last |
+| [9. A published posterior](https://hetlearn.github.io/iris_toolbox_learning/applications/app9-published-posterior/) | Does the estimation reproduce Herbst and Schorfheide (2016)? | the same posterior density at each of their 250 stored draws, and the same mode |
 
 `run_applications('app3')` runs one group and `run_applications('all')` every group and the
 evaluation (about 3 hours); `run_br_app1('run')` runs Application 7 (about two minutes).
+Applications 8 and 9 are calls of `hetlearn.estimate`.
 
 ## 7. Adding a model
 
@@ -159,10 +166,10 @@ run_tests({'test_options', 'test_rls', 'test_switching'})   % a subset, seconds
 run_tests()                                                  % every suite, up to an hour
 ```
 
-The 25 suites (listed in `tests/run_tests.m`; 398 checks) cover the options, the learning and
-switching code, the model generator, the engine, every history mode, Ramsey policy and the
-further expectation rules; several compare against references made with Dynare or
-hand-written models. The tests use their own option file (the toolbox defaults) and run in a
+The 26 suites (listed in `tests/run_tests.m`; 480 checks) cover the options, the learning and
+switching code, the model generator, the engine, every history mode, Ramsey policy, the
+further expectation rules and the estimation; several compare against references made with Dynare,
+hand-written models or published results. The tests use their own option file (the toolbox defaults) and run in a
 separate MATLAB session
 ([FAQ: tests](https://hetlearn.github.io/iris_toolbox_learning/help/faq/#tests)).
 
