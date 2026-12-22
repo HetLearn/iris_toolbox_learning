@@ -18,9 +18,9 @@ function [d, file] = load_database(spec)
 if ~isfield(spec, 'database') || isempty(spec.database)
     error('hetlearn:load_database:none', 'Model %s has no spec.database.', spec.name);
 end
-file = spec.database;
-if exist(file, 'file') ~= 2 || isempty(fileparts(file))
-    file = fullfile(spec.folder, spec.database);
+file = char(spec.database);
+if ~java.io.File(file).isAbsolute()
+    file = fullfile(spec.folder, file);
 end
 if exist(file, 'file') ~= 2
     error('hetlearn:load_database:noFile', 'Database file not found: %s', file);
