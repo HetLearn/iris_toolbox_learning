@@ -1,7 +1,8 @@
-function [m, info] = load_model(spec, opts)
+function [m, info] = load_model(spec, opts, varargin)
 %LOAD_MODEL  Generate (if needed), load, parameterise and solve the extended model.
 %
 %   [m, info] = hetlearn.load_model(spec, opts)
+%   [m, info] = hetlearn.load_model(spec, opts, 'base', info0)
 %
 %   Inputs
 %     spec  model spec (hetlearn.load_spec)
@@ -10,7 +11,18 @@ function [m, info] = load_model(spec, opts)
 %           used: beliefs.plm, beliefs.info, expectations.variables,
 %           expectations.re_variant, expectations.re_info, model_params (a
 %           parameter function in spec.folder used instead of spec.params;
-%           '' = spec.params; hetlearn:load_model:params if the file is missing).
+%           '' = spec.params; hetlearn:load_model:params if the file is missing),
+%           param_values (struct of single parameter values that replace those of
+%           the parameter function; a name that is no parameter of the model is an
+%           error, hetlearn:load_model:params).
+%   Option
+%     'base'  the info output of an earlier call whose options differ in numbers
+%           only: param_values, the values of the transforms, gains, shares and
+%           switching (hetlearn.estimate calls it for every parameter vector). The
+%           model files are then not generated, checked or read again, and the
+%           comparisons below are not repeated: the values are assigned, the
+%           anchored coefficients computed and the model solved, by the same code.
+%           opts must be a full merged tree. Not for policy.mode = 'ramsey'.
 %
 %   Lagged RE information (expectations.re_info = 'lagged', DESIGN 19): the
 %   model comes from hetlearn.extend_model(spec, plm, 're_info', 'lagged')
@@ -46,7 +58,9 @@ function [m, info] = load_model(spec, opts)
 %                   learnVars, xList); checked to reproduce the BR forecast
 %                   equations the generator wrote for the learning variables
 %                   and to use only parameters declared in the model
-%       .params     struct returned by spec.params (or by opts.model_params)
+%       .params     struct returned by spec.params (or by opts.model_params), with
+%                   the values of opts.param_values
+%       .package_params  the same struct before opts.param_values
 %       .toggles    struct of the br_<x> values used
 %       .assign     full assign struct passed to Model.fromFile (incl.
 %                   re_anchored)
@@ -130,15 +144,26 @@ function [m, info] = load_model(spec, opts)
 if nargin < 2 || isempty(opts)
     opts = struct();
 end
-% Always (re)merge: a partial cfg gets the defaults, and a merged tree saved
-% by an older version (e.g. res.cfg of an earlier run) gets the options
-% added since; an up-to-date merged tree comes back unchanged.
-opts = hetlearn.load_options(opts);
+base = [];
+if ~isempty(varargin)
+    if numel(varargin) ~= 2 || ~strcmp(char(varargin{1}), 'base')
+        error('hetlearn:load_model:input', 'The only option of hetlearn.load_model is ''base'' (the info output of an earlier call).');
+    end
+    base = varargin{2};
+end
+if isempty(base)
+    % Always (re)merge: a partial cfg gets the defaults, and a merged tree saved
+    % by an older version (e.g. res.cfg of an earlier run) gets the options
+    % added since; an up-to-date merged tree comes back unchanged.
+    opts = hetlearn.load_options(opts);
+elseif strcmp(opts.policy.mode, 'ramsey')
+    error('hetlearn:load_model:input', '''base'' is not supported with policy.mode = ''ramsey''.');
+end
 % Parameter set of this run (option model_params): another parameter function of the
 % same package replaces spec.params here and in everything below (generator checks, anchored
 % coefficients, policy discount, info.params and so the RE filter cache key)
 if ~isempty(opts.model_params)
-    if exist(fullfile(spec.folder, [opts.model_params '.m']), 'file') ~= 2
+    if isempty(base) && exist(fullfile(spec.folder, [opts.model_params '.m']), 'file') ~= 2
         error('hetlearn:load_model:params', ['model_params = ''%s'': %s.m is not in the model package ' ...
             '%s. Set model_params = '''' to use the package''s own parameters (spec.params = ''%s'').'], ...
             opts.model_params, opts.model_params, spec.folder, spec.params);
@@ -147,15 +172,19 @@ if ~isempty(opts.model_params)
 end
 AT = hetlearn.agent_types(opts);          % N agent types; default: off
 if AT.ntype
-    [m, info] = load_ntype(spec, opts, AT);
-    warn_unused_names(opts, info);
+    [m, info] = load_ntype(spec, opts, AT, base);
+    if isempty(base)
+        warn_unused_names(opts, info);
+    end
     return
 end
 
 % ---- PLM spec: a VAR over the learning set needs the learning variables first ----
 plm = opts.beliefs.plm;
 v = opts.expectations.variables;
-if uses_learning_set(plm)
+if ~isempty(base)
+    plm = base.plm;
+elseif uses_learning_set(plm)
     meta0 = hetlearn.extend_model(spec, 'ar1', 'validate', false);
     plm = resolve_learning_set(plm, learning_vars(v, meta0.forward_vars, spec));
 end
@@ -164,7 +193,9 @@ if isfield(opts.expectations, 're_info')
     reInfo = char(opts.expectations.re_info);
 end
 lagged = strcmp(reInfo, 'lagged');       % RE expectations of the learning set dated t-1 (DESIGN 19)
-if lagged
+if ~isempty(base)
+    meta = base.meta;
+elseif lagged
     meta = hetlearn.extend_model(spec, plm, 're_info', 'lagged');   % own file <name>_ext_<tag>_relag.model
 else
     meta = hetlearn.extend_model(spec, plm);
@@ -205,21 +236,16 @@ elseif strcmp(info_, 'current')
     error('hetlearn:load_model:info', ...
         'beliefs.info = ''current'' needs a model generated by extend_model version 4 or later.');
 end
-P = package_params(spec);
-pol = hetlearn.policy.setup(spec, meta, opts, P);      % [] without spec.policy (DESIGN 13)
+[P, P0] = package_params(spec, opts, base);
+pol = policy_setup(spec, meta, opts, P, base);         % [] without spec.policy (DESIGN 13)
 if ~isempty(pol) && pol.wrapped
     A.(pol.toggle) = false;                             % the rule model first
 end
-m = Model.fromFile(meta.ext_file, 'linear', logical(spec.linear), 'assign', A);
+known = ~isempty(base);
+m = hetlearn.util.read_model(meta.ext_file, spec.linear, A, 'known', known);
 
-pList = cellstr(get(m, 'pList'));
-eList = cellstr(get(m, 'eList'));
-f = fieldnames(P);
-keep = ismember(f, pList) | ismember(f, strcat('std_', eList)) | strncmp(f, 'corr_', 5);
-Pm = struct();
-for i = find(keep)'
-    Pm.(f{i}) = P.(f{i});
-end
+[pList, eList] = model_names(m, base);
+Pm = model_values(P, opts, pList, eList, spec);
 Z = struct();
 for i = 1:numel(meta.forward_vars)
     x = meta.forward_vars{i};
@@ -252,14 +278,14 @@ anchorInfo = [];
 reCheck = [];
 if anchored && ~lagged
     [Aa, anchorInfo] = hetlearn.re_anchor_coefficients(spec, P, 'vars', meta.forward_vars, ...
-        'states', meta.re_states, 'ref_file', meta.ref_file);
+        'states', meta.re_states, 'ref_file', meta.ref_file, 'known', known, 'check', ~known);
     m = assign(m, Aa);
 elseif anchored
     % Lagged RE information (DESIGN 19): the anchored agents forecast with the RE(t-1)
     % model of this learning set, i.e. the model-consistent lagged model at n1 = 1
     Amc = A;
     Amc.(meta.anchor_toggle) = false;
-    mMC = Model.fromFile(meta.ext_file, 'linear', logical(spec.linear), 'assign', Amc);
+    mMC = hetlearn.util.read_model(meta.ext_file, spec.linear, Amc, 'known', known);
     mMC = assign(mMC, Pm);
     mMC = assign(mMC, Z);
     [mMC, ok, msg] = hetlearn.engine.solve_model(mMC, spec);
@@ -267,16 +293,25 @@ elseif anchored
         error('hetlearn:load_model:solveFailed', ['solve failed for %s (the RE model with information up ' ...
             'to t-1 for {%s}): %s'], meta.ext_file, strjoin(learnVars, ', '), msg);
     end
-    if logical(spec.linear)
+    if logical(spec.linear) && ~known
         mMC = sstate(mMC);
     end
     [Aa, anchorInfo] = hetlearn.re_anchor_coefficients(spec, P, 're_info', 'lagged', 'model', mMC, ...
-        'vars', learnVars, 'states', meta.re_states, 'chain', meta.re_chain);
+        'vars', learnVars, 'states', meta.re_states, 'chain', meta.re_chain, 'check', ~known);
     m = assign(m, Aa);
 end
 [m, ok, msg] = hetlearn.engine.solve_model(m, spec);
 if ~ok
     error('hetlearn:load_model:solveFailed', 'solve failed for %s (RE model): %s', meta.ext_file, msg);
+end
+if known
+    info = base;                          % names, PLM system and toggles as in the first call
+    info.params = P;
+    info.anchor = anchorInfo;
+    if AT.engine
+        info.nt = nt_values(base.nt, AT);
+    end
+    return
 end
 if logical(spec.linear)
     m = sstate(m);
@@ -305,8 +340,7 @@ if ~isempty(pol) && pol.ramsey
     mRule = m;
     AR = A;
     AR.(pol.toggle) = true;
-    m = Model.fromFile(meta.ext_file, 'linear', logical(spec.linear), 'assign', AR, ...
-        'optimal', {'type', pol.type});
+    m = hetlearn.util.read_model(meta.ext_file, spec.linear, AR, 'optimal', {'type', pol.type});
     m = assign(m, Pm);
     m = assign(m, Z);
     if anchored
@@ -356,6 +390,7 @@ info.learnVars = learnVars;
 info.plm = plm;
 info.sys = sys;
 info.params = P;
+info.package_params = P0;
 info.toggles = tog;
 info.assign = A;
 info.re_variant = opts.expectations.re_variant;
@@ -420,11 +455,12 @@ end
 % =========================================================================
 % N agent types (docs/USER_GUIDE.md section 7.1)
 % =========================================================================
-function [m, info] = load_ntype(spec, opts, AT)
+function [m, info] = load_ntype(spec, opts, AT, base)
+known = ~isempty(base);
 v = opts.expectations.variables;
 gen = AT.gen;
 % a VAR over the learning set: the learning variables first (as the two-type path)
-needLv = any(arrayfun(@(g) strcmp(g.kind, 'plm') && uses_learning_set(g.plm), gen));
+needLv = ~known && any(arrayfun(@(g) strcmp(g.kind, 'plm') && uses_learning_set(g.plm), gen));
 if needLv
     meta0 = hetlearn.extend_model(spec, 'ar1', 'validate', false);
     lv0 = learning_vars(v, meta0.forward_vars, spec);
@@ -436,7 +472,9 @@ if needLv
     end
 end
 X = opts.expectations.transforms;          % forecast transforms
-if isempty(X)
+if known
+    meta = base.meta;
+elseif isempty(X)
     meta = hetlearn.extend_model(spec, opts.beliefs.plm, 'types', gen);
 else
     meta = hetlearn.extend_model(spec, opts.beliefs.plm, 'types', gen, 'transforms', X);
@@ -500,23 +538,17 @@ end
 A.(meta.anchor_toggle) = anchTog;
 info_ = char(opts.beliefs.info);
 A.(meta.info_toggle) = strcmp(info_, 'current');
-P = package_params(spec);
-pol = hetlearn.policy.setup(spec, meta, opts, P);
+[P, P0] = package_params(spec, opts, base);
+pol = policy_setup(spec, meta, opts, P, base);
 if ~isempty(pol) && pol.ramsey
     error('hetlearn:load_model:types', 'N agent types (expectations.types) are not supported with policy.mode = ''ramsey'' yet.');
 end
 if ~isempty(pol) && pol.wrapped
     A.(pol.toggle) = false;
 end
-m = Model.fromFile(meta.ext_file, 'linear', logical(spec.linear), 'assign', A);
-pList = cellstr(get(m, 'pList'));
-eList = cellstr(get(m, 'eList'));
-f = fieldnames(P);
-keep = ismember(f, pList) | ismember(f, strcat('std_', eList)) | strncmp(f, 'corr_', 5);
-Pm = struct();
-for i = find(keep)'
-    Pm.(f{i}) = P.(f{i});
-end
+m = hetlearn.util.read_model(meta.ext_file, spec.linear, A, 'known', known);
+[pList, eList] = model_names(m, base);
+Pm = model_values(P, opts, pList, eList, spec);
 Z = re_limit(meta);
 if ~isempty(pol)
     pf = fieldnames(pol.params);
@@ -532,15 +564,15 @@ mMC = [];
 TFI = [];
 if hasTF
     % forecast transforms: factors and the anchor economy
-    [m, TFI, anchorInfo, mMC] = tf_prepare(spec, meta, opts, AT, A, Pm, Z, P, m, anchored, lagged, learnVars);
+    [m, TFI, anchorInfo, mMC] = tf_prepare(spec, meta, opts, AT, A, Pm, Z, P, m, anchored, lagged, learnVars, known);
 elseif anchored && ~lagged
     [Aa, anchorInfo] = hetlearn.re_anchor_coefficients(spec, P, 'vars', meta.forward_vars, ...
-        'states', meta.re_states, 'ref_file', meta.ref_file);
+        'states', meta.re_states, 'ref_file', meta.ref_file, 'known', known, 'check', ~known);
     m = assign(m, Aa);
 elseif anchored
     Amc = A;
     Amc.(meta.anchor_toggle) = false;
-    mMC = Model.fromFile(meta.ext_file, 'linear', logical(spec.linear), 'assign', Amc);
+    mMC = hetlearn.util.read_model(meta.ext_file, spec.linear, Amc, 'known', known);
     mMC = assign(mMC, Pm);
     mMC = assign(mMC, Z);
     [mMC, ok, msg] = hetlearn.engine.solve_model(mMC, spec);
@@ -548,16 +580,26 @@ elseif anchored
         error('hetlearn:load_model:solveFailed', ['solve failed for %s (the RE model with information up ' ...
             'to t-1 for {%s}): %s'], meta.ext_file, strjoin(learnVars, ', '), msg);
     end
-    if logical(spec.linear)
+    if logical(spec.linear) && ~known
         mMC = sstate(mMC);
     end
     [Aa, anchorInfo] = hetlearn.re_anchor_coefficients(spec, P, 're_info', 'lagged', 'model', mMC, ...
-        'vars', learnVars, 'states', meta.re_states, 'chain', meta.re_chain);
+        'vars', learnVars, 'states', meta.re_states, 'chain', meta.re_chain, 'check', ~known);
     m = assign(m, Aa);
 end
 [m, ok, msg] = hetlearn.engine.solve_model(m, spec);
 if ~ok
     error('hetlearn:load_model:solveFailed', 'solve failed for %s (RE limit of the agent types): %s', meta.ext_file, msg);
+end
+if known
+    info = base;                          % names, PLM systems and toggles as in the first call
+    info.params = P;
+    info.anchor = anchorInfo;
+    info.nt = nt_values(base.nt, AT);
+    if hasTF
+        info = with_transforms(info, TFI);
+    end
+    return
 end
 if logical(spec.linear)
     m = sstate(m);
@@ -618,6 +660,7 @@ info.learnVars = learnVars;
 info.plm = opts.beliefs.plm;
 info.sys = sysN;
 info.params = P;
+info.package_params = P0;
 info.toggles = tog;
 info.assign = A;
 info.re_variant = opts.expectations.re_variant;
@@ -633,26 +676,45 @@ info.eList = eList;
 info.pList = pList;
 info.model_hash = hetlearn.util.md5(hetlearn.util.file_bytes(meta.ext_file));
 info.policy = pol;
+info.nt = nt;
 if hasTF
-    % the factors are parameters, not text: in info.params they enter the RE filter's cache key
-    fv = fieldnames(TFI.values);
-    for i = 1:numel(fv)
-        info.params.(fv{i}) = TFI.values.(fv{i});
-    end
-    info.transforms = TFI;
-    nt.model_values.transforms = struct('values', TFI.values);
+    info = with_transforms(info, TFI);
     if ~lagged && anchored
         info.re_transform_check = reCheck;   % anchored = model-consistent at n_RE = 1 (period-t information)
     end
 end
-info.nt = nt;
+end
+
+
+function info = with_transforms(info, TFI)
+% the factors are parameters, not text: in info.params they enter the RE filter's cache key
+fv = fieldnames(TFI.values);
+for i = 1:numel(fv)
+    info.params.(fv{i}) = TFI.values.(fv{i});
+end
+info.transforms = TFI;
+info.nt.model_values.transforms = struct('values', TFI.values);
+end
+
+
+function nt = nt_values(nt, AT)
+% The description of the types built by the first call, with the gain options of this call (the only
+% numbers in it; shares and switching are read from the options)
+for j = 1:numel(nt.types)
+    if strcmp(nt.types(j).kind, 're_mean')
+        zv = strcat(nt.types(j).vars, '_feRE');
+        nt.types(j).gain = mean_gain(AT.types(j).gain, nt.types(j).vars, zv);
+    else
+        nt.types(j).gain = AT.types(j).gain;
+    end
+end
 end
 
 
 % =========================================================================
 % Forecast transforms (docs/USER_GUIDE.md section 7.3)
 % =========================================================================
-function [m, TFI, anchorInfo, mA] = tf_prepare(spec, meta, opts, AT, A, Pm, Z, P, m, anchored, lagged, learnVars)
+function [m, TFI, anchorInfo, mA] = tf_prepare(spec, meta, opts, AT, A, Pm, Z, P, m, anchored, lagged, learnVars, known)
 % Factors of the transforms (from the options: the generated file holds their structure only) and
 % the anchored coefficients. The anchor economy is the variant's own RE limit: this file at
 % n_RE = 1, model-consistent (re_anchored = false).
@@ -664,19 +726,19 @@ mA = [];
 if anchored
     Amc = A;
     Amc.(meta.anchor_toggle) = false;
-    mA = Model.fromFile(meta.ext_file, 'linear', logical(spec.linear), 'assign', Amc);
+    mA = hetlearn.util.read_model(meta.ext_file, spec.linear, Amc, 'known', known);
     mA = assign(mA, Pm);
     mA = assign(mA, Z);
     mA = assign(mA, V);
-    mA = tf_solve(mA, spec, meta);
+    mA = tf_solve(mA, spec, meta, known);
     if has_extra(meta, learnVars)
         % generalized anchor: the anchored expression has terms on states that the transforms add (memory states
         % of diagnostic expectations, the anchored diagnostic reference): the generalized anchor
-        [Aa, anchorInfo] = anchor_general(mA, meta, learnVars, lagged, A);
+        [Aa, anchorInfo] = anchor_general(mA, meta, learnVars, lagged, A, ~known);
     elseif lagged
         try
             [Aa, anchorInfo] = hetlearn.re_anchor_coefficients(spec, P, 're_info', 'lagged', 'model', mA, ...
-                'vars', learnVars, 'states', meta.re_states, 'chain', meta.re_chain);
+                'vars', learnVars, 'states', meta.re_states, 'chain', meta.re_chain, 'check', ~known);
         catch err
             if strcmp(err.identifier, 'hetlearn:anchor:lagged') && contains(err.message, 'loads on')
                 error('hetlearn:load_model:transforms', ['Anchored RE agents with information up to t-1 in an ' ...
@@ -694,13 +756,13 @@ TFI = struct('values', V);
 end
 
 
-function m = tf_solve(m, spec, meta)
+function m = tf_solve(m, spec, meta, known)
 [m, ok, msg] = hetlearn.engine.solve_model(m, spec);
 if ~ok
     error('hetlearn:load_model:solveFailed', ['solve failed for %s (the RE limit with the forecast transforms, ' ...
         'model-consistent): %s'], meta.ext_file, msg);
 end
-if logical(spec.linear)
+if logical(spec.linear) && ~known
     m = sstate(m);
 end
 end
@@ -931,7 +993,7 @@ end
 end
 
 
-function [Aa, info] = anchor_general(mA, meta, learnVars, lagged, A)
+function [Aa, info] = anchor_general(mA, meta, learnVars, lagged, A, check)
 % Anchored RE coefficients (generalized anchor) over the original states and the extra terms of the
 % generated text: E_{t-j} x_{t+1} (and E_{t-1} x_{t+2}, the anchored diagnostic reference) in the anchor
 % economy mA, the chain states of the RE type solved out; the reference's own lag x_DEg_RE{-1} takes
@@ -939,7 +1001,7 @@ function [Aa, info] = anchor_general(mA, meta, learnVars, lagged, A)
 ID = 'hetlearn:load_model:transforms';
 [tg, ch, deg] = anchor_targets(meta, learnVars, lagged, mA);
 st = active_states(meta, learnVars, A);
-[R, ic] = hetlearn.anchor_coefficients(mA, tg, st, 'lag', double(lagged), 'chain', ch, 'check', true, ...
+[R, ic] = hetlearn.anchor_coefficients(mA, tg, st, 'lag', double(lagged), 'chain', ch, 'check', check, ...
     'error_id', ID, 'what', 'anchored RE forecast in the economy with the forecast transforms');
 for a = 1:numel(R.own_lags)
     for c = 1:numel(tg)
@@ -1181,9 +1243,61 @@ end
 end
 
 
-function P = package_params(spec)
-P = hetlearn.util.call_in(spec.folder, spec.params);
-if ~isstruct(P)
-    error('hetlearn:load_model:params', '%s() must return a struct.', spec.params);
+function [P, P0] = package_params(spec, opts, base)
+% Parameter values: the package's parameter function (P0), then the single values of opts.param_values (P)
+if ~isempty(base)
+    P0 = base.package_params;
+else
+    P0 = hetlearn.util.call_in(spec.folder, spec.params);
+    if ~isstruct(P0)
+        error('hetlearn:load_model:params', '%s() must return a struct.', spec.params);
+    end
+end
+P = P0;
+f = fieldnames(opts.param_values);
+for i = 1:numel(f)
+    P.(f{i}) = double(opts.param_values.(f{i}));
+end
+end
+
+
+function pol = policy_setup(spec, meta, opts, P, base)
+% hetlearn.policy.setup; with 'base' the rule model's switches and weights of the first call (they do not
+% enter the solution under policy.mode = 'rule')
+if isempty(base)
+    pol = hetlearn.policy.setup(spec, meta, opts, P);
+else
+    pol = base.policy;
+end
+end
+
+
+function [pList, eList] = model_names(m, base)
+if isempty(base)
+    pList = cellstr(get(m, 'pList'));
+    eList = cellstr(get(m, 'eList'));
+else
+    pList = base.pList;
+    eList = base.eList;
+end
+end
+
+
+function Pm = model_values(P, opts, pList, eList, spec)
+% The entries of P that are parameters of the model (model parameters, std_<shock>, corr_<shock>__<shock>);
+% every name of opts.param_values must be one
+f = fieldnames(P);
+keep = ismember(f, pList) | ismember(f, strcat('std_', eList)) | strncmp(f, 'corr_', 5);
+v = fieldnames(opts.param_values);
+if ~isempty(v)
+    bad = setdiff(v, f(keep));
+    if ~isempty(bad)
+        error('hetlearn:load_model:params', ['param_values: %s not in %s. A name must be a parameter of the ' ...
+            'model file or std_<shock>.'], strjoin(bad', ', '), spec.model_file);
+    end
+end
+Pm = struct();
+for i = find(keep)'
+    Pm.(f{i}) = P.(f{i});
 end
 end
