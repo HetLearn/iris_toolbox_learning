@@ -7,7 +7,7 @@ reports quantiles of every observable and of the learning states.
 |---|---|---|
 | `density.enabled` | `false` | Switch on |
 | `density.shocks` | cellstr | Shocks to draw (required when enabled) |
-| `density.sigma` | `'calibrated'`, `'smoothed'` | The model's `std_<shock>`, or the sample standard deviation of the shocks smoothed by the rational expectations (RE) model over `sigma_range` |
+| `density.sigma` | `'calibrated'`, `'smoothed'` | Normal draws: the model's `std_<shock>`, or the sample standard deviation of the shocks smoothed by the rational expectations (RE) model over `sigma_range` |
 | `density.sigma_range` | `[]` | `[]` = the filter range |
 | `density.method` | `'normal'`, `'bootstrap'` | Normal draws, or resampled whole quarters of smoothed shocks |
 | `density.demean` | `true` | Bootstrap: demean the pool first |
@@ -74,6 +74,15 @@ q(strcmp(q.variable, 'pinfobs') & q.quantile == 0.95, :)
 
 ## In the project
 
-Application 5 runs 500 draws for mark-up shocks and for demand shocks. With mark-up shocks the
-average 90% inflation band is 14.59 percentage points (pp) with learning against 4.76 pp under RE;
-with demand shocks the two are about the same (1.16 and 1.18 pp). See [Application 5](../applications/app5-density.md).
+[Application 5](../applications/app5-density.md) runs 500 draws from the 2022Q2 inflation peak, once with
+price and wage mark-up shocks and once with demand shocks. The figure shows the inflation forecasts.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Inflation from the 2022Q2 peak with random shocks**</figcaption>
+<div class="hl-chart" data-chart="density" data-panels="markup_inflation demand_inflation"></div>
+<p class="hl-figure__note" markdown>Medians and 90% bands of 500 draws.</p>
+</figure>
+
+Learners make the range of outcomes about three times as wide when mark-up shocks keep hitting, because
+such shocks feed into their beliefs. With demand shocks, which move inflation little, the bands are about
+the same in both economies.
