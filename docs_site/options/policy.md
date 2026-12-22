@@ -86,6 +86,14 @@ same RE path.
 
 ## In the project
 
-Application 4 compares the rule and Ramsey policy for four weight sets under RE and learning.
-With balanced weights over 80 quarters the loss falls from 230.1 to 127.7 under RE and from
-359.4 to 184.5 under learning. Details and figure: [Application 4](../applications/app4-ramsey.md).
+[Application 4](../applications/app4-ramsey.md) compares the Taylor rule with Ramsey policy from the 2022Q2
+inflation peak, for four sets of loss weights. The figure shows the discounted loss of each.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Discounted loss under the Taylor rule and under Ramsey policy**</figcaption>
+<div class="hl-chart" data-chart="losses"></div>
+<p class="hl-figure__note" markdown>Loss over 80 quarters. Levels are comparable within a set of weights, not across sets.</p>
+</figure>
+
+Ramsey policy cuts the loss by roughly half in both economies, by accepting a slower fall in inflation in
+exchange for a much smaller output gap.
