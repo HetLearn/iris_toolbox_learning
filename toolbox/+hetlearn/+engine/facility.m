@@ -74,8 +74,15 @@ function varargout = facility(cmd, varargin)
 %              (its parameter vector), .n_solve, .time (s), .flag (IRIS flag
 %              of the first solve), .m (solved model; 'alm' only)
 %
+%   Likelihood evaluations (hetlearn.estimation.likelihood) set ctx.fast, the
+%   solver of hetlearn.engine.fast_solver for the run's parameter values. It is
+%   then tried first and its solution stored in the model's user data as
+%   hetlearn_sspace; the model's own parameters keep their earlier values. When
+%   it finds no unique stable solution IRIS solves the model as in every other
+%   run and decides.
+%
 %   See also hetlearn.engine.update_learning, hetlearn.plm.blocks,
-%   hetlearn.engine.solve_model.
+%   hetlearn.engine.solve_model, hetlearn.engine.fast_solver.
 
 switch cmd
     case 'plm'
@@ -186,7 +193,7 @@ sys = ctx.sys;
 lv = ctx.learnVars;
 fac = facility_name(ctx.opts);
 P = make_params(sys, S.phi, lv, n1m);
-[m, stable, si] = try_solve(m, P, ctx.spec, fac);
+[m, stable, si] = try_solve(m, P, ctx, fac);
 r.n_solve = 1;
 r.flag = si.flag;
 r.n1m = n1m;
@@ -217,7 +224,7 @@ if isfield(S, 'prev') && isstruct(S.prev) && ~isempty(fieldnames(S.prev)) && dif
     S.R = S.prev.R;
     r.reverted = true;
     P = make_params(sys, S.phi, lv, n1m);
-    [m, stable, si] = try_solve(m, P, ctx.spec, fac);
+    [m, stable, si] = try_solve(m, P, ctx, fac);
     r.n_solve = r.n_solve + 1;
     if stable
         ev(end+1) = mkev(t, 'projection_alm', strjoin(tgs, ','), sprintf( ...
@@ -234,7 +241,7 @@ n1k = [];
 if isfield(S, 'n1m_last') && isstruct(S.n1m_last) && ~isequal(S.n1m_last, n1m)
     n1k = S.n1m_last;
     P = make_params(sys, S.phi, lv, n1k);
-    [m, stable, si] = try_solve(m, P, ctx.spec, fac);
+    [m, stable, si] = try_solve(m, P, ctx, fac);
     r.n_solve = r.n_solve + 1;
     if stable
         S.n1m_keep = n1k;
@@ -266,7 +273,7 @@ error('hetlearn:engine:almUnstable', ['Period %s: no stable solution and no earl
 end
 
 
-function [m, stable, si] = try_solve(m, P, spec, fac)
+function [m, stable, si] = try_solve(m, P, ctx, fac)
 % Assign and solve; stable per the facility ('none': any solution, the
 % backward system included; 'alm'/'plm_alm': unique stable, or a backward
 % system with every root inside the unit circle). IRIS warnings of failed
@@ -278,10 +285,25 @@ if any(~isfinite(pv))
     stable = false;
     return
 end
+if isfield(ctx, 'fast') && ~isempty(ctx.fast)
+    [ss, ok] = hetlearn.engine.fast_solver('solve', ctx.fast, pv);
+    if ok
+        u = userdata(m);
+        u.hetlearn_sspace = ss;
+        if isfield(u, 'hetlearn_backward')
+            u = rmfield(u, 'hetlearn_backward');
+        end
+        m = userdata(m, u);
+        si.flag = 'UNIQUE_STABLE';
+        si.iris_ok = true;
+        stable = true;
+        return
+    end
+end
 m = assign(m, P);
 ws = warning('off', 'all');
 try
-    [m, ok, ~, si] = hetlearn.engine.solve_model(m, spec);
+    [m, ok, ~, si] = hetlearn.engine.solve_model(m, ctx.spec);
 catch err
     warning(ws);
     si.flag = ['solve error: ' err.message];
