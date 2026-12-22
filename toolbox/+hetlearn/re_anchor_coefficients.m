@@ -108,7 +108,7 @@ vars = reshape(cellstr(vars), 1, []);
 mo = o.model;
 if isempty(mo)
     if nargin < 2 || isempty(P)
-        P = call_params(spec);
+        P = hetlearn.util.call_in(spec.folder, spec.params);
     end
     assign0 = struct();
     if isfield(spec, 'assign') && isstruct(spec.assign) && ~isempty(spec.assign)
@@ -209,24 +209,5 @@ for i = 1:nL
     for j = 1:numel(states)
         A.(pn{1 + j}) = Rc.C(i, j);
     end
-end
-end
-
-
-
-function P = call_params(spec)
-added = false;
-if ~any(strcmpi(strsplit(path, pathsep), spec.folder))
-    addpath(spec.folder);
-    added = true;
-end
-c = onCleanup(@() cleanup(added, spec.folder));
-P = feval(spec.params);
-end
-
-
-function cleanup(added, folder)
-if added
-    rmpath(folder);
 end
 end
