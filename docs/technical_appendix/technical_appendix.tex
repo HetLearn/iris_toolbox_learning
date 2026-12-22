@@ -376,9 +376,9 @@ forecast change. Sections~\ref{sec:beliefsinfo} and~\ref{sec:reinfo} give the fo
         default, a nonlinear model needs \code{expectations.re_variant = 'model_consistent'}.
   \item \emph{Plain state names.} The anchored RE variant, the fast step and the Kalman
         history read IRIS's transition vector element by element and accept only \code{v} and
-        \code{v{-k}}. Log variables (printed as \code{log(v)}) disable the anchored block
-        (\code{meta.anchor_ok = false}) and stop the fast step and the Kalman history with an
-        error.
+        \code{v{-k}}. A model file that declares \code{!log_variables} is refused
+        (\code{hetlearn:extend_model:logVariables}); the logarithms themselves are declared as
+        variables instead.
   \item \emph{At least as many shocks as observables} for the RE filter's fit check to apply,
         and for \code{history.mode = 'inversion'}.
 \end{itemize}
@@ -562,11 +562,6 @@ forward-looking variable learns.
 variable \code{<name>} with the equation \code{<name> = <expression>;}, outside every toggle
 (Section~\ref{opt:beliefs-plm-derived}).
 
-\paragraph{Log variables.} If $x$ is a log variable (\code{!log_variables}), the aggregate
-expectations \code{x_exp1}, \dots, \code{x_expK} are declared as log variables too. With
-\code{!all_but} a warning (\code{hetlearn:extend_model:logAllBut}) says that they inherit the
-log status.
-
 \paragraph{The lagged RE file.} With \code{expectations.re_info = 'lagged'} the generator writes a
 second file whose RE expectation uses information up to $t-1$ (Section~\ref{sec:reinfo}).
 
@@ -630,7 +625,9 @@ The tag is \code{ar1} when every PLM equation is an AR(1) with constant on the o
 are no derived regressors; otherwise \code{p} followed by the first 8 hexadecimal digits of the
 MD5 of the normalized PLM spec. A cached file is reused only if the generator version, the
 source MD5, the PLM key, the \code{spec.assign} key and the policy key all match; otherwise it is
-rewritten.
+rewritten. For a source with \code{!include}, \code{!import} or \code{!for}, the MD5 is that of the
+expanded text, so an edit in an included file counts too. All extended files of a model share
+\code{<name>_norm.model}, which is compared with the source at every call.
 
 \subsection{The collapse test}\label{sec:collapse}
 
