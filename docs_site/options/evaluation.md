@@ -98,10 +98,25 @@ run_applications('eval_merge')                                     % merge parts
 
 The settings are in `run_applications.m`, function `eval_settings`. Before a rerun with other
 origins, horizon or variants, move `results/eval_sw07_v3/parts/` aside: the merge reads every
-part folder and stops on parts with other settings or overlapping origins.
+part folder and stops on overlapping origins or on parts with another horizon or real-time setting. It
+does not see a change of the scenario options, so after a change of the project baseline all parts are
+rerun.
 
-Inflation, full sample, relative RMSE against the RE model with t-1 information (`e01_re`; RE
-RMSE 1.42, 1.65 and 1.68 percentage points at h = 1, 4, 8):
+The figure shows the result for inflation over the full sample. Each dot is the RMSE of a learning variant
+divided by the RMSE of the RE model with t-1 information, so a dot to the left of the line is more accurate
+than rational expectations.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Real-time inflation forecasts: errors relative to rational expectations**</figcaption>
+<div class="hl-chart" data-chart="evaluation"></div>
+<p class="hl-figure__note" markdown>138 forecast origins, 1990Q1-2024Q2. The RMSE of the RE model is 1.42, 1.65 and 1.68 percentage points at the three horizons.</p>
+</figure>
+
+One quarter ahead, the errors of most learning variants are about a quarter smaller; for the baseline the DM test rejects equal accuracy at the 1% level. The advantage is gone a year ahead. Three
+variants are clearly worse than rational expectations at longer horizons: model-consistent RE agents, an
+economy with learners only, and learning on all twelve variables.
+
+<div class="numbers" markdown>
 
 | Variant | h = 1 | h = 4 | h = 8 |
 |---|---:|---:|---:|
@@ -115,5 +130,4 @@ RMSE 1.42, 1.65 and 1.68 percentage points at h = 1, 4, 8):
 | `e09_var12` | 0.766 | 0.915 | 1.046 |
 | `e10_allvars` (all 12 variables learn) | 0.812 | 1.323 | 1.620 |
 
-The learning variants beat RE one quarter ahead (for `e02_learn` the DM p-value is 0.0004) and
-are about as accurate or worse at longer horizons.
+</div>
