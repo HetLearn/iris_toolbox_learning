@@ -11,9 +11,8 @@ function cfg = a1as_learn()
 %   history and carried into the forecast. Writes compare_a1as_re.csv.
 %
 %   An and Schorfheide (2007) and Herbst and Schorfheide (2016) estimate no
-%   learning parameters, so the learning calibration is the project's, from
-%   config/master_options.m (IJCB = Ozden 2025, IJCB 21(1)). It is set here
-%   as well, so that the scenario does not depend on the master options:
+%   learning parameters, so the learning calibration is that of IJCB (Ozden 2025,
+%   IJCB 21(1)), the toolbox defaults. It is set here so that the scenario does not depend on the master options:
 %     gain.value          0.0585  IJCB Table 1, HE posterior mean
 %     switching.memory    0.6     IJCB sec. 4 text (Table 1 mean 0.62)
 %     switching.intensity 0.51    IJCB's chi, estimated on percent-per-quarter data
@@ -31,13 +30,13 @@ cfg = a1as_re();                              % start from the RE scenario
 cfg.id = 'a1as_learn';
 cfg.title = 'AS07: forecast from the 2022Q2 CPI inflation peak, switching on inflation, anchored RE';
 cfg.description = ['As a1as_re, with inflation expectations a mix of anchored RE agents and ' ...
-    'adaptive learners whose shares switch on past forecast errors (project learning calibration).'];
+    'adaptive learners whose shares switch on past forecast errors (IJCB learning calibration).'];
 cfg.expectations.mode = 'switching';
 cfg.expectations.variables = {'pinf'};
 cfg.expectations.re_variant = 'anchored';
-cfg.gain.value = 0.0585;                      % gamma, IJCB Table 1 (HE); = config/master_options.m
-cfg.switching.memory = 0.6;                   % omega, IJCB sec. 4; = config/master_options.m
-cfg.switching.intensity = 0.51;               % chi, IJCB (% per quarter data), no rescaling; = master
-cfg.shares.init_n2 = 0.5;                     % initial BR share; = config/master_options.m
+cfg.gain.value = 0.0585;                      % gamma, IJCB Table 1 (HE)
+cfg.switching.memory = 0.6;                   % omega, IJCB sec. 4
+cfg.switching.intensity = 0.51;               % chi, IJCB (% per quarter data), no rescaling
+cfg.shares.init_n2 = 0.5;                     % initial BR share
 cfg.compare_with = {'a1as_re'};
 end
