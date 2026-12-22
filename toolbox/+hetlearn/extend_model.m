@@ -194,7 +194,7 @@ end
 fid = fopen(srcFile, 'r');
 bytes = fread(fid, Inf, '*uint8')';
 fclose(fid);
-srcHash = md5hex(bytes);
+srcHash = hetlearn.util.md5(bytes);
 code = native2unicode(bytes, 'UTF-8');
 code = reshape(code, 1, []);
 if ~isempty(code) && code(1) == char(65279)
@@ -209,11 +209,16 @@ if ~isempty(regexp(masked, '(?<!!)!(for|import|include)\>', 'once'))
     code = preparse(srcFile, assign);
     [masked, conv] = mask_code(code);
     preparsed = true;
-    srcHash = md5hex([bytes, unicode2native(struct_key(assign), 'UTF-8')]);
+    srcHash = hetlearn.util.md5(code);      % the expanded text: included files count too
 end
 
 % ---- parse ---------------------------------------------------------------
-S = parse_structure(code, masked);
+S = parse_structure(masked);
+if S.has_log
+    error('hetlearn:extend_model:logVariables', ['%s declares !log_variables, which the toolbox does not support: ' ...
+        'forecasting rules, simulation and filters use the variables as declared. Declare the logarithms ' ...
+        'themselves as variables.'], srcFile);
+end
 occ = find_occurrences(code, masked, S);
 check_pseudofunctions(code, masked, S, occ);
 
@@ -241,10 +246,6 @@ if ~isempty(occ)
 end
 occ = [occ, conv];     % comment delimiters '//', '/* */' -> '%%', '%{ %}'
 
-derived = derived_defs(plm, S, assign);
-derNames = fieldnames(derived)';
-sys = hetlearn.plm.build_system(plm, fwd, [S.tvars, derNames]);
-[plmN, plmKey, plmtag] = normalise_plm(plm, sys);
 assignKey = struct_key(assign);
 pol = policy_setup(spec, code, masked, S, POLICY_TOGGLE);     % spec.policy (DESIGN 13)
 if ~isempty(ntypes)
@@ -257,6 +258,10 @@ if ~isempty(ntypes)
     meta = ntype_generate(B, ntypes);
     return
 end
+derived = derived_defs(plm, S, assign);
+derNames = fieldnames(derived)';
+sys = hetlearn.plm.build_system(plm, fwd, [S.tvars, derNames]);
+[plmN, plmKey, plmtag] = normalise_plm(plm, sys);
 
 % ---- names and collisions --------------------------------------------------
 gen = {};
@@ -303,26 +308,20 @@ if lagged
 end
 extFile = fullfile(genDir, sprintf('%s_ext_%s.model', spec.name, fileTag));
 metaFile = fullfile(genDir, sprintf('%s_ext_%s_meta.mat', spec.name, fileTag));
-normFile = fullfile(genDir, sprintf('%s_norm.model', spec.name));
+% pol.inserts: the Ramsey wrap of the rule (extended file only)
+[extBody, refFile] = rewrite(code, [occ, pol.inserts], preparsed, srcFile, genDir, spec.name);
 
 if ~force && exist(metaFile, 'file') == 2 && exist(extFile, 'file') == 2
     L = load(metaFile, 'meta');
     old = L.meta;
-    usedNorm = isfield(old, 'ref_file') && isfield(old, 'source_file') ...
-        && ~strcmp(old.ref_file, old.source_file);
-    refNow = srcFile;
-    if usedNorm
-        refNow = normFile;
-    end
     if isfield(old, 'generator_version') && old.generator_version == GENERATOR_VERSION ...
             && strcmp(old.source_hash, srcHash) && strcmp(old.plm_key, plmKey) ...
             && isfield(old, 'assign_key') && strcmp(old.assign_key, assignKey) ...
             && isfield(old, 'policy_key') && strcmp(old.policy_key, pol.key) ...
-            && ~(doValidate && isfield(old, 'anchor_error') && ~isempty(old.anchor_error)) ...
-            && exist(refNow, 'file') == 2
+            && ~(doValidate && isfield(old, 'anchor_error') && ~isempty(old.anchor_error))
         meta = old;
         meta.source_file = srcFile;      % paths refreshed in case the folder moved
-        meta.ref_file = refNow;
+        meta.ref_file = refFile;
         meta.ext_file = extFile;
         if doValidate && ~meta.validated
             if lagged
@@ -338,23 +337,7 @@ if ~force && exist(metaFile, 'file') == 2 && exist(extFile, 'file') == 2
     end
 end
 
-% ---- rewrite -------------------------------------------------------------------
-extBody = code;
-normBody = code;
-spl = [occ, pol.inserts];     % pol.inserts: the Ramsey wrap of the rule (extended file only)
-[~, ord] = sort([spl.s], 'descend');
-for q = ord
-    o = spl(q);
-    extBody = [extBody(1:o.s-1), o.ext, extBody(o.e+1:end)];
-    normBody = [normBody(1:o.s-1), o.norm, normBody(o.e+1:end)];
-end
-if preparsed || ~strcmp(normBody, code)
-    write_text(normFile, normBody);
-    refFile = normFile;
-else
-    refFile = srcFile;
-end
-
+% ---- write ---------------------------------------------------------------------
 % anchored-RE states of the ORIGINAL model (DESIGN 11)
 anchor = anchor_states(refFile, spec, assign, fwd, ANCHOR_TOGGLE, doValidate);
 an = struct2cell(anchor.params);
@@ -482,7 +465,39 @@ for i = 1:numel(f)
         error('hetlearn:extend_model:derived', ...
             'beliefs.plm.derived.%s = ''%s'' references no transition variable.', name, ex);
     end
+    [toks, parts] = regexp(ex, '(?<![\w.])[A-Za-z]\w*', 'match', 'split');
+    [names, ~, ix] = unique(toks, 'stable');
+    const = 1 + 1 ./ (1:numel(names));                 % any value will do for a parameter
+    const(ismember(names, S.tvars)) = NaN;
+    vj = arrayfun(@(j) sprintf('v(%d)', j), reshape(ix, 1, []), 'UniformOutput', false);
+    hetlearn.plm.check_linear(strjoin(parts, vj), const, ...
+        sprintf('beliefs.plm.derived.%s = ''%s''', name, ex), 'hetlearn:extend_model:derived');
     d.(name) = ex;
+end
+end
+
+
+% =========================================================================
+function [extBody, refFile] = rewrite(code, spl, preparsed, srcFile, genDir, name)
+% extBody: the model text with every lead replaced by its expectation variable. refFile: the reference
+% of the collapse test and of the anchored coefficients, the source itself or, when the source needs
+% normalising or preparsing, <name>_norm.model. All extended files of a model share the norm file, so
+% it is checked against the source at every call and written again when it holds another version.
+extBody = code;
+normBody = code;
+[~, ord] = sort([spl.s], 'descend');
+for q = ord
+    o = spl(q);
+    extBody = [extBody(1:o.s-1), o.ext, extBody(o.e+1:end)];
+    normBody = [normBody(1:o.s-1), o.norm, normBody(o.e+1:end)];
+end
+refFile = srcFile;
+if preparsed || ~strcmp(normBody, code)
+    refFile = fullfile(genDir, sprintf('%s_norm.model', name));
+    if exist(refFile, 'file') ~= 2 ...
+            || ~isequal(hetlearn.util.file_bytes(refFile), unicode2native(normBody, 'UTF-8'))
+        write_text(refFile, normBody);
+    end
 end
 end
 
@@ -549,7 +564,8 @@ function [m, conv, labels] = mask_code(c)
 % labels: one row [first, last] per quoted label (positions of the quotes).
 % conv lists comment delimiters IRIS 20230622 does not accept ('//',
 % '/*', '*/'), with their IRIS replacements ('%%', '%{', '%}') of the
-% same length; comment text itself is never changed.
+% same length; comment text itself is never changed. In m, section keywords
+% are spelled with underscores.
 n = numel(c);
 isCode = true(1, n);
 conv = struct('name', {}, 'k', {}, 's', {}, 'e', {}, 'sec', {}, 'ext', {}, 'norm', {});
@@ -616,6 +632,8 @@ while i <= n
 end
 m = c;
 m(~isCode & c ~= newline) = ' ';
+% IRIS also takes hyphens in its section keywords (!transition-variables)
+m = regexprep(m, '(?<!!)!(transition|measurement|exogenous|reporting|log|all)-(?=[a-z])', '!$1_', 'ignorecase');
 end
 
 
@@ -682,15 +700,15 @@ catch err
 end
 r = strrep(reshape(char(r), 1, []), sprintf('\r\n'), newline);
 rm = mask_code(r);
-S2 = parse_structure(r, rm);
+S2 = parse_structure(rm);
 o2 = find_occurrences(r, rm, S2);
 act = o2([o2.k] >= 1 & ismember([o2.sec], [2 3]));
 end
 
 
 % =========================================================================
-function S = parse_structure(code, masked)
-% Section map, dynamic-part mask and declared names.
+function S = parse_structure(masked)
+% Section map, dynamic-part mask, declared names, and whether log variables are declared.
 % Section codes: 0 other, 1 transition variables, 2 transition equations,
 % 3 substitutions, 4 other equations, 5 other declarations, 6 log variables.
 n = numel(masked);
@@ -751,9 +769,7 @@ S.sec = sec;
 S.dyn = dyn;
 S.tvars = decl_names(masked, sec == 1);
 S.declared = unique([S.tvars, decl_names(masked, sec == 5)]);
-S.logvars = decl_names(masked, sec == 6);
-S.log_all_but = ~isempty(regexp(masked(sec == 6), '!all_but', 'once'));
-S.code = code;
+S.has_log = any(isstrprop(masked(sec == 6), 'alpha'));
 end
 
 
@@ -931,7 +947,7 @@ key = strjoin([sort(parts), dparts], ';');
 if simple
     tag = 'ar1';
 else
-    h = md5hex(unicode2native(key, 'UTF-8'));
+    h = hetlearn.util.md5(key);
     tag = ['p' h(1:8)];
 end
 end
@@ -1023,26 +1039,6 @@ for i = 1:numel(fwd)
     for k = 2:maxLead.(x)
         L{end+1} = sprintf('    %s_exp%d = %s_exp%d{+1};', x, k, x, k - 1); %#ok<AGROW>
     end
-end
-% log variables: generated expectations inherit the log status of x
-logged = {};
-for i = 1:numel(fwd)
-    x = fwd{i};
-    inList = any(strcmp(S.logvars, x));
-    if S.log_all_but
-        if inList
-            warning('hetlearn:extend_model:logAllBut', ...
-                ['%s is excluded with !all_but in !log_variables; the generated ' ...
-                'expectation variables of %s will be treated as log variables.'], x, x);
-        end
-    elseif inList
-        logged = [logged, arrayfun(@(k) sprintf('%s_exp%d', x, k), 1:maxLead.(x), ...
-            'UniformOutput', false)]; %#ok<AGROW>
-    end
-end
-if ~isempty(logged)
-    L{end+1} = '!log_variables';
-    L{end+1} = ['    ' strjoin(logged, ', ')];
 end
 txt = [strjoin(L, newline), newline];
 end
@@ -1163,25 +1159,6 @@ for i = 1:numel(fwd)
         L{end+1} = sprintf('    %s_exp%d = %s_exp%d{+1};', x, k, x, k - 1); %#ok<AGROW>
     end
 end
-logged = {};
-for i = 1:numel(fwd)
-    x = fwd{i};
-    inList = any(strcmp(S.logvars, x));
-    if S.log_all_but
-        if inList
-            warning('hetlearn:extend_model:logAllBut', ...
-                ['%s is excluded with !all_but in !log_variables; the generated ' ...
-                'expectation variables of %s will be treated as log variables.'], x, x);
-        end
-    elseif inList
-        logged = [logged, arrayfun(@(k) sprintf('%s_exp%d', x, k), 1:maxLead.(x), ...
-            'UniformOutput', false)]; %#ok<AGROW>
-    end
-end
-if ~isempty(logged)
-    L{end+1} = '!log_variables';
-    L{end+1} = ['    ' strjoin(logged, ', ')];
-end
 txt = [strjoin(L, newline), newline];
 end
 
@@ -1217,7 +1194,7 @@ function [maxdiff, infoDiff, sets] = collapse_test_lagged(spec, assign, meta)
 % learning sets used. Every comparison: IRFs to every shock, every variable
 % of the reference model, 40 periods, < 1e-10.
 TOL = 1e-10;
-params = call_params(spec);
+params = hetlearn.util.call_in(spec.folder, spec.params);
 mo = Model.fromFile(meta.ref_file, 'linear', logical(spec.linear), 'assign', assign);
 mo = put_params(mo, params);
 mo = prepare(mo, spec, 'reference model');
@@ -1368,7 +1345,7 @@ function [maxdiff, infoDiff] = collapse_test(spec, assign, meta)
 % 1-3 with br_info_current = false. infoDiff: (4) every br=true with
 % br_info_current = true (the period-t BR equations parse and solve).
 TOL = 1e-10;
-params = call_params(spec);
+params = hetlearn.util.call_in(spec.folder, spec.params);
 mo = Model.fromFile(meta.ref_file, 'linear', logical(spec.linear), 'assign', assign);
 mo = put_params(mo, params);
 mo = prepare(mo, spec, 'reference model');
@@ -1463,26 +1440,6 @@ end
 end
 
 
-function P = call_params(spec)
-added = false;
-if ~any(strcmpi(strsplit(path, pathsep), spec.folder))
-    addpath(spec.folder);
-    added = true;
-end
-try
-    P = feval(spec.params);
-catch err
-    if added
-        rmpath(spec.folder);
-    end
-    rethrow(err);
-end
-if added
-    rmpath(spec.folder);
-end
-end
-
-
 function m = put_params(m, P)
 names = fieldnames(get(m, 'parameters'));
 f = fieldnames(P);
@@ -1497,7 +1454,7 @@ end
 function m = prepare(m, spec, what)
 if isfield(spec, 'sstate') && ~isempty(spec.sstate)
     if ischar(spec.sstate) || isstring(spec.sstate)
-        m = feval(char(spec.sstate), m);
+        m = hetlearn.util.call_in(spec.folder, spec.sstate, m);
     else
         m = spec.sstate(m);
     end
@@ -1524,14 +1481,6 @@ if fid < 0
 end
 fprintf(fid, '%s', txt);
 fclose(fid);
-end
-
-
-function h = md5hex(bytes)
-md = java.security.MessageDigest.getInstance('MD5');
-md.update(typecast(uint8(bytes(:)), 'int8'));
-d = typecast(md.digest(), 'uint8');
-h = lower(reshape(dec2hex(d, 2)', 1, []));
 end
 
 
@@ -1922,28 +1871,21 @@ derNames = fieldnames(derived)';
 allVar = [S.tvars, derNames];
 
 % ---- per type: variables, PLM systems, rules ----------------------------------------
-G = struct('name', {}, 'kind', {}, 'variant', {}, 'info', {}, 'vars', {}, 'plm', {}, 'rule', {}, ...
+G = struct('name', {}, 'kind', {}, 'info', {}, 'vars', {}, 'plm', {}, 'rule', {}, ...
     'sys', {}, 'key', {}, 'rules', {});
 p4kinds = false;          % re_mean types: generator version 8
 for i = 1:numel(types)
     t = types(i);
-    g = struct('name', t.name, 'kind', t.kind, 'variant', char_or(t.variant), 'info', char_or(t.info), ...
+    g = struct('name', t.name, 'kind', t.kind, 'info', char(t.info), ...
         'vars', {fwd}, 'plm', t.plm, 'rule', t.rule, 'sys', [], 'key', '', 'rules', struct());
     switch t.kind
-        case 're'
-            if ~any(strcmp(g.variant, {'', 'anchored', 'model_consistent'})) || ~any(strcmp(g.info, {'current', 'lagged'}))
-                error('hetlearn:extend_model:types', 'Type %s: variant ''%s'' / info ''%s'' not resolved.', ...
-                    t.name, g.variant, g.info);
-            end
-            g.key = sprintf('%s:re:%s:%s:%s', t.name, g.variant, g.info, strjoin(g.vars, ','));
-        case 'plm'
-            if ~any(strcmp(g.info, {'', 'current', 'lagged'}))
-                error('hetlearn:extend_model:types', 'Type %s: info ''%s''.', t.name, g.info);
-            end
+        case 're'            % anchored or model-consistent: the re_anchored switch of the file
+            g.key = sprintf('%s:re::%s:%s', t.name, g.info, strjoin(g.vars, ','));
+        case 'plm'           % information set: the br_info_current switch of the file
             sysU = hetlearn.plm.build_system(t.plm, g.vars, allVar);
             [~, pk] = normalise_plm(t.plm, sysU);
             g.sys = hetlearn.plm.build_system(t.plm, g.vars, allVar, 'lagged', t.name);
-            g.key = sprintf('%s:plm:%s:%s:{%s}', t.name, g.info, strjoin(g.vars, ','), pk);
+            g.key = sprintf('%s:plm::%s:{%s}', t.name, strjoin(g.vars, ','), pk);
         case 'rule'
             if ~any(strcmp(g.info, {'current', 'lagged'}))
                 error('hetlearn:extend_model:types', 'Type %s: info ''%s'' not resolved.', t.name, g.info);
@@ -2084,7 +2026,7 @@ end
 if ~isempty(AX.key)
     fileKey = [fileKey '|anchor:' AX.key];     % extra anchored terms of the generalized anchor: own text
 end
-h = md5hex(unicode2native(fileKey, 'UTF-8'));
+h = hetlearn.util.md5(fileKey);
 tag = ['n' h(1:8)];
 genDir = fullfile(spec.folder, 'generated');
 if exist(genDir, 'dir') ~= 7
@@ -2092,25 +2034,28 @@ if exist(genDir, 'dir') ~= 7
 end
 extFile = fullfile(genDir, sprintf('%s_ext_%s.model', spec.name, tag));
 metaFile = fullfile(genDir, sprintf('%s_ext_%s_meta.mat', spec.name, tag));
-normFile = fullfile(genDir, sprintf('%s_norm.model', spec.name));
+[extBody, refFile] = rewrite(B.code, [B.occ, B.pol.inserts], B.preparsed, B.srcFile, genDir, spec.name);
+rules = struct();                    % by type, then variable: hetlearn.plm.rule_terms output
+for j = 1:numel(G)
+    if strcmp(G(j).kind, 'rule')
+        rules.(G(j).name) = G(j).rules;
+    end
+end
 if ~B.force && exist(metaFile, 'file') == 2 && exist(extFile, 'file') == 2
     L = load(metaFile, 'meta');
     old = L.meta;
-    usedNorm = isfield(old, 'ref_file') && isfield(old, 'source_file') && ~strcmp(old.ref_file, old.source_file);
-    refNow = B.srcFile;
-    if usedNorm
-        refNow = normFile;
-    end
     if isfield(old, 'generator_version') && old.generator_version == GENERATOR_VERSION ...
             && strcmp(old.source_hash, B.srcHash) && strcmp(old.plm_key, fileKey) ...
             && isfield(old, 'assign_key') && strcmp(old.assign_key, B.assignKey) ...
             && isfield(old, 'policy_key') && strcmp(old.policy_key, B.pol.key) ...
-            && ~(B.validate && isfield(old, 'anchor_error') && ~isempty(old.anchor_error)) ...
-            && exist(refNow, 'file') == 2
+            && ~(B.validate && isfield(old, 'anchor_error') && ~isempty(old.anchor_error))
         meta = old;
         meta.source_file = B.srcFile;
-        meta.ref_file = refNow;
+        meta.ref_file = refFile;
         meta.ext_file = extFile;
+        meta.types = rmfield(G, {'sys', 'rules', 'key'});    % the file holds the names of the rule
+        meta.rules = rules;                                  % constants, the options their values
+        meta.rule_params = ruleParams;
         if B.validate && ~meta.validated
             [meta.collapse_maxdiff, meta.collapse_info_maxdiff, meta.collapse_lagged_sets] = ...
                 collapse_test_nt(spec, assign, meta);
@@ -2121,23 +2066,7 @@ if ~B.force && exist(metaFile, 'file') == 2 && exist(extFile, 'file') == 2
     end
 end
 
-% ---- rewrite (as the two-type writer) -------------------------------------------------
-code = B.code;
-extBody = code;
-normBody = code;
-spl = [B.occ, B.pol.inserts];
-[~, ord] = sort([spl.s], 'descend');
-for q = ord
-    o = spl(q);
-    extBody = [extBody(1:o.s-1), o.ext, extBody(o.e+1:end)];
-    normBody = [normBody(1:o.s-1), o.norm, normBody(o.e+1:end)];
-end
-if B.preparsed || ~strcmp(normBody, code)
-    write_text(normFile, normBody);
-    refFile = normFile;
-else
-    refFile = B.srcFile;
-end
+% ---- write (as the two-type writer) -----------------------------------------------------
 anchor = anchor_states(refFile, spec, assign, fwd, B.anchorToggle, B.validate);
 % generalized anchor: the RE type's anchored expression over the original states and
 % the extra terms of anchor_extra, and the anchored diagnostic reference. All are parameters that
@@ -2178,16 +2107,10 @@ for i = 1:numel(fwd)
     if ~isfield(reChain, x)
         continue
     end
-    ix = byx.(x);
-    lagRE = ix(arrayfun(@(j) strcmp(G(j).kind, 're') && strcmp(G(j).info, 'lagged'), ix));
-    vs = {G(lagRE).variant};
-    if any(strcmp(vs, 'model_consistent')) || (any(strcmp(vs, '')) && ~anchor.ok)
-        chainMode.(x) = 'always';
-    elseif any(strcmp(vs, ''))
-        chainMode.(x) = 'toggle';
+    if anchor.ok
+        chainMode.(x) = 'toggle';       % in the model-consistent branch only
     else
-        chainMode.(x) = 'none';     % only anchored lagged types: no chain in the text
-        reChain = rmfield(reChain, x);
+        chainMode.(x) = 'always';
     end
 end
 if TF.has
@@ -2240,19 +2163,15 @@ meta.ntype = true;
 meta.types = rmfield(G, {'sys', 'rules', 'key'});
 meta.type_order = typeOrder;          % by variable: the types that forecast it, RE first
 meta.type_sys = struct();             % by type: the type-suffixed PLM system over its variables
-meta.rules = struct();                % by type, then variable: hetlearn.plm.rule_terms output
 for j = 1:numel(G)
     if ~isempty(G(j).sys)
         meta.type_sys.(G(j).name) = G(j).sys;
     end
-    if strcmp(G(j).kind, 'rule')
-        meta.rules.(G(j).name) = G(j).rules;
-    end
 end
+meta.rules = rules;
 meta.rule_params = ruleParams;        % model parameter name -> value
 meta.re_info = reInfo;                % information set of the RE type
 meta.re_chain = reChain;              % by variable with a lagged RE chain: {x_REt1, x_REt2}
-meta.chain_mode = chainMode;
 % generalized anchor
 meta.anchor_xstates = anchor.xstates; % by variable: states of the RE type's anchored expression (original + extra)
 meta.anchor_xconds = anchor.xconds;   % their !if conditions ('' = always written)
@@ -2270,15 +2189,6 @@ if B.validate
     meta.validated = true;
 end
 save(metaFile, 'meta');
-end
-
-
-function s = char_or(v)
-if isempty(v)
-    s = '';
-else
-    s = char(v);
-end
 end
 
 
@@ -2498,28 +2408,6 @@ for i = 1:numel(fwd)
         L{end+1} = sprintf('    %s_exp%d = %s_exp%d{+1};', x, k, x, k - 1); %#ok<AGROW>
     end
 end
-logged = {};
-for i = 1:numel(fwd)
-    x = fwd{i};
-    inList = any(strcmp(S.logvars, x));
-    if S.log_all_but
-        if inList
-            warning('hetlearn:extend_model:logAllBut', ...
-                ['%s is excluded with !all_but in !log_variables; the generated ' ...
-                'expectation variables of %s will be treated as log variables.'], x, x);
-        end
-    elseif inList
-        logged = [logged, arrayfun(@(k) sprintf('%s_exp%d', x, k), 1:maxLead.(x), ...
-            'UniformOutput', false)]; %#ok<AGROW>
-        if TF.has
-            logged = [logged, {TF.meta.copies(strcmp({TF.meta.copies.var}, x)).name}]; %#ok<AGROW>
-        end
-    end
-end
-if ~isempty(logged)
-    L{end+1} = '!log_variables';
-    L{end+1} = ['    ' strjoin(logged, ', ')];
-end
 txt = [strjoin(L, newline), newline];
 end
 
@@ -2589,17 +2477,9 @@ switch g.kind
     case 're_mean'
         s = sprintf('%s (re_mean on the RE forecast)', g.name);
     case 're'
-        v = g.variant;
-        if isempty(v)
-            v = 're_anchored switch';
-        end
-        s = sprintf('%s (re, %s, %s)', g.name, v, g.info);
+        s = sprintf('%s (re, re_anchored switch, %s)', g.name, g.info);
     case 'plm'
-        i = g.info;
-        if isempty(i)
-            i = 'br_info_current switch';
-        end
-        s = sprintf('%s (plm, %s)', g.name, i);
+        s = sprintf('%s (plm, br_info_current switch)', g.name);
     case 'rule'
         e = g.rule;
         if isstruct(e)
@@ -2619,7 +2499,7 @@ function [maxdiff, infoDiff, sets] = collapse_test_nt(spec, assign, meta)
 % with the same tolerance, 1e-10 on the IRFs of every variable of the
 % reference model to its shocks, 40 periods.
 TOL = 1e-10;
-params = call_params(spec);
+params = hetlearn.util.call_in(spec.folder, spec.params);
 mo = Model.fromFile(meta.ref_file, 'linear', logical(spec.linear), 'assign', assign);
 mo = put_params(mo, params);
 mo = prepare(mo, spec, 'reference model');
@@ -3243,7 +3123,7 @@ for q = 1:numel(ch)
                 else
                     need.lag3 = reshape(union(need.lag3, {x}, 'stable'), 1, []);
                 end
-                if isempty(g.variant) && ~any(strcmp({deferred.var}, x) & strcmp({deferred.type}, g.name) & [deferred.i] == i)
+                if ~any(strcmp({deferred.var}, x) & strcmp({deferred.type}, g.name) & [deferred.i] == i)
                     deferred(end+1) = struct('var', x, 'type', g.name, 'i', i); %#ok<AGROW>
                 end
             else
@@ -3424,7 +3304,7 @@ for c = 1:numel(tags)
         g = G(ix(jj));
         ch = tf_unblocked(TF, tf_chain(TF.list, TF.copies, x, 'L', g.name, tags{c}), x, g.name);
         ref = '';
-        if anchoredVersion && strcmp(g.kind, 're') && isempty(g.variant) && ~isempty(ch)
+        if anchoredVersion && strcmp(g.kind, 're') && ~isempty(ch)
             if strcmp(g.info, 'lagged') && isfield(TF, 'deg_vars') && any(strcmp(TF.deg_vars, x))
                 ref = [x '_DEg_RE{-1}'];      % the anchored reference E_{t-2} x_{t+1}
             else
@@ -3485,4 +3365,3 @@ if any(strcmp(TF.need.mc, x))
     L{end+1} = sprintf('        %s_REt1 = %s{+1};', x, x);
 end
 end
-
