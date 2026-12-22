@@ -195,7 +195,8 @@ target v_t, after v_t is realized:
 
 phi_t is used in period t+1. Equation by equation, each with its own R.
 Gain `g_t` comes from a gain rule `hetlearn.gain.<rule>`: `'constant'` (`gain.value`,
-`gain.by_var.<x>`) or `'koz'`, the endogenous gain of sec. 18. The rule interface (calls
+`gain.by_var.<x>`), `'koz'`, the endogenous gain of sec. 18, or `'decreasing'`, 1/(t0 + k + 1) at
+the k-th update with t0 = `gain.decreasing.t0`. The rule interface (calls
 `'fields'`, `'init'`, `'gain'`, `'update'`, with the rule's state kept in the learning state)
 is described in sec. 18.
 
@@ -315,8 +316,8 @@ learning scenarios it is compared with (the collapse test in 3.4 makes this exac
 - `method = 're_moments'` (default, as in IJCB sec. 3.1): phi_0 = E[z z']^{-1} E[z v] and
   R_0 = E[z z'], from the unconditional moments of the RE model (`acf`, with the steady
   state supplying the means).
-- `method = 'training_ols'`: OLS on the RE-smoothed history over `init.training_range`;
-  R_0 = sample second-moment matrix.
+- `method = 'training_ols'`: OLS over `init.training_range` on the RE history the learners
+  watch (`history.re_states`, sec. 5.2); R_0 = sample second-moment matrix.
 - `method = 'user'`: `init.values.<x>.alpha`, `.beta` (or `.phi` vector), optional `.R`;
   anything missing falls back to `re_moments`.
 - `init.date`: the period whose beliefs these are (they are phi_{t-1} for t = init.date: they
@@ -374,7 +375,9 @@ so the loop is one-sided. Under `'filtered'`:
   |filtered - smoothed| of `pinf_exp1_RE` per decade (% per quarter) falls from 0.12 in the
   1960s to 0.01 in the 2010s, then reaches 0.07 in 2020Q4, after the data gap. It moves the
   learners' data only where observations are missing.
-- In a quarter without data the filtered value is the RE prediction, so FE^RE_t = 0 there.
+- In a quarter without data the filtered value is the RE prediction, so FE^RE_t = 0 there (with
+  `re_info = 'lagged'` from the second such quarter on: the forecast for the first was made with
+  data up to t-2, its filtered value with data up to t-1).
 - `history.learn = false` takes f^i at the origin from the same databank, and so does
   `beliefs.init.method = 'training_ols'`.
 - The forecast stage still starts from the smoothed state at the origin (`build_shocks`), and
@@ -470,7 +473,8 @@ beliefs.init.method        ['re_moments'] | 'training_ols' | 'user'
 beliefs.init.date          [first filter date + 4]
 beliefs.init.values        struct
 beliefs.init.training_range
-gain.rule                  ['constant'] | 'koz' (sec. 18);  gain.value [0.0585];  gain.by_var.<x>
+gain.rule                  ['constant'] | 'koz' (sec. 18) | 'decreasing';  gain.value [0.0585];  gain.by_var.<x>
+gain.decreasing            t0 [0]: gain 1/(t0 + k + 1) at the k-th update
 gain.koz                   mu [0.001], gamma0 [[] = gain.value], Rg0 [0], bounds [[0.001 0.25]],
                            error ['rls'] | 'forecast', error_scale [1],
                            structure ['common'] | 'per_variable', master ['' = first learning variable]
@@ -538,9 +542,9 @@ Engine stages are in `toolbox/+hetlearn/+engine/` (`core`, `state_init`, `histor
 
 ## 8. Tests (`tests/`)
 Toy model: 3-equation hybrid NK (IJCB eq. 1) with an extra 2-step lead, written with mixed
-lead notations (`tests/toy_nk/`). `tests/run_tests.m` runs 24 suites (371 checks; the
+lead notations (`tests/toy_nk/`). `tests/run_tests.m` runs 25 suites (398 checks; the
 test models of `test_re_info` are in `tests/models/`); `run_tests({'suite', ...})` runs a subset, because the whole run
-exceeds one 9-minute batch call. The tests do not read `scenarios/` or `results/`: SW07
+takes up to an hour. The tests do not read `scenarios/` or `results/`: SW07
 runs use the test scenarios `tests/scenarios/tsw07_*.m` (calibration written out), and
 the stored reference for the toolbox defaults is `tests/reference/tsw07_switch_pinf_iris.mat`
 (made by `tests/scenarios/make_reference.m`; compared by test_gain G14, test_info I5,
@@ -564,7 +568,7 @@ simulate, conditions = IRIS Plan, inversion = smoother.
 | `test_re_states` | `history.re_states` (sec. 5.2): default = the stored reference run, filtered databank, f^RE = IRIS prediction, the 2020Q1-Q3 data gap, realtime orthogonal, `history.learn = false`, `training_ols` |
 | `test_re_info` | `expectations.re_info` (sec. 19): options; SW07 RE(t-1) model = hand-written IRIS reference and Dynare `EXPECTATION(-1)`; closed form; n1 = 1 collapse; end-to-end runs (f^RE = independent two-step forecasts) and every stage; default files and runs unchanged |
 | `test_kalman`, `test_ntypes`, `test_transforms`, `test_anchor` | the Kalman history (K1-K8), N agent types, forecast transforms, the generalized anchor (user guide section 7) |
-| `test_br_regression` | frozen regression: a scenario without the section-7 options gives bit-identical results |
+| `test_br_regression` | frozen regression: a scenario without the section-7 options gives the stored results (to 1e-9) |
 
 ## 9. Outputs (`results/<id>/`)
 - `results.mat`: `cfg` (merged), `paths` (databank, history + horizon, all variables incl.
@@ -852,8 +856,8 @@ false`; `density.sigma` is then unused. Draws whose
   estimates.
 - Errors `actual - forecast` in report units for every observable and h = 1..H; metrics by
   variant, variable and horizon: RMSE, mean error (bias), MAE, n; relative RMSE against
-  `opts.benchmark` (default the first variant); Diebold-Mariano test with Newey-West
-  variance (`opts.dm`, default true).
+  `opts.benchmark` (default the first variant); Diebold-Mariano test (`opts.dm`,
+  default true; the kernel is described below).
 - Outputs in `results/eval_<name>/`: `errors_long.csv`, `metrics.csv`,
   `relative_rmse.csv`, `dm.csv`, `settings.mat`.
 - Implementation: option `history.realtime` (default false; `evaluate` sets it
@@ -902,7 +906,7 @@ revert the gain. With `beliefs.update = 'fixed'` the gain is frozen.
 **Interface.** Every rule answers four calls: `'fields'` (extra series it records),
 `'init'`, `'gain'` and `'update'`. Its state lives in `S.gain`, so every stage that carries
 the learning state (history, inversion, forecast, density draws, evaluation origins, the
-Ramsey continuation) carries the gain. `'constant'` keeps its old two-argument form too.
+Ramsey continuation) carries the gain.
 
 **Options and the choices behind them:**
 - Signed error: the paper's text says the gain rises when errors keep their sign and falls
