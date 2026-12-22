@@ -25,6 +25,10 @@ Diebold-Mariano; RMSE, root-mean-square error; SW07, the Smets and Wouters (2007
 | `D = hetlearn.decompose(res, vars, range, opts)` | Shock decomposition ([page](../options/decompositions.md)) |
 | `E = hetlearn.evaluate(name, variants, origins, opts)` | Recursive real-time forecast evaluation ([page](../options/evaluation.md)) |
 | `T = hetlearn.evaluate_tables(errors, opts)` | Metrics, relative RMSE and DM tables from saved forecast errors |
+| `est = hetlearn.estimate(cfg, 'save', true, 'results_dir', folder, 'quiet', false, 'redo', false)` | Bayesian estimation: posterior mode, chains, marginal likelihood ([page](../options/estimation.md)). `'part', p, 'number', k` runs one piece, `'redo', true` starts again |
+| `[cfg, values] = hetlearn.at_estimates(cfg, est, 'at', 'mode', 'results_dir', folder)` | A scenario with the estimated values; `est` is an output, an id or an `estimates.csv` |
+| `T = hetlearn.compare_estimates(list, 'results_dir', folder)` | Marginal likelihoods and posterior probabilities of estimations on the same data |
+| `fig = hetlearn.plot_estimates(est, 'params', names, 'file', f)` | Prior and posterior densities |
 | `o = hetlearn.defaults()` | The full option tree with defaults |
 | `opts = hetlearn.load_options(cfg, master)` | Merge and validate; `master` replaces `master_options()` |
 | `spec = hetlearn.load_spec(name)` | A package's `model_spec` (name under `models/`, or a folder path) |
@@ -72,6 +76,10 @@ matrix), `gain` (and `gain_R` with the endogenous gain), and for learning variab
 | `density.mat`, `density_quantiles.csv`, `density_events.csv` | Density forecasts |
 | `decomposition.csv`, `decomposition_check.csv` | After `hetlearn.decompose` (the check file from `run_applications`) |
 | `kalman_errors.csv` | Kalman history: errors, predictions, variances, log-likelihood contributions |
+| `estimation.mat`, `estimation.txt` | After `hetlearn.estimate`: every result (`est`), and a summary |
+| `estimates.csv` | One row per parameter: prior, bounds, mode, and with chains mean, 90% interval, R-hat, effective number of draws |
+| `estimation_loglik.csv`, `estimation_densities.csv` | Log likelihood and prediction errors by quarter; prior and posterior densities on a grid |
+| `estimation/` | The pieces of an estimation: one file per search and chain, and the Hessian |
 
 ## Events
 
@@ -101,3 +109,4 @@ learning series are in model units.
 | `results/summary_v3/*.csv`, `checks_v3.txt` | `results/summary_v3/build_summary_v3.m` |
 | `results/br_portfolio/*.csv` | `run_br_app1('csv')`, `run_br_portfolio('csv')` |
 | `models/<name>/generated/` | The toolbox: extended model files and RE filter caches |
+| `models/<name>/estimates/*.csv` | By hand: copies of `estimates.csv`, kept with the package so that scenarios can use them |
