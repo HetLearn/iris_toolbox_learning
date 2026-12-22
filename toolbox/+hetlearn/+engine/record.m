@@ -16,7 +16,8 @@ function rec = record(rec, k, ctx, S, out, n1m)
 %   Record layout
 %     rec.eq(i).phi    k_i x T coefficients phi_t (param_names order)
 %     rec.eq(i).Rdiag  k_i x T diagonal of R_t
-%     rec.eq(i).gain   1 x T gain used in t
+%     rec.eq(i).gain   1 x T gain of the RLS candidate of t (a projection event
+%                      of the quarter says that the beliefs were kept)
 %     rec.eq(i).<f>    1 x T extra series of the gain rule, f in
 %                      hetlearn.gain.<rule>('fields') (gain_R = Rg_t for
 %                      'koz'), from S.gain.rec.<f>.<target> at the end of t
