@@ -1,8 +1,8 @@
 # Estimation provenance (not re-run here)
 
 The parameters in `../sw07_params.m` are the posterior mode of Dynare run **swX1**,
-estimated on 2026-09-29 in `Desktop/ucur-dsge/sw07-extended` (working folder
-`C:\dynare_work\sw_ext`) with **Dynare 4.6.1**. Nothing in this package re-estimates.
+estimated on 2026-09-29 in the `ucur-dsge` project (`sw07-extended`, not part of this
+repository) with **Dynare 4.6.1**. Nothing in this package re-estimates.
 
 | setting | value |
 |---|---|
