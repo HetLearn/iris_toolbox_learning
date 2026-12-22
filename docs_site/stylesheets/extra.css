@@ -350,6 +350,10 @@
   column-gap: 8px;
   min-height: 1.4em;
 }
+.hl-panel__head--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
 .hl-panel__title {
   font-weight: 600;
 }
@@ -418,6 +422,7 @@
 .hl-item:hover .hl-hit,
 .hl-item:focus .hl-hit { fill: var(--hl-shade); }
 .hl-stem { stroke: var(--c); stroke-width: 2; opacity: 0.55; }
+.hl-span { stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; }
 .hl-dot { fill: var(--c); stroke: var(--hl-paper); stroke-width: 1.5; }
 .hl-dot.hl-s-ring { fill: var(--hl-paper); stroke: var(--c); stroke-width: 2.2; }
 .hl-s-ring > .hl-dot { fill: var(--hl-paper); stroke: var(--c); stroke-width: 2.2; }
