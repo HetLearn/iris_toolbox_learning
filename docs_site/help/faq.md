@@ -21,6 +21,8 @@ RE stands for rational expectations, SW07 for the Smets and Wouters (2007) model
 | `hetlearn:engine:noSolution` | Facility `'none'` and a quarter without a stable model solution | Use facility `'alm'` or `'plm_alm'`, or accept the stop as the result |
 | `hetlearn:engine:almUnstable` | The initial beliefs and shares are already unstable, so there is no earlier solved model to fall back on | Change the initial beliefs or shares (often with `history.learn = false`) |
 | `hetlearn:engine:master` | A `shares.master` variable that does not learn | Add it to `expectations.variables` |
+| `hetlearn:estimation:params`, `hetlearn:estimation:problem` | A row of `estimation.params` with an unknown name, a prior that does not exist or a bound outside it; a scenario or a sample that cannot be estimated | The message names the parameter or the option; see [Estimation](../options/estimation.md) |
+| `hetlearn:compare_estimates:data` | Two estimations with different data, quarters or presample | Estimate both on the same sample |
 | `sw07_re: expected the inflation peak in 2022Q2` | The database changed and the peak moved | Update the assert in `scenarios/sw07/base/sw07_re.m`, or set a fixed origin |
 
 ## Questions
@@ -60,6 +62,8 @@ Yes, once the model caches exist (run any group once first). Two sessions must n
 same `results/<id>/` or the same evaluation part, and comparison targets should have results
 before the sessions start. One PowerShell window per session, each with its own `-logfile`
 ([Running from PowerShell](../getting-started/installation.md#running-from-powershell-without-a-matlab-window)).
+Each session should begin with `maxNumCompThreads(1)`. The matrices are small, and side by side sessions with
+MATLAB's default number of threads take about three times as long.
 
 **Why is the density forecast slow with learning?**
 Each draw re-runs the quarter-by-quarter forecast so that beliefs and shares respond to the
@@ -70,6 +74,21 @@ fast path.
 `n2` is the learners' share computed by the discrete choice at the end of a quarter;
 `n1_model` is the RE share actually in the model in a quarter, normally `n1` of the quarter
 before. They differ when the projection facility keeps last quarter's shares.
+
+**The Hessian at the posterior mode is not positive definite. What now?**
+The message names a combination of parameters along which the posterior does not fall. Either the search
+has not reached a maximum (more searches, `estimation.mode.starts`), or the data and the priors cannot
+tell these parameters apart, and one of them needs a tighter prior or a fixed value. The toolbox reports
+this instead of repairing the matrix.
+
+**The Hessian is positive definite, but there is no Laplace approximation. Why?**
+The mode is at a bound of a parameter or, with learning, right at a jump of the likelihood. The density
+around it is then far from normal, and the approximation would be misleading. The marginal likelihood
+from the chains (`estimation.sampler.draws`) does not have this problem.
+
+**Two searches for the mode end at different values. Which one is right?**
+The higher one, if any. The posterior has several maxima, and more searches show whether a still higher
+one exists. `est.mode.searches` and `est.mode.x_by_search` list where each search ended.
 
 **Which IRIS release?**
 20230622. The R2025a patch in `toolbox/iris_patches/` is written for it.
