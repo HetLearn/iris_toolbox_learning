@@ -16,7 +16,8 @@ function d = build_shocks(ctx, H)
 %                               the horizon; dates outside the horizon are
 %                               ignored), shocks.exclude zeroed, NaN -> 0
 %            add {{name, dates, values}, ...}  added on top (values scalar
-%                               or one per date; dates a vector or [start, end])
+%                               or one per date; dates a vector or [start, end],
+%                               all inside the horizon)
 
 o = ctx.opts.shocks;
 hz = ctx.horizon;
@@ -67,6 +68,11 @@ for i = 1:numel(o.add)
         error('hetlearn:engine:shocks', 'shocks.add{%d}: %s is not a shock of the model.', i, n);
     end
     dt = hetlearn.util.to_dates(dt);
+    out = arrayfun(@(t) ~any(hetlearn.util.date_eq(hz, t)), dt);
+    if any(out)
+        error('hetlearn:engine:shocks', 'shocks.add{%d} (%s): %s is outside the forecast horizon %s-%s.', i, n, ...
+            strjoin(hetlearn.util.date_str(dt(out)), ', '), char(dat2str(hz(1))), char(dat2str(hz(end))));
+    end
     v = v(:);
     if isscalar(v)
         v = repmat(v, numel(dt), 1);
