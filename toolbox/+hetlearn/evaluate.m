@@ -77,8 +77,8 @@ function E = evaluate(name, variants, origins, opts)
 %     .relative_rmse  relative_rmse.csv: sample, variant, benchmark,
 %                     variable, h, n, rmse, rmse_benchmark, relative_rmse
 %     .dm             dm.csv: sample, variant, benchmark, variable, h, n,
-%                     mean_loss_diff, dm_stat, p_value (variants other than
-%                     the benchmark)
+%                     mean_loss_diff, dm_stat, p_value, kernel (variants
+%                     other than the benchmark)
 %     .settings       settings.mat: name, ids, variants, origins, horizon,
 %                     benchmark, realtime, subsamples, failures (table),
 %                     runtimes, n_runs
