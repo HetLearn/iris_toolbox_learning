@@ -8,7 +8,7 @@ function H = re_filter(spec, opts, varargin)
 %
 %   Inputs
 %     spec  model spec (hetlearn.load_spec); needs spec.database and
-%           spec.filter_range
+%           spec.filter_range (history.start replaces its first quarter)
 %     opts  merged options (hetlearn.load_options); beliefs.plm selects the
 %           generated model file. With expectations.re_info = 'current'
 %           (default) the filter model has EVERY br_<x> = true and n1_<x> = 1,
@@ -103,6 +103,9 @@ else
 end
 [d, dbFile] = hetlearn.load_database(spec);
 range = hetlearn.util.to_dates(spec.filter_range);
+if isfield(opts, 'history') && isfield(opts.history, 'start') && ~isempty(opts.history.start)
+    range = start_at(opts.history.start(1), range, d, info.yList, dbFile);
+end
 realtime = ~isempty(ip.Results.end);
 
 if ~realtime
@@ -204,6 +207,22 @@ else
     H.realtime = false;
     H.end_date = range(end);
 end
+end
+
+
+function range = start_at(first, range, d, yList, dbFile)
+% the filter range from history.start on
+has = false;
+for i = 1:numel(yList)
+    if isfield(d, yList{i}) && isa(d.(yList{i}), 'Series')
+        has = has || double(d.(yList{i}).Start) <= double(first) + 1e-6;
+    end
+end
+if ~has || double(first) > double(range(end)) + 1e-6
+    error('hetlearn:re_filter:start', ['history.start = %s must lie between the first quarter with data and the end ' ...
+        'of the filter range, %s (%s).'], char(dat2str(first)), char(dat2str(range(end))), dbFile);
+end
+range = first:range(end);
 end
 
 
