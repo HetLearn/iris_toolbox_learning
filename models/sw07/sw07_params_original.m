@@ -5,8 +5,7 @@ function P = sw07_params_original()
 % Bayesian DSGE Approach", American Economic Review 97(3), 586-606. The values are xparam1 of
 % usmodel_mode.mat in the authors' replication files (Tables 1A and 1B of the paper report the
 % same mode, rounded), copied from column published_sw07 of
-% estimation/mode_original_vs_extended.csv (Desktop/ucur-dsge/sw07-extended/validation/collect_ext.m);
-% the same set as results/app1_t1_filtered_koz/sw07orig/sw07orig_params.m. Not estimated here.
+% estimation/mode_original_vs_extended.csv. Not estimated here.
 % Fixed parameters (ctou, clandaw, cg, curvp, curvw) as in sw07_params.m (swX1), which they equal.
 %
 % Select it per run with the option model_params = 'sw07_params_original' (the project baseline,
