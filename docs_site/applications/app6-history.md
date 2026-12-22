@@ -1,9 +1,70 @@
 # Application 6: the history backed out with the learning model
 
-**Question.** In Applications 1-5 the history before the forecast origin is the one the
-rational expectations (RE) model sees: the RE filter and smoother estimate the states and
-shocks, and the learners learn on those estimates. What history does the learning model itself
-back out of the data, and which shocks drove inflation in each version?
+In the other applications, the history before the forecast starts is the one the rational expectations
+(RE) model sees, and the learners learn on it. What history does the learning model itself back out of the
+data, and which shocks drove inflation according to each model?
+{ .lead }
+
+The same data imply different shocks when some agents learn, because expectations no longer move the way
+the RE model says. The toolbox can invert the learning model: each quarter it finds the shocks that
+reproduce the data exactly, given the beliefs and shares of that quarter.
+
+## Results
+
+Figure 1 compares the learners' share in the two versions of the history: learning on the states
+estimated by the RE model, and learning on the states the learning model backs out itself.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 1.** Learners' share in two versions of the same history</figcaption>
+<div class="hl-chart" data-chart="inversion"></div>
+<p class="hl-figure__note" markdown>Both runs use the data through 2026Q2.</p>
+</figure>
+
+The two histories are close for most of the sample. They separate with the inflation surge: when the learning model
+interprets the data, the learners' share rises above 0.8 at the 2022Q2 peak, dips as inflation falls, and
+is close to one by 2026Q2.
+
+The shocks differ as well. Figure 2 splits average inflation in 2021-2023, relative to its steady state,
+into the contributions of the shocks.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 2.** Contributions to inflation, 2021Q1-2023Q4</figcaption>
+<div class="hl-chart" data-chart="decomposition"></div>
+<p class="hl-figure__note" markdown>Averages, in percentage points of annualized inflation. Both sets of bars add up to 1.72 points.</p>
+</figure>
+
+Both models attribute the surge to price mark-up shocks. The learning model needs almost twice as much of
+them, and offsets them with larger negative contributions of productivity and wage mark-up shocks. The
+learners' moving means, which are zero by definition under RE, add a small positive amount.
+
+<div class="numbers" markdown>
+
+| | Filtered history (`a6_smooth_learn`) | Inversion (`a6_inv_learn`) |
+|---|---:|---:|
+| Learners' share, end of 2022Q2 | 0.591 | 0.811 |
+| Learners' share, end of 2026Q2 | 0.632 | 0.999 |
+| Average share 1966Q1-2026Q2 | 0.523 | 0.558 |
+
+</div>
+
+<div class="numbers" markdown>
+
+| Component | RE smoother | Learning, inversion |
+|---|---:|---:|
+| Price mark-up | 3.42 | 6.24 |
+| Demand | −1.52 | −1.08 |
+| Monetary | 0.95 | 0.36 |
+| Supply (productivity) | −0.36 | −1.88 |
+| Wage mark-up | −0.77 | −2.23 |
+| Intercept channel (perceived means) | 0.00 | 0.30 |
+
+</div>
+
+The inversion reproduces the seven observables to numerical precision over 1966Q1-2026Q2. Its price
+mark-up shocks differ from the RE-smoothed ones by 1.25 standard deviations (root-mean-square) over the
+whole sample and by 2.58 in 2021-2023; the wage mark-up shocks differ by 0.63 and 1.10. The learners'
+beliefs over the filtered history are drawn in
+[Application 1](app1-peak.md#9-the-learners-over-the-history).
 
 ## Three ways to run the history
 
@@ -63,38 +124,6 @@ end
 Each call writes `results/<id>/decomposition.csv`. RE runs use IRIS contributions; learning
 runs use a time-varying decomposition with the model in force each quarter, plus a component
 `beliefs_constants` for the moving perceived means. Details: [Shock decompositions](../options/decompositions.md).
-
-## Results
-
-| | Filtered history (`a6_smooth_learn`) | Inversion (`a6_inv_learn`) |
-|---|---:|---:|
-| Learners' share, end of 2022Q2 | 0.591 | 0.811 |
-| Learners' share, end of 2026Q2 | 0.632 | 0.999 |
-| Average share 1966Q1-2026Q2 | 0.523 | 0.558 |
-
-The inversion reproduces the seven observables to 4e-15 over 1966Q1-2026Q2, but it needs
-different shocks. The backed-out price mark-up shocks `epinf` differ from the RE-smoothed ones
-by 1.25 standard deviations (root-mean-square) over the whole sample and by 2.58 in 2021-2023;
-the wage mark-up shocks differ by 0.63 and 1.10. The learners' share is higher in the inverted
-history, and close to 1 by 2026Q2.
-
-Average contribution to inflation over 2021Q1-2023Q4 (percentage points (pp), annualized
-deviation from the steady state; total 1.72 pp in both):
-
-| Component | RE smoother | Learning, inversion |
-|---|---:|---:|
-| Price mark-up | 3.42 | 6.24 |
-| Demand | −1.52 | −1.08 |
-| Monetary | 0.95 | 0.36 |
-| Supply (productivity) | −0.36 | −1.88 |
-| Wage mark-up | −0.77 | −2.23 |
-| Intercept channel (perceived means) | 0.00 | 0.30 |
-
-Under learning, price mark-up shocks explain more of the 2021-2023 inflation, offset by larger
-negative supply and wage mark-up contributions.
-
-The learners' share and beliefs over the filtered history are drawn in
-[Application 1](app1-peak.md#9-the-learners-over-the-history).
 
 ## The Kalman history
 
