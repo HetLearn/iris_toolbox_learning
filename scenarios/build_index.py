@@ -1,6 +1,6 @@
 """Write scenarios/sw07/INDEX.csv, one row per scenario file in the folders of scenarios/sw07/.
 
-    "C:\\Program Files\\Python314\\python.exe" scenarios/build_index.py
+    python scenarios/build_index.py
 
 Python 3, standard library only; reads the .m files as text (nothing is run). The scenario
 files sit in subfolders (base, app1_peak ... app6_history, var1_re_variant ... var4_gain,
@@ -15,7 +15,8 @@ Columns:
   has_results  results/<id>/results.mat exists (evaluation variants: their parts exist in
                results/eval_sw07_v3/parts/eval_<id>_p<k>/)
   title        cfg.title set in the file ('' = inherited)
-The script checks that the row count equals the number of .m files and exits with status 1 if not.
+The script checks that every file sets its own name as cfg.id and exits with status 1 if one does not
+(two files with the same id would write to the same results folder).
 """
 import csv
 import re
@@ -86,7 +87,7 @@ def literal(value):
 
 def main():
     files = sorted(f for f in SCEN.rglob("*.m"))
-    rows = []
+    rows, wrong = [], []
     for f in files:
         st = statements(f.read_text(encoding="utf-8", errors="replace"))
         parent, opts, cmp_, title, cid = "none", [], "", "", ""
@@ -109,7 +110,7 @@ def main():
                 opts.append(f"{path} = {val}")
         rid = cid or f.stem
         if cid and cid != f.stem:
-            print(f"warning: {f.name} sets cfg.id = '{cid}'", file=sys.stderr)
+            wrong.append(f"{f.name} sets cfg.id = '{cid}'")
         folder = f.parent.relative_to(SCEN).as_posix()
         has = (RES / rid / "results.mat").exists() or any(EVAL_PARTS.glob(f"eval_{rid}_p*/errors_long.csv"))
         rows.append(dict(folder=folder, id=rid, parent=parent, options="; ".join(opts),
@@ -125,10 +126,12 @@ def main():
     by = {}
     for r in rows:
         by[r["folder"]] = by.get(r["folder"], 0) + 1
-    print(f"{out}: {n} rows, {len(files)} .m files under {SCEN}: {'OK' if n == len(files) else 'MISMATCH'}")
+    print(f"{out}: {n} rows, one for each .m file under {SCEN}")
     print("rows by folder: " + ", ".join(f"{a} {c}" for a, c in sorted(by.items())))
     print(f"with results: {sum(r['has_results'] == 'true' for r in rows)}")
-    return 0 if n == len(files) else 1
+    for w in wrong:
+        print(f"error: {w}", file=sys.stderr)
+    return 1 if wrong else 0
 
 
 if __name__ == "__main__":
