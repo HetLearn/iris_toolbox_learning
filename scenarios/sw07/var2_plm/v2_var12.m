@@ -5,8 +5,8 @@ function cfg = v2_var12()
 %
 %   As a1_learn with a VAR(1) with constant over the 12 SW07 forward-looking
 %   variables. Learning stays on inflation only: the other 11 members are
-%   auxiliary VAR equations that feed the inflation expectation (the default
-%   gain 0.0585 applies to every equation). Writes compare_a1_learn.csv.
+%   auxiliary VAR equations that feed the inflation expectation (the baseline's
+%   gain applies to every equation). Writes compare_a1_learn.csv.
 
 cfg = a1_learn();
 cfg.id = 'v2_var12';
