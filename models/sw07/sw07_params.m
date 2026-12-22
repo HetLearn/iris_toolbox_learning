@@ -1,7 +1,7 @@
 function P = sw07_params()
 % SW07_PARAMS  Posterior mode of the re-estimated Smets-Wouters (2007) model.
 %
-% Provenance: Dynare run swX1 (C:\dynare_work\sw_ext\swX1.mod), 2026-09-29,
+% Provenance: Dynare run swX1 (estimation/swX1.mod), 2026-09-29,
 % Dynare 4.6.1, mode_compute=4, likelihood sample 1966Q1-2026Q2 (242 quarters,
 % presample 1965Q1-Q4), log posterior at the mode -1578.2488.
 % Values: xparam1 in estimation/swX1_mode.mat, mapped by name via parameter_names;
