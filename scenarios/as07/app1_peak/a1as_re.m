@@ -52,7 +52,7 @@ cfg.expectations.variables = {'pinf'};        % forward-looking variables: y, pi
 
 % ---- settings pinned against the SW07 project baseline ------------------------------------
 % config/master_options.m now sets the SW07 baseline (published SW07 parameters, KOZ gain, t-1
-% RE information, filtered RE states, no facility). This application keeps the settings it was
+% RE information, filtered RE states, facility 'alm'). This application keeps the settings it
 % was first run with (results/a1as_re, a1as_learn), so they are written out
 % (a1as_learn sets the gain value, memory, chi and initial share itself):
 cfg.model_params = '';                        % the package's own parameters (as07_params, published means)
