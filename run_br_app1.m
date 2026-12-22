@@ -56,7 +56,7 @@ function out = run_br_app1(cmd, varargin)
 %                           variable, detail (facility events: projection_*)
 %     app1_run_log.csv      the status files as one table
 %
-%   See also hetlearn.run, run_applications, reports/build_br_app1_report.py.
+%   See also hetlearn.run, run_applications.
 
 root = fileparts(mfilename('fullpath'));
 if exist('Model', 'class') ~= 8 || isempty(which('hetlearn.run'))
