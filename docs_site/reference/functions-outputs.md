@@ -81,7 +81,7 @@ matrix), `gain` (and `gain_R` with the endogenous gain), and for learning variab
 | `projection_alm` | No stable model solution: every belief went back to its value before the update |
 | `projection_alm_shares` | Still unstable: last quarter's model shares stayed in force |
 | `explosive` | A model without leads was simulated without a stable solution |
-| `rls_missing` | Missing data for a PLM equation; that equation kept its beliefs |
+| `rls_missing` | Missing data for a PLM equation; that equation kept its beliefs, and its gain stays for the next quarter with data |
 | `shares_nan` | Non-finite shares; the previous fitness and shares were kept |
 | `gain_bound` | The endogenous gain hit a bound |
 
