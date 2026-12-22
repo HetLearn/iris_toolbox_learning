@@ -19,6 +19,9 @@ function [A, info] = re_anchor_coefficients(spec, P, varargin)
 %                 solved (skips loading)
 %     'check'     unit-perturbation check (default true)
 %     'tol'       check tolerance (default 1e-9, times max(1, |coefficient|))
+%     'known'     true: 'ref_file' was read earlier in this session, take that model
+%                 without looking at the file again (hetlearn.load_model with
+%                 'base'; default false)
 %
 %   Outputs
 %     A     struct of parameter values: are_<x>__const = k_x and, for each
@@ -80,6 +83,7 @@ ip.addParameter('check', true);
 ip.addParameter('tol', 1e-9);
 ip.addParameter('re_info', 'current');
 ip.addParameter('chain', struct());
+ip.addParameter('known', false);
 ip.parse(varargin{:});
 o = ip.Results;
 
@@ -114,7 +118,7 @@ if isempty(mo)
     if isfield(spec, 'assign') && isstruct(spec.assign) && ~isempty(spec.assign)
         assign0 = spec.assign;
     end
-    mo = Model.fromFile(refFile, 'linear', true, 'assign', assign0);
+    mo = hetlearn.util.read_model(refFile, true, assign0, 'known', logical(o.known));
     names = fieldnames(get(mo, 'parameters'));
     eList = cellstr(get(mo, 'eList'));
     f = fieldnames(P);
@@ -129,8 +133,9 @@ if isempty(mo)
         error('hetlearn:anchor:solve', 'The original RE model does not solve: %s.', char(string(flag)));
     end
 end
-mo = sstate(mo);
-
+if ~logical(o.known)
+    mo = sstate(mo);
+end
 
 % ---- coefficients: hetlearn.anchor_coefficients, j = 0, h = 1 (DESIGN 11) -------------------
 states = reshape(cellstr(get(mo, 'xbVector')), 1, []);
