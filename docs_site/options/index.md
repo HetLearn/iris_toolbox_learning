@@ -55,7 +55,7 @@ One page per group of options (RE: rational expectations):
 | [RE agents](re-agents.md) | `expectations.re_variant`, `expectations.re_info` |
 | [Timing and information](timing.md) | `beliefs.info`, `expectations.re_info`, `history.re_states`, `history.realtime` |
 | [Perceived laws of motion](plm.md) | `beliefs.plm.default`, `.by_var`, `.derived`, `.var` |
-| [Gains](gains.md) | `gain.rule`, `gain.value`, `gain.by_var`, `gain.koz.*` |
+| [Gains](gains.md) | `gain.rule`, `gain.value`, `gain.by_var`, `gain.koz.*`, `gain.decreasing.t0` |
 | [Initial beliefs](initial-beliefs.md) | `beliefs.init.*`, `beliefs.update`, `history.learn` |
 | [Shares and switching](switching.md) | `shares.*`, `switching.*` |
 | [Projection facility](projection-facility.md) | `projection.facility` |
