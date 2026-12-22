@@ -10,10 +10,12 @@ function run_tests(only)
 %   then test_anchored (anchored RE variant, backward simulator) and
 %   test_plm2 (VAR learning, derived regressors, AR(2); SW07 smoke runs).
 %   test_br_regression (last) compares against references frozen before the
-%   bounded-rationality extensions (tests/reference/br_freeze.mat): exact,
-%   so run it at the default thread count.
+%   bounded-rationality extensions (tests/reference/br_freeze.mat).
+%   Comparisons with stored results allow 1e-9: the number of threads and the
+%   machine move the runs by about 1e-11.
 %   Calls setup_paths, runs test_options, test_rls, test_switching,
-%   test_plm, test_generator, test_engine (toy NK engine) and test_sw07
+%   test_plm, test_generator, test_inputs (edited and mistaken inputs),
+%   test_engine (toy NK engine) and test_sw07
 %   (SW07 package and template scenarios), prints a summary, and raises an error
 %   (nonzero exit status under matlab -batch) if any check fails.
 
@@ -32,7 +34,7 @@ if ~startsWith(mo, fullfile(here, 'scenarios'))
     error('run_tests:master', 'master_options resolves to %s, not to tests/scenarios/master_options.m.', mo);
 end
 
-suites = {'test_options', 'test_rls', 'test_switching', 'test_plm', 'test_generator', ...
+suites = {'test_options', 'test_rls', 'test_switching', 'test_plm', 'test_generator', 'test_inputs', ...
     'test_engine', 'test_sw07', 'test_density', 'test_evaluate', 'test_anchored', 'test_plm2', ...
     'test_inversion', 'test_decompose', 'test_ramsey', ...   % test_ramsey: Ramsey policy (DESIGN 13; toy + SW07 runs, about 80 s)
     'test_info', ...   % test_info: beliefs.info 'lagged' | 'current' (toy + SW07 runs, about 40 s)
@@ -47,7 +49,7 @@ suites = {'test_options', 'test_rls', 'test_switching', 'test_plm', 'test_genera
     'test_br_regression'}; % test_br_regression: frozen regression gate of the bounded-rationality extensions
 % The bounded-rationality suites cover the seven further expectation rules (user guide section 7).
 % test_re_info: 'current' | 'lagged'; test_re_info('toy' | 'sw07_model' | 'sw07_runs' | 'sw07_stages') runs one
-%   part at a time. test_br_regression: R1 generated files, R2 30 runs exact,
+%   part at a time. test_br_regression: R1 generated files, R2 30 runs to 1e-9,
 %   about 2 min; references tests/reference/br_freeze.mat, made by tests/scenarios/make_br_freeze.m.
 if nargin >= 1 && ~isempty(only)
     suites = suites(ismember(suites, cellstr(only)));
