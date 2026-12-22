@@ -59,7 +59,7 @@ squares with equal weights on all data (Evans and Honkapohja 2001, ch. 2). In th
 of learning (k = 1 at `beliefs.init.date`)
 
 \[
-g_t = rac{1}{t_0 + k + 1},
+g_t = \frac{1}{t_0 + k + 1},
 \]
 
 with \(t_0\) = `gain.decreasing.t0`. The initial beliefs count as \(t_0 + 1\) observations, so
@@ -73,7 +73,8 @@ Things to know:
 
 - The gain goes to zero. Learning from 1966Q1, the gain is 1/227 at the 2022Q2 origin, so the
   beliefs barely move over the forecast.
-- A quarter with missing data for an equation (event `rls_missing`) does not count.
+- A quarter without an update (event `rls_missing`) does not count. A gap in the database is not such a
+  quarter: the history gives the learners the model's values there.
 - The count carries on from the history into the forecast, density draws and evaluation
   origins, whatever the projection facility does with the beliefs.
 - `gain.value` and `gain.by_var` are not used.
@@ -152,8 +153,16 @@ averages 0.0489 over the forecast. Model variant 4 holds it at 0.05:
 With `mu = 0.001` and errors in percent per quarter the gain moves little, so the endogenous
 and the constant gain give nearly the same results in the Smets and Wouters model.
 
-The decreasing gain (`v4_decreasing`) differs more. Its learners weight every quarter since
-1966Q1 equally, so at the 2022Q2 origin their gain is 1/227 and their AR(1) coefficient is
-0.91, against 1.06 under the endogenous gain. Average inflation over 2022Q3-2026Q2 is 3.12
-percent and the learners' share at the end of 2022Q2 is 0.618. Over the forecast the
-coefficient stays between 0.899 and 0.905.
+The decreasing gain (`v4_decreasing`) differs more. Its learners weight every quarter since 1966Q1
+equally, so new data move their beliefs less and less.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Perceived persistence of inflation under two gains**</figcaption>
+<div class="hl-chart" data-chart="gain"></div>
+<p class="hl-figure__note" markdown>The AR(1) coefficient of the learners' inflation rule. After 2022Q2 the lines follow the zero-shock forecast of Application 1.</p>
+</figure>
+
+Under the endogenous gain the learners forget old data, so perceived persistence falls in the 2010s and
+jumps with the surge of 2021-2022. Under the decreasing gain it settles and moves only slowly after the
+first two decades. At the 2022Q2 origin it is 0.91, against 1.06 under the endogenous gain: these learners do not
+take the surge as a new regime. Average inflation over 2022Q3-2026Q2 is 3.12% instead of 3.45%.
