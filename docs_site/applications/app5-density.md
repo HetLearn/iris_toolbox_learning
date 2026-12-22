@@ -1,7 +1,50 @@
 # Application 5: density forecasts
 
-**Question.** Application 1 assumes zero shocks. How wide is the range of outcomes when
-supply (mark-up) or demand shocks keep hitting the economy, and does learning change it?
+[Application 1](app1-peak.md) assumes that no further shocks hit the economy. How wide is the range of
+outcomes when supply or demand shocks keep arriving, and does learning change it?
+{ .lead }
+
+The answer depends on the shocks. Price and wage mark-up shocks move inflation directly, and learners
+turn a run of them into a change in beliefs. Demand shocks mostly move output and leave the learners with
+little to react to.
+
+## Results
+
+Figure 1 starts both economies at the 2022Q2 peak and draws shocks of one kind at a time. The upper row has
+mark-up shocks, the lower row demand shocks.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 1.** Forecasts from the 2022Q2 peak with mark-up shocks and with demand shocks</figcaption>
+<div class="hl-chart" data-chart="density"></div>
+<p class="hl-figure__note" markdown>Medians and 90% bands (5th to 95th percentile) of 500 draws. Both economies receive the same draws.</p>
+</figure>
+
+With mark-up shocks the inflation band is about three times as wide with learners as under rational
+expectations (RE), and it is skewed upward. At the origin the learners see inflation as explosive.
+Further inflationary shocks confirm that belief, their share rises, and in a part of the draws inflation
+climbs well above 10%. The median stays close to the point forecast of Application 1, which shows nothing of this risk. By
+2026Q2 the learning band runs from −2.0% to 16.6%, the RE band from −1.0% to 4.6%.
+
+With demand shocks the bands of the two economies are about equally wide. These shocks move inflation
+little, so beliefs hardly respond.
+
+<div class="numbers" markdown>
+
+| Shocks | Variable | Average 90% band width, RE (pp) | Learning (pp) |
+|---|---|---:|---:|
+| Mark-up (`epinf`, `ew`) | inflation | 4.76 | 14.59 |
+| | output growth | 3.02 | 7.51 |
+| | policy rate | 2.85 | 10.71 |
+| Demand (`eb`, `eg`, `eqs`) | inflation | 1.18 | 1.16 |
+| | output growth | 9.92 | 10.03 |
+
+</div>
+
+Band widths are averages over the 16 quarters, in percentage points (pp).
+
+The projection facility matters in the tail. It acts in 23 of the 500 learning draws with mark-up shocks
+(46 quarters with beliefs reverted, 13 with shares kept) and in none of the draws with demand shocks.
+All draws are used.
 
 ## Scenario files
 
@@ -49,33 +92,6 @@ run_applications('app5')        % about 14 minutes
 Outputs, besides the usual files: `results/<id>/density.mat`, `density_quantiles.csv`
 (variable, date, quantile, value in model and report units) and `density_events.csv` (one row
 per draw: status and facility events).
-
-## Results
-
-![Application 5](../assets/figures/fig_density.png){ .figure }
-
-*90% bands (5th-95th percentiles) and medians of 500 forecasts from the 2022Q2 peak. Top:
-mark-up shocks; bottom: demand shocks. RE band hatched, learning band filled.*
-
-Band widths in percentage points (pp):
-
-| Shocks | Variable | Average 90% band width, RE (pp) | Learning (pp) |
-|---|---|---:|---:|
-| Mark-up (`epinf`, `ew`) | inflation | 4.76 | 14.59 |
-| | output growth | 3.02 | 7.51 |
-| | policy rate | 2.85 | 10.71 |
-| Demand (`eb`, `eg`, `eqs`) | inflation | 1.18 | 1.16 |
-| | output growth | 9.92 | 10.03 |
-
-With mark-up shocks learning triples the inflation
-band, and the learning distribution is skewed upward: inflation shocks feed the learners'
-explosive AR(1) beliefs (\(\beta = 1.061\) at the origin) and their share. In 2026Q2 the
-learning band runs from −2.0% to 16.6% (RE: −1.0% to 4.6%). With demand shocks the bands are
-about the same under learning and RE, because these shocks move inflation little.
-
-The projection facility matters in the tail. It acts in 23 of the 500 learning mark-up draws
-(46 quarters with beliefs reverted, 13 with shares kept) and in none of the demand draws. All
-draws are used.
 
 ## Variations
 
