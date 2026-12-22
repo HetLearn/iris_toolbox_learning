@@ -20,8 +20,8 @@ function varargout = koz(cmd, varargin)
 %     'forecast': the BR agents' expectation error x_t - f^BR_{t-1}
 %       (errors.forecast; a two-step error under beliefs.info = 'lagged').
 %       Auxiliary PLM equations have no BR expectation and use their residual.
-%   A missing FE_t (NaN: the first learning period for 'forecast', missing
-%   data) leaves gamma and Rg unchanged.
+%   A missing FE_t (NaN: the first learning period for 'forecast', or an
+%   'rls_missing' event) leaves gamma and Rg unchanged.
 %
 %   Timing (KOZ eq. 8), as called by hetlearn.engine.update_learning:
 %   'gain' returns g.<target> = gamma_{t-1} of the target's process, the
