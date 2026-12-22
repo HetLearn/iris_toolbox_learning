@@ -13,6 +13,7 @@ over it, and which variables are put on a path. RE stands for rational expectati
 | `title`, `description` | text | Shown in summaries and reports |
 | `model` | text | Model package folder under `models/`, or a folder path |
 | `model_params` | `''` | Parameter function of the package to use instead of `spec.params`. Project baseline: `'sw07_params_original'` |
+| `param_values` | empty | Single parameter values in place of those of the parameter function, e.g. `struct('kappa', 0.05)` |
 
 ```matlab
 cfg = a1_learn(); cfg.id = 'a1_from_2023Q4';
@@ -35,6 +36,14 @@ its own RE filter cache:
 ```matlab
 cfg = a1_learn(); cfg.id = 'a1_params2';
 cfg.model_params = '';                    % '' = spec.params (sw07_params, the package's second parameter set)
+```
+
+`param_values` changes single parameters, on top of the parameter set. Estimated values enter a scenario
+this way ([Estimation](estimation.md#using-the-estimates)):
+
+```matlab
+cfg = i1_learn(); cfg.id = 'i1_steeper';
+cfg.param_values.kappa = 0.02;            % the slope of the Phillips curve; the rest as published
 ```
 
 ## Shocks over the horizon
