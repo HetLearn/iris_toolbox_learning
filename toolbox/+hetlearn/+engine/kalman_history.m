@@ -5,12 +5,14 @@ function varargout = kalman_history(varargin)
 %   hetlearn.engine.kalman_history('write', res, outDir)        kalman_errors.csv
 %   T = hetlearn.engine.kalman_history('rmse', res)              one-step RMSE table
 %   T = hetlearn.engine.kalman_history('rmse', res, subsamples)
+%   G = hetlearn.engine.kalman_history('prepare', ctx, H, m)     names, dates and data
+%   [llt, err] = hetlearn.engine.kalman_history('constant', m, G)   filter with constant coefficients
 %
 %   Called by hetlearn.engine.core in place of hetlearn.engine.history when
-%   history.mode = 'kalman' (feature E6). It generalises hlest.loglik_learn (one
-%   configuration, its own solver) to any configuration: the ALM is solved by
-%   the engine's facility, beliefs and shares move with the unchanged
-%   hetlearn.engine.update_learning.
+%   history.mode = 'kalman' (feature E6): the ALM is solved by the engine's
+%   facility, beliefs and shares move with the unchanged
+%   hetlearn.engine.update_learning. The same recursion is the likelihood of
+%   hetlearn.estimate.
 %
 %   Inputs (as hetlearn.engine.history)
 %     ctx  engine context after hetlearn.engine.state_init (.opts, .spec,
@@ -115,6 +117,18 @@ function varargout = kalman_history(varargin)
 %              not otherwise, since the model's lagged states are the filter's
 %              revised values and the agents' data the real-time ones)
 %
+%   Likelihood only (hetlearn.estimation.likelihood): with ctx.likelihood = G, the
+%   output of 'prepare' for the same model file and data, the recursion is the
+%   same, but names and data are not looked up again, rec stays [], dK is [] and
+%   hinfo.kalman holds .dates, .loglik_start, .llt, .loglik, .n_obs, .err, .n_solve
+%   and .runtime_s only.
+%
+%   'constant'  the filter with the law of motion of the solved model m in every
+%            quarter: the likelihood of a model with rational expectations. llt
+%            (log density by quarter, 0 without data) and err (prediction errors,
+%            NaN without data) over G.dates. Once the covariance of the prediction
+%            errors has settled, it is computed again only when the set of
+%            observables with data changes.
 %   'write'  writes kalman_errors.csv in outDir (hetlearn.run, after
 %            hetlearn.engine.save_results): date, n_obs, llt, then err_<y>
 %            (one-step errors), pred_<y> (predictions), var_<y> (diagonal of
@@ -137,6 +151,10 @@ if nargin >= 1 && (ischar(varargin{1}) || isstring(varargin{1}))
             write_errors(varargin{2:end});
         case 'rmse'
             varargout{1} = rmse_table(varargin{2:end});
+        case 'prepare'
+            varargout{1} = prepare(varargin{2:end});
+        case 'constant'
+            [varargout{1:2}] = constant_filter(varargin{2:end});
         otherwise
             error('hetlearn:engine:kalman', 'Unknown call hetlearn.engine.kalman_history(''%s'', ...).', ...
                 char(varargin{1}));
@@ -163,12 +181,7 @@ lv = ctx.learnVars;
 if ~isfield(ctx, 'blocks') || isempty(ctx.blocks)
     ctx.blocks = hetlearn.plm.blocks(sys);
 end
-init = 'stochastic';
-if isfield(o.history, 'kalman') && isfield(o.history.kalman, 'init') && ~isempty(o.history.kalman.init)
-    init = char(o.history.kalman.init);
-end
-t0 = ctx.init_date;
-origin = ctx.origin;
+light = isfield(ctx, 'likelihood') && ~isempty(ctx.likelihood);    % likelihood only (hetlearn.estimate)
 mF = m;                                   % forecast model (ALM check at the origin)
 if isfield(ctx, 'info') && isfield(ctx.info, 'policy') && isstruct(ctx.info.policy) ...
         && isfield(ctx.info.policy, 'ramsey') && logical(ctx.info.policy.ramsey) ...
@@ -183,47 +196,20 @@ if isfield(sys, 'info') && ~isempty(sys.info)
     brInfo = char(sys.info);
 end
 
-% ---- dates and data ----------------------------------------------------------------------
-switch init
-    case 'stochastic'
-        start = H.range(1);
-    case 'smoothed'
-        start = t0;
-    otherwise
-        error('hetlearn:engine:kalman', 'history.kalman.init must be ''stochastic'' or ''smoothed'', not ''%s''.', init);
-end
-dates = start:origin;
-nT = numel(dates);
-nPre = numel(start:t0) - 1;               % quarters before beliefs.init.date: the RE limit
-if isfield(H, 'data') && isstruct(H.data) && ~isempty(fieldnames(H.data))
-    data = H.data;
+% ---- dates, data, names and storage --------------------------------------------------------------
+if light
+    G = ctx.likelihood;
 else
-    data = hetlearn.load_database(ctx.spec);
+    G = prepare(ctx, H, m);
 end
-yl = reshape(cellstr(get(m, 'yList')), 1, []);
-el = reshape(cellstr(get(m, 'eList')), 1, []);
+[init, t0, start, origin, dates, nT, nPre] = deal(G.init, G.t0, G.start, G.origin, G.dates, G.nT, G.nPre);
+[yl, el, Y, nm, rowOf] = deal(G.yl, G.el, G.Y, G.nm, G.rowOf);
 ny = numel(yl);
 ne = numel(el);
-Y = NaN(ny, nT);
-for i = 1:ny
-    if isfield(data, yl{i}) && isa(data.(yl{i}), 'Series')
-        Y(i, :) = reshape(data.(yl{i})(dates), 1, []);
-    end
-end
-
-% ---- state vector and storage --------------------------------------------------------------
-nm = vector_names(m);
 nx = nm.nx;
 nf = nm.nf;
 cur = nm.cur;
 ncur = numel(cur);
-rowOf = struct();
-for r = 1:ncur
-    rowOf.(nm.x_names{cur(r)}) = r;
-end
-for i = 1:ny
-    rowOf.(yl{i}) = ncur + i;
-end
 maxLagX = max([0, nm.x_lags]);
 L = max([sys.maxlag, maxLagX + 1, 1]) + 1;           % columns before the start (agents' lags, start state)
 colDates = (start - L):origin;
@@ -296,7 +282,7 @@ for k = 1:nT
         n1m = r.n1m;                      % model shares in force in t (kept ones included)
         ev = [ev, e]; %#ok<AGROW>
         nSolve = nSolve + r.n_solve;
-        if r.reverted && kRec - 1 >= 1
+        if ~light && r.reverted && kRec - 1 >= 1
             for i = 1:numel(sys.eq)       % beliefs in force in t after the revert
                 tg = sys.eq(i).target;
                 rec.eq(i).phi(:, kRec - 1) = S.phi.(tg);
@@ -360,6 +346,9 @@ for k = 1:nT
     if ~learn
         continue
     end
+    if light && k == nT
+        break                             % the update at the origin does not enter the likelihood
+    end
     % (3) forecasts made in t
     if isNT
         % every type's forecast on the agents' data: fRE = F, the
@@ -416,7 +405,16 @@ for k = 1:nT
             end
         end
     end
-    rec = hetlearn.engine.record(rec, kRec, ctx, S, out, n1m);
+    if ~light
+        rec = hetlearn.engine.record(rec, kRec, ctx, S, out, n1m);
+    end
+end
+if light
+    dK = [];
+    hinfo = h;
+    hinfo.kalman = struct('dates', dates, 'loglik_start', t0, 'llt', LLT, 'loglik', sum(LLT(nPre+1:end)), ...
+        'n_obs', NOBS, 'err', ERR, 'n_solve', nSolve, 'runtime_s', toc(tAll));
+    return
 end
 
 % ---- databank for the forecast stage: the filtered state at the origin -------------------------
@@ -500,6 +498,111 @@ end
 
 
 % =========================================================================
+function G = prepare(ctx, H, m)
+% Dates, data (rows = measurement variables), names of the state vector and rows of the stored series:
+% everything that depends on the model file, the database and the dates only.
+o = ctx.opts;
+init = 'stochastic';
+if isfield(o.history, 'kalman') && isfield(o.history.kalman, 'init') && ~isempty(o.history.kalman.init)
+    init = char(o.history.kalman.init);
+end
+G = struct('init', init, 't0', ctx.init_date, 'origin', ctx.origin);
+switch init
+    case 'stochastic'
+        G.start = H.range(1);
+    case 'smoothed'
+        G.start = G.t0;
+    otherwise
+        error('hetlearn:engine:kalman', 'history.kalman.init must be ''stochastic'' or ''smoothed'', not ''%s''.', init);
+end
+G.dates = G.start:G.origin;
+G.nT = numel(G.dates);
+G.nPre = numel(G.start:G.t0) - 1;         % quarters before beliefs.init.date: the RE limit
+if isfield(H, 'data') && isstruct(H.data) && ~isempty(fieldnames(H.data))
+    data = H.data;
+else
+    data = hetlearn.load_database(ctx.spec);
+end
+G.yl = reshape(cellstr(get(m, 'yList')), 1, []);
+G.el = reshape(cellstr(get(m, 'eList')), 1, []);
+ny = numel(G.yl);
+G.Y = NaN(ny, G.nT);
+for i = 1:ny
+    if isfield(data, G.yl{i}) && isa(data.(G.yl{i}), 'Series')
+        G.Y(i, :) = reshape(data.(G.yl{i})(G.dates), 1, []);
+    end
+end
+G.nm = vector_names(m);
+cur = G.nm.cur;
+G.rowOf = struct();                       % row of each variable in the stored series
+for r = 1:numel(cur)
+    G.rowOf.(G.nm.x_names{cur(r)}) = r;
+end
+for i = 1:ny
+    G.rowOf.(G.yl{i}) = numel(cur) + i;
+end
+end
+
+
+function [LLT, ERR] = constant_filter(m, G)
+% Kalman filter with the coefficients of m in every quarter, on the predetermined variables only.
+ny = numel(G.yl);
+nT = G.nT;
+nf = G.nm.nf;
+ss = system_of(m, G.nm, G.yl, G.el, shock_cov(m, numel(G.el)), [], G.start);
+[a, P] = initial_state('stochastic', ss, G.nm, [], G.start);
+ib = nf+1:G.nm.nx;
+a = a(ib);
+P = P(ib, ib);
+T = ss.A(ib, ib);
+K = ss.K(ib);
+Q = ss.Q(ib, ib);
+Z = ss.Zf(:, ib);
+RH = ss.RH(ib, :);
+LLT = zeros(1, nT);
+ERR = NaN(ny, nT);
+c2pi = log(2*pi);
+OB = isfinite(G.Y);
+settled = false;
+for k = 1:nT
+    ob = OB(:, k);
+    if k > 1 && ~isequal(ob, OB(:, k-1))
+        settled = false;
+    end
+    a = T*a + K;
+    if ~settled
+        P0 = P;
+        P = T*P*T' + Q;
+        P = (P + P')/2;
+        C = P*Z' + RH;                    % Cov(x_t, y_t | t-1)
+        F = Z*C + ss.HG;
+        n = nnz(ob);
+        if n > 0
+            C = C(:, ob);
+            [L, p] = chol((F(ob, ob) + F(ob, ob)')/2, 'lower');
+            if p ~= 0
+                error('hetlearn:engine:kalman', ['Period %s: the covariance of the one-step prediction errors of the ' ...
+                    'observables is not positive definite.'], char(dat2str(G.dates(k))));
+            end
+            Kg = (C/L')/L;                % C F^-1
+            P = P - Kg*C';
+            P = (P + P')/2;
+            c0 = n*c2pi + 2*sum(log(diag(L)));
+        end
+        settled = k > 1 && max(abs(P(:) - P0(:))) <= 1e-15*max([1; abs(P(:))]) && isequal(ob, OB(:, k-1));
+    end
+    if n == 0
+        continue
+    end
+    v = G.Y(ob, k) - Z(ob, :)*a - ss.D(ob);
+    w = L \ v;
+    LLT(k) = -0.5*(c0 + w'*w);
+    ERR(ob, k) = v;
+    a = a + Kg*v;
+end
+end
+
+
 function nm = vector_names(m)
 % Elements of the transition vector [xf; xb] (IRIS order): base names, lags, keys.
 xv = reshape(cellstr(access(m, 'transition-vector')), 1, []);
@@ -582,29 +685,34 @@ else
     Z = f.Z;
     D = f.D;
     Hm = f.H;
-    keys = element_keys(f.names.x_names, f.names.x_lags);
-    nfS = f.names.nf;
-    yS = f.names.y_names;
-    eS = f.names.e_names;
+    keys = {};
+    if ~isfield(f, 'direct')              % the fast solver's matrices are in the order of nm, yl and el
+        keys = element_keys(f.names.x_names, f.names.x_lags);
+        nfS = f.names.nf;
+        yS = f.names.y_names;
+        eS = f.names.e_names;
+    end
 end
-[okx, px] = ismember(nm.keys, keys);
-[oky, py] = ismember(yl, yS);
-[oke, pe] = ismember(el, eS);
-if ~all(okx) || numel(keys) ~= nm.nx || nfS ~= nm.nf || any(px(nm.nf+1:end) <= nfS) ...
-        || ~all(oky) || ~all(oke)
-    error('hetlearn:engine:kalman', 'Period %s: the solved model''s state space does not match its transition vector.', ...
-        char(dat2str(t)));
+if ~isempty(keys)
+    [okx, px] = ismember(nm.keys, keys);
+    [oky, py] = ismember(yl, yS);
+    [oke, pe] = ismember(el, eS);
+    if ~all(okx) || numel(keys) ~= nm.nx || nfS ~= nm.nf || any(px(nm.nf+1:end) <= nfS) ...
+            || ~all(oky) || ~all(oke)
+        error('hetlearn:engine:kalman', 'Period %s: the solved model''s state space does not match its transition vector.', ...
+            char(dat2str(t)));
+    end
+    if ~isequal(px, 1:nm.nx)
+        T = T(px, px(nm.nf+1:end) - nfS);
+        K = K(px);
+        R = R(px, :);
+        Z = Z(:, px(nm.nf+1:end) - nfS);
+    end
+    R = R(:, pe);
+    Hm = Hm(py, pe);
+    Z = Z(py, :);
+    D = D(py);
 end
-if ~isequal(px, 1:nm.nx)
-    T = T(px, px(nm.nf+1:end) - nfS);
-    K = K(px);
-    R = R(px, :);
-    Z = Z(:, px(nm.nf+1:end) - nfS);
-end
-R = R(:, pe);
-Hm = Hm(py, pe);
-Z = Z(py, :);
-D = D(py);
 if any(~isfinite([T(:); K(:); R(:); Z(:); D(:); Hm(:)]))
     error('hetlearn:engine:kalman', 'Period %s: the solved model''s state space has non-finite entries.', ...
         char(dat2str(t)));
