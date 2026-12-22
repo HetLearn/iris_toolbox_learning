@@ -86,9 +86,9 @@ those years, because their coefficients include the post-2019 rows.
 
 ## Refresh
 
-1. In `Desktop/ucur-dsge`, run `python gather_data.py` (latest FRED vintage).
-2. Copy the new `canova_raw_fred_data.csv` into `raw/` with PowerShell `Copy-Item` (OneDrive
-   path).
+1. In the `ucur-dsge` project (not part of this repository), run `python gather_data.py`
+   (latest FRED vintage).
+2. Copy the new `canova_raw_fred_data.csv` into `raw/`.
 3. Update the end quarter in `build_database.m` (`iLast`, `endDate`) and `filter_range` in
    `../model_spec.m`, then run `build_database`. The ELB assert fails if a new episode starts.
 4. `scenarios/ijcb3/app1_peak/i1_re.m` asserts the 2022Q2 peak and fails if a revision moves it.
