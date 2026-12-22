@@ -80,11 +80,8 @@ end
 % gain rule interface
 try
     o = struct('rule', 'constant', 'value', 0.0585, 'by_var', struct('pie', 0.02));
-    s = struct('eq_index', 1, 'target', 'pie', 't', 1, 'fe_history', [], 'phi_history', []);
-    g1 = hetlearn.gain.constant(s, o);
-    s.target = 'y';
-    g2 = hetlearn.gain.constant(s, o);
-    R = add(R, 'gain: constant rule uses by_var, else value', g1 == 0.02 && g2 == 0.0585, '');
+    g = hetlearn.gain.constant('gain', struct('rule', 'constant'), struct('targets', {{'pie', 'y'}}), o);
+    R = add(R, 'gain: constant rule uses by_var, else value', g.pie == 0.02 && g.y == 0.0585, '');
 catch err
     R = add(R, 'gain: constant rule uses by_var, else value', false, err.message);
 end
