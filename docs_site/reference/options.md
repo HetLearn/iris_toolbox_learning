@@ -18,6 +18,7 @@ of motion.
 | `description` | `''` | text | Description for summaries and reports | |
 | `model` | `''` | text | Model package under `models/`, or a folder path; required | [Adding a model](../adding-a-model.md) |
 | `model_params` | `''` | `''` or a function name | Parameter file of the package; `''` = `spec.params`. Baseline `'sw07_params_original'` | [Forecasts](../options/forecasts-conditions.md#origin-and-horizon) |
+| `param_values.<name>` | none | number | Value of one parameter or `std_<shock>` in place of the one in the parameter file (free-form) | [Estimation](../options/estimation.md#an-estimation-scenario) |
 
 ## Forecast
 
@@ -96,6 +97,7 @@ of motion.
 | Option | Default | Values | Meaning | Page |
 |---|---|---|---|---|
 | `history.learn` | `true` | logical | Learn over the history | [History modes](../options/history-modes.md) |
+| `history.start` | `[]` | a date | First quarter that the filter reads; `[]` = the start of `spec.filter_range` | [History modes](../options/history-modes.md) |
 | `history.mode` | `'re_smoother'` | `'re_smoother'`, `'inversion'`, `'kalman'` | Source of the history | [History modes](../options/history-modes.md) |
 | `history.re_states` | `'smoothed'` | `'smoothed'`, `'filtered'` | `'re_smoother'` only. Baseline `'filtered'` | [Timing](../options/timing.md) |
 | `history.realtime` | `false` | logical | RE filter on data up to the origin | [Timing](../options/timing.md) |
@@ -146,6 +148,26 @@ of motion.
 | `policy.loss` | `struct('pinf', 1, 'ygap', 0.5, 'r', 0.1, 'dr', 0)` | weights by target name | Loss weights; replaced as a whole | |
 | `policy.discount` | `[]` | `[]` or (0, 1] | `[]` = `spec.policy.discount` | |
 | `policy.loss_horizon` | `[]` | `[]` or quarters | Loss horizon | |
+
+## Estimation
+
+Read by `hetlearn.estimate` only.
+
+| Option | Default | Values | Meaning | Page |
+|---|---|---|---|---|
+| `estimation.params` | `{}` | cell, one row per parameter: name, prior, two numbers, lower, upper, start | Parameters to estimate; required | [Estimation](../options/estimation.md) |
+| `estimation.database` | `''` | file in the package folder | Data; `''` = `spec.database` | |
+| `estimation.sample` | `[]` | `[start, end]` | Quarters the filter reads; `[]` = `spec.filter_range` | |
+| `estimation.presample` | `4` | nonnegative integer | Quarters left out of the likelihood at the start; learning begins after them | |
+| `estimation.mode.starts` | `1` | positive integer | Searches for the mode: the first from the start values, the others from prior draws | |
+| `estimation.mode.max_iter` | `300` | positive integer | Iterations of one search | |
+| `estimation.mode.tol` | `1e-5` | > 0 | A search ends when it gains less | |
+| `estimation.mode.seed` | `0` | nonnegative integer | Random seed of the prior draws | |
+| `estimation.sampler.draws` | `0` | nonnegative integer | Draws per chain, burn-in included; `0` = no chains | |
+| `estimation.sampler.chains` | `4` | positive integer | Number of chains | |
+| `estimation.sampler.burn` | `0.5` | (0, 1) | Share of the draws discarded | |
+| `estimation.sampler.acceptance` | `0.33` | (0, 1) | Acceptance rate the step size aims for | |
+| `estimation.sampler.seed` | `0` | nonnegative integer | Random seed of the chains | |
 
 ## Comparisons and reporting
 
