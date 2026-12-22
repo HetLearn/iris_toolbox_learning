@@ -45,7 +45,7 @@ The README gives the short layout; this table adds who writes each file.
 | `toolbox/+hetlearn/` | The toolbox | Not edited for a scenario or model change |
 | `toolbox/iris_patches/+model/Insertable.m` | Shadow copy of one IRIS file so that IRIS 20230622 optimal policy runs on R2025a; the IRIS installation is untouched | Not edited |
 | `models/<name>/generated/` | Extended model files and RE filter caches (6.2) | Written by the toolbox; delete a file to force a rebuild |
-| `tests/` | `run_tests.m` (24 suites), the toy New Keynesian (NK) package `tests/toy_nk/`, test scenarios `tests/scenarios/tsw07_*.m` and the test master options `tests/scenarios/master_options.m` (6.3), references `tests/reference/`, the test models of `test_re_info` in `tests/models/` (a hand-written SW07 model in which RE agents use t-1 information, the RE(t-1) model; a Dynare cross-check, a closed-form Phillips curve) | Only when the toolbox changes |
+| `tests/` | `run_tests.m` (25 suites), the toy New Keynesian (NK) package `tests/toy_nk/`, test scenarios `tests/scenarios/tsw07_*.m` and the test master options `tests/scenarios/master_options.m` (6.3), references `tests/reference/`, the test models of `test_re_info` in `tests/models/` (a hand-written SW07 model in which RE agents use t-1 information, the RE(t-1) model; a Dynare cross-check, a closed-form Phillips curve) | Only when the toolbox changes |
 | `tests/output/` | Test runs | Disposable |
 | `docs/` | This guide, `DESIGN.md`, `technical_appendix/` | By hand |
 | `docs_site/`, `mkdocs.yml`, `.github/workflows/docs.yml` | The website: its MkDocs sources, the configuration, and the workflow that builds and publishes it on every push to `main` that touches the site | By hand |
@@ -103,7 +103,7 @@ from 2020 on. swX1 was estimated with those quarters in the data.
 | Toolbox folder | Contents |
 |---|---|
 | `toolbox/+hetlearn/` | Public functions (listed on the website's Functions and outputs page) |
-| `+engine/` | `core`, `history` (with `history_db`, the databank of the history loop), `forecast`, `step`, `update_learning`, `facility`, `shares_for_mode`, `state_init`, `build_shocks`, `conditions_prepare`, `conditions_key`, `backward_simulate`, `solve_model`, `record`, `assemble`, `save_results`, `load_result`, `kalman_history` |
+| `+engine/` | `core`, `history` (with `history_db`, the databank of the history loop), `forecast`, `step`, `update_learning`, `ntypes`, `facility`, `shares_for_mode`, `state_init`, `build_shocks`, `conditions_prepare`, `conditions_key`, `backward_simulate`, `solve_model`, `record`, `assemble`, `save_results`, `load_result`, `kalman_history` |
 | `+plm/` | PLM system (`build_system`), PLM blocks for the facility (`blocks`), companion matrix, the learners' forecast expressions and values, anchored-RE parameter names, rule terms |
 | `+rls/update.m` | One RLS step (IJCB eq. 13) |
 | `+gain/` | Gain rules `constant`, `koz` (the endogenous gain) and `decreasing` (4.4); `gain.rule` names the function |
@@ -204,7 +204,7 @@ Indentation means "inherits from". "(block from X)" means the file copies one op
 file X.
 
 ```
-sw07_re                          base: every option listed, commented at its default
+sw07_re                          base: every option listed, commented at the value it inherits
     e01_re
     a1_re                        RE parent of the applications
         a2_re
@@ -279,7 +279,7 @@ Files are in `scenarios/sw07/` unless a path is given. Each entry names the line
 | Assumption | Where | Reaches | Rerun |
 |---|---|---|---|
 | The project baseline: parameter set, gain rule and start gain, intensity of choice, memory, initial share, PLM, information sets, RE states, facility | `config/master_options.m`, the `o.*` lines (1.4) | every SW07 scenario; not the templates | all groups |
-| Forecast origin, horizon | `base/sw07_re.m`, the block under "forecast origin and horizon": `hetlearn.find_peak` over 2020Q1-2024Q4, the assert on 2022Q2, `cfg.forecast.horizon = 16` | every SW07 file except the `a6_*` files and `v4_const_full` (their own `cfg.forecast.*` lines) and the evaluation (set by the runner) | app1-app5, var1-var4 |
+| Forecast origin, horizon | `base/sw07_re.m`, the block under "forecast origin and horizon": `hetlearn.find_peak` over 2020Q1-2024Q4, the assert on 2022Q2, `cfg.forecast.horizon = 16` | every SW07 file except the `a6_*` files and `v4_const_full` (their own `cfg.forecast.*` lines) and the evaluation (set by the runner) | app1-app5, var1-var5, `run_br_app1('run')` |
 | Expectations mode | the `cfg.expectations.mode` line of `base/sw07_re.m` (`'rational'`), `base/sw07_learn.m` (`'switching'`), `eval/e04_learn_all_learners.m` (`'learning'`) | children | per file |
 | Variables that learn | the `cfg.expectations.variables` line of `base/sw07_re.m` (`{'pinf'}`) and `var3_allvars/v3_all.m` (`'all'`) | children | var3 |
 | RE variant | toolbox default `'anchored'`; `var1_re_variant/v1_mc_learn.m` and `app4_ramsey/a4_ramsey_<w>_re_mc.m` set `'model_consistent'` | children | var1, app4 |
@@ -377,7 +377,7 @@ section.
 
 The option table, with every option's default, values, project baseline and website page, is
 the website's Options reference (`docs_site/reference/options.md`);
-`scenarios/sw07/base/sw07_re.m` lists each option as a commented line at its default. This
+`scenarios/sw07/base/sw07_re.m` lists each option as a commented line at the value a scenario inherits. This
 section gives what the table leaves out: the checks `hetlearn.load_options` and the loader apply,
 the meanings that need more than a table cell, and every option error. Function signatures are on
 the website's Functions and outputs page and in `help hetlearn.<name>`.
@@ -445,9 +445,10 @@ the website's Functions and outputs page and in `help hetlearn.<name>`.
 - Regressors that do not learn get an auxiliary AR(1) PLM, learned the same way; VAR members
   that do not learn are auxiliary VAR equations.
 - `beliefs.init.method`: `'re_moments'` (the RE model's moments, IJCB sec. 3.1),
-  `'training_ols'` (ordinary least squares (OLS) on `beliefs.init.training_range` of the
-  RE-smoothed history; the range is required), or `'user'` (`beliefs.init.values.<x>` with
-  `.alpha`, `.beta` or `.phi`, optional `.R`; anything missing comes from the RE moments).
+  `'training_ols'` (ordinary least squares (OLS) over `beliefs.init.training_range` on the RE
+  history the learners watch, `history.re_states`; the range is required), or `'user'`
+  (`beliefs.init.values.<x>` with `.alpha`, `.beta` or `.phi`, optional `.R`; anything missing
+  comes from the RE moments, and another field is an error).
 - `beliefs.init.date`: `[]` = the first filter date + 4 quarters (SW07: 1966Q1).
 
 **PLM consistency check (`hetlearn:load_model:plmMismatch`).** The generated model file gives
@@ -486,8 +487,8 @@ The endogenous gain (`gain.rule = 'koz'`) is eq. (9) of Kostyshyna, Özden and Z
   errors), or one process per equation driven by its own error.
 - `gain.koz.gamma0`, `gain.koz.Rg0`: start values; `gamma0 = []` takes `gain.value`.
 
-A missing error (NaN: missing data, or the first learning quarter under
-`gain.koz.error = 'forecast'`) leaves gamma and Rg unchanged that quarter. With
+A missing error (NaN: the first learning quarter under `gain.koz.error = 'forecast'`, or a
+quarter with an `rls_missing` event) leaves gamma and Rg unchanged that quarter. With
 `gain.koz.master` a list, the driving error is the mean of the drivers' errors, so one missing
 driver skips the update of the whole common process.
 
@@ -495,10 +496,11 @@ driver skips the update of the whole common process.
 `beliefs.init.date`) has gain 1/(t0 + k + 1), t0 = `gain.decreasing.t0` (>= 0, default 0;
 `hetlearn:options:value` otherwise). The initial beliefs count as t0 + 1 observations, so the
 first gain is 1/(t0 + 2) and the moment matrix R stays invertible for a PLM with several
-coefficients. A quarter with an `rls_missing` event does not count; the count carries on into
-the forecast, density draws, evaluation origins and the Ramsey continuation, and with N agent
-types each learning type has its own. `gain.value` and `gain.by_var` are not read. Learning from
-1966Q1, the gain is 1/227 at 2022Q2.
+coefficients. A quarter with an `rls_missing` event does not count; a gap in the database is not
+such a quarter (5.2), so 2020Q1-Q3 count. The count carries on into the forecast, density draws,
+evaluation origins and the Ramsey continuation, and with N agent types each learning type has its
+own. `gain.value` and `gain.by_var` are not read. Learning from 1966Q1, the gain is 1/227 at
+2022Q2.
 
 With `'koz'`, `res.learning.<x>` also holds `gain_R`. The "R0 = 0.001" in Table 1 of
 Kostyshyna, Özden and Zhang is the initial RLS moment matrix: to use it, set
@@ -581,7 +583,8 @@ Details:
 with data after t, which helps them in the fitness race. `'filtered'` removes that hindsight. For
 an observed variable the two settings agree (SW07 inflation outside 2020Q1-Q3), so the option
 moves the RE forecasts and, in the 2020Q1-Q3 gap, the learners' data, where the filtered value is
-the RE prediction and the RE error is 0. The forecast still starts from the smoothed state;
+the RE prediction and the RE error is 0 (with `re_info = 'lagged'` from the second quarter of the
+gap on). The forecast still starts from the smoothed state;
 `history.realtime = true` makes that state real time too, so `'filtered'` with `realtime = true`
 is the fully real-time setup.
 
@@ -636,7 +639,7 @@ quarter with the current beliefs and shares.
 ### 4.10 Density forecasts
 
 - `density.shocks`: required when `density.enabled` (`hetlearn:options:missing`).
-- `density.sigma`: `'calibrated'` (the model's `std_<shock>`) or `'smoothed'` (the sample
+- `density.sigma` (`density.method = 'normal'` only): `'calibrated'` (the model's `std_<shock>`) or `'smoothed'` (the sample
   standard deviation of the RE-smoothed shocks over `density.sigma_range`, `[]` = the filter
   range).
 - `density.method = 'bootstrap'` resamples whole quarters of smoothed shocks; `density.demean`
@@ -686,6 +689,7 @@ loads: removed fields at their old off values are dropped.
 | `hetlearn:options:removed` | A removed option (tables above) |
 | `hetlearn:options:types`, `hetlearn:options:transforms` | An invalid `expectations.types` or `expectations.transforms` entry |
 | `hetlearn:options:notImplemented` | `history.mode = 'hetero_filter'` |
+| `hetlearn:options:noEffect` (a warning) | A setting that the other options leave unread, e.g. `shares.fixed_n2` with mode `'switching'`; a learning mode without learning variables; a name in `gain.by_var` or `shares.fixed_n2` that no learned variable has |
 
 Free-form subtrees, merged without name checks: `beliefs.init.values`, `beliefs.plm.by_var`,
 `beliefs.plm.derived` (must hold strings), `gain.by_var`, `shares.fixed_n2` (as a struct),
@@ -741,7 +745,7 @@ the shares sum to 1.
 | `n1_model` | `res.learning.<x>` | RE share in the model that quarter (= `n1` of the quarter before under switching, unless the facility kept the shares) |
 | `n2_model`, `n2_model_<x>` | summary CSVs, density outputs | 1 - `n1_model`: the learners' share in the model |
 
-Event types (`events.csv`; column `stage` = `history`, `inversion` or `forecast`):
+Event types (`events.csv`; column `stage` = `history`, `inversion`, `kalman` or `forecast`):
 
 | Type | Meaning |
 |---|---|
@@ -749,7 +753,7 @@ Event types (`events.csv`; column `stage` = `history`, `inversion` or `forecast`
 | `projection_alm` | The model with the new beliefs and shares had no stable solution; every belief went back to its value before this quarter's update |
 | `projection_alm_shares` | Still unstable with the old beliefs: last quarter's model shares stayed in force for this quarter |
 | `explosive` | A model without leads was simulated by the backward simulator without a stable IRIS solution |
-| `rls_missing` | Missing data for a PLM equation; that equation kept its beliefs |
+| `rls_missing` | A value the PLM equation needs is not finite; that equation kept its beliefs. A gap in the database does not cause it: the learners watch model variables, which every history mode fills with model values |
 | `shares_nan` | The discrete choice gave non-finite shares; the previous fitness and shares were kept |
 | `gain_bound` | The endogenous gain hit a bound of `gain.koz.bounds` |
 
@@ -803,12 +807,14 @@ One PowerShell window per session, each with its own log file:
 
 - **Evaluation:** split the variants (or the parts) over the sessions with
   `run_applications('eval_part', variants, parts)`, then run `run_applications('eval_merge')`
-  once all have finished; the merge checks that the parts cover every origin exactly once.
+  once all have finished; the merge checks that the parts cover every origin exactly once and share
+  the horizon and real-time setting. It does not see a change of the scenario options: after a
+  change of the project baseline, all parts are rerun.
   Keep variants with the same PLM on different parts until their real-time filter caches exist.
   A slow variant can be cut finer: `run_applications('eval_part', 'e09_var12', 7:12, 12)` runs
   parts 7-12 of 12 (folders `eval_e09_var12_p<k>of12`); each variant's parts only need to cover
   its origins once. The merge reads every part folder in `results/eval_sw07_v3/parts/` and stops
-  on a part with other settings or overlapping origins, so that folder must be moved aside before
+  on a part with another horizon or overlapping origins, so that folder must be moved aside before
   a rerun with other origins, horizon or variants.
 - **Densities:** `run_applications({'a5_markup_re', 'a5_demand_re'})` first (about 1 min), then
   `run_applications('a5_markup_learn')` and `run_applications('a5_demand_learn')` in two
@@ -825,7 +831,9 @@ One PowerShell window per session, each with its own log file:
 | `refilter_<hash>.mat` | Full-sample RE filter; key: extended model text, parameters, `spec.assign`, database file bytes, filter range |
 | `refilter_rt_<end>_<hash>.mat` | Real-time RE filter per end date (evaluation, `history.realtime`); per PLM spec and RE variant; about 1,850 files for SW07 |
 
-A change of parameters, data or PLM spec gives a new key, so a stale cache is never used.
+Nothing here goes stale. The metadata of an extended model hold hashes of the model text (with
+the files it includes), the PLM spec, `spec.assign` and the policy section, and they are compared
+at every load; a filter cache has everything it depends on in its key.
 Delete a file, or the folder, only to force a rebuild; the next run is slower. A filter cache
 also holds the filtered databank (`H.filtered`). A cache written by an older version has none:
 the first run that reads it filters again and rewrites it under the same name, with the same
@@ -842,11 +850,10 @@ first before parallel ones.
   gain, `re_info = 'current'`, `re_states = 'smoothed'`, facility `'plm_alm'`). Run the tests in
   a MATLAB session of their own, since project runs in the same session would pick up the test
   settings.
-- **Exact references and threads.** `test_inversion` S3b, `test_gain` G14, `test_re_states` S1,
-  `test_re_info` T6b and `test_br_regression` compare with `tests/reference/` exactly. The
-  references were made at the default thread count; with `maxNumCompThreads(2)` the runs differ
-  by about 1e-12 and those checks fail, so they run at the default thread count.
-- `run_tests` runs the 24 suites in `tests/run_tests.m` (371 checks), more than 9 min in one
+- **Stored references.** `test_inversion` S3b, `test_gain` G14, `test_re_states` S1,
+  `test_re_info` T6b and `test_br_regression` compare with `tests/reference/` and allow 1e-9: the
+  number of threads and the processor change results by about 1e-12.
+- `run_tests` runs the 25 suites in `tests/run_tests.m` (398 checks), up to an hour in one
   session. The suites of the further expectation rules are `test_kalman`, `test_ntypes`,
   `test_transforms`, `test_anchor` and `test_br_regression`.
 - A subset: `run_tests({'test_options', 'test_rls', 'test_switching'})`. `test_re_info` alone
@@ -886,8 +893,8 @@ first before parallel ones.
 The options of this section let a scenario replace the two agent types (RE agents and AR(1)
 learners) by a population of forecasting types, set their initial or fixed shares, and transform
 the expectations the model uses. Every option is off by default, and a scenario that sets none of
-them runs the two-type code unchanged (`tests/test_br_regression.m` checks that its results are
-bit-identical). The website's Further expectation rules page
+them runs the two-type code unchanged (`tests/test_br_regression.m` checks that its results do
+not change, to 1e-9). The website's Further expectation rules page
 (`docs_site/options/further-expectation-rules.md`) has the formulas, the seven scenario files
 with their sources and the results; the technical appendix has the equations. This section gives
 the checks, the stages each option supports and the outputs.
