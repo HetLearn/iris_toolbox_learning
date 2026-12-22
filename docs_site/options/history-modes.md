@@ -8,6 +8,7 @@ expectations.
 | Option | Values (default first) | Meaning |
 |---|---|---|
 | `history.learn` | `true`, `false` | Learn over the history; `false` = the initial beliefs and shares apply at the origin |
+| `history.start` | `[]` | First quarter that the filter reads, in every mode; `[]` = the first quarter of the package's `filter_range` |
 | `history.mode` | `'re_smoother'`, `'inversion'`, `'kalman'` | The RE model's filter or smoother; the history backed out with the learning model; a time-varying Kalman filter of the learning model |
 | `history.re_states` | `'smoothed'`, `'filtered'` | `'re_smoother'` only: two-sided smoother or one-sided filter ([Timing](timing.md#filtered-or-smoothed-history)). Project baseline: `'filtered'` |
 | `history.realtime` | `false`, `true` | `'re_smoother'` only: RE filter on data up to the origin only ([Timing](timing.md#real-time-filtering)); ignored under `'inversion'` and `'kalman'` |
@@ -22,7 +23,7 @@ in `models/<name>/generated/refilter_*.mat`). Each history quarter, the RE agent
 the learners' data and the realized values in the forecast errors are read from that output;
 beliefs and shares are updated, and the model with the new beliefs is solved only to apply the
 projection facility. The data are not re-explained by the learning model. This is the mode of
-every application except 6.
+every application on the Smets and Wouters (2007) model except 6.
 
 ```matlab
 cfg = a1_learn();                         % history.mode = 're_smoother' (default)
@@ -102,6 +103,10 @@ with a higher likelihood ([Application 6](../applications/app6-history.md#the-ka
 the seven [further expectation rules](../applications/app7-rules.md#results) are compared the
 same way.
 
+The likelihood of this filter is the one that [`hetlearn.estimate`](estimation.md) works with. A forecast
+at estimated parameters should start from the same history, as in
+[Application 8](../applications/app8-estimation.md).
+
 ## No learning over the history
 
 ```matlab
@@ -120,4 +125,4 @@ imposes beliefs at the origin ([Initial beliefs](initial-beliefs.md#impose-belie
 |---|---|
 | Forecasts and scenarios from a given origin, comparable to the RE forecast | `'re_smoother'` |
 | A history consistent with the learning model, shocks for a decomposition under learning | `'inversion'` |
-| In-sample fit: one-step errors and a likelihood of the learning model | `'kalman'` |
+| In-sample fit: one-step errors and a likelihood of the learning model; forecasts at estimated parameters | `'kalman'` |
