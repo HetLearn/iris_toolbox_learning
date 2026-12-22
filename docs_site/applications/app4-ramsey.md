@@ -1,8 +1,75 @@
 # Application 4: Ramsey policy against the Taylor rule
 
-**Question.** From the 2022Q2 peak, what would optimal policy under commitment do instead of
-the Taylor rule, under rational expectations (RE) and with learners, for four sets of loss
-weights?
+From the 2022Q2 peak, what would optimal policy under commitment do instead of following the Taylor rule,
+under rational expectations (RE) and with learners in the economy?
+{ .lead }
+
+The planner minimizes a weighted sum of squared deviations of inflation, the output gap and the policy
+rate ([the loss](#the-loss)). Four sets of weights are run, which differ in how much the output gap and changes
+of the rate count.
+
+## Results
+
+Figure 1 starts with the balanced weights, where the output gap has half the weight of inflation. The upper
+row is the economy with rational expectations, the lower row the one with learners.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 1.** Ramsey policy and the Taylor rule from the 2022Q2 peak, balanced weights</figcaption>
+<div class="hl-chart" data-chart="ramsey"></div>
+<p class="hl-figure__note" markdown>No shocks after 2022Q2. The RE panels use model-consistent RE agents, the benchmark for optimal policy.</p>
+</figure>
+
+In both economies the planner accepts a slower fall in inflation in exchange for a much smaller output
+gap. What differs is the path of the interest rate. Under RE a moderate rate is enough, since agents
+believe the promise of future policy. Learners do not react to promises, only to outcomes, so the
+planner raises the rate sharply at the start, to nearly 11% in 2022Q3 against about 3% under the rule, and
+brings it back within a year.
+
+How much this is worth depends on the weights. Figure 2 compares the loss under the rule and under Ramsey
+policy for all four sets.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 2.** Discounted loss under the Taylor rule and under Ramsey policy</figcaption>
+<div class="hl-chart" data-chart="losses"></div>
+<p class="hl-figure__note" markdown>Loss over 80 quarters. Levels are comparable within a set of weights, not across sets.</p>
+</figure>
+
+Ramsey policy cuts the loss by roughly half under both expectation regimes and all four sets of weights.
+The gain with learners is largest when the output gap has a high weight.
+
+!!! warning "What the RE benchmark is"
+    Anchored RE agents keep forecasting as if the Taylor rule were in place, also under a Ramsey plan.
+    The RE runs above therefore use model-consistent RE agents. The learning runs keep anchored RE
+    agents, so their Ramsey loss is not a clean measure of the gain from optimal policy
+    ([Monetary policy](../options/policy.md#anchored-re-agents-and-ramsey-policy)).
+
+The numbers behind the two figures are below: the loss, with the ratio of Ramsey policy to the rule, and
+averages over 2022Q3-2026Q2 with balanced weights.
+
+<div class="numbers" markdown>
+
+| Weights | RE rule | RE Ramsey | Ratio | Learning rule | Learning Ramsey | Ratio |
+|---|---:|---:|---:|---:|---:|---:|
+| balanced | 230.1 | 127.7 | 0.56 | 359.4 | 184.5 | 0.51 |
+| hawk (low weight on the output gap) | 104.9 | 51.5 | 0.49 | 175.4 | 94.6 | 0.54 |
+| dove (high weight on the output gap) | 386.6 | 196.2 | 0.51 | 589.4 | 234.2 | 0.40 |
+| smooth (weight on rate changes) | 232.2 | 129.6 | 0.56 | 364.6 | 201.0 | 0.55 |
+
+</div>
+
+<div class="numbers" markdown>
+
+| | RE rule | RE Ramsey | Learning rule | Learning Ramsey |
+|---|---:|---:|---:|---:|
+| Inflation (%) | 2.14 | 3.39 | 2.69 | 4.24 |
+| Output gap (%) | −2.79 | −0.86 | −4.08 | −0.77 |
+| Policy rate (%) | 4.17 | 4.08 | 4.75 | 5.47 |
+
+</div>
+
+With learners the planner treats the current beliefs and shares as permanent and re-optimizes every
+quarter, honoring past commitments. Each run also writes `results/<id>/loss.csv` with the contribution of
+each target.
 
 ## The loss
 
@@ -69,45 +136,6 @@ agents, `cfg.expectations.re_variant = 'model_consistent'`: the RE Ramsey benchm
 ```matlab
 run_applications('app4')      % about 2.5 minutes
 ```
-
-!!! warning "The RE benchmark"
-    Anchored RE agents keep the Taylor-rule forecast under a Ramsey plan, so the `_re_mc` runs
-    are the RE benchmark and the learning Ramsey loss is not a clean gain from optimal policy
-    ([Monetary policy](../options/policy.md#anchored-re-agents-and-ramsey-policy)).
-
-## Results
-
-![Application 4](../assets/figures/fig_app4.png){ .figure }
-
-*Ramsey policy under commitment (dotted) against the Taylor rule, balanced weights, zero
-shocks. Inflation, output gap and policy rate; top row RE (`a4_ramsey_balanced_re_mc`), bottom
-row learning (`a4_ramsey_balanced_learn`).*
-
-Discounted loss over 80 quarters:
-
-| Weights | RE rule | RE Ramsey | Ratio | Learning rule | Learning Ramsey | Ratio |
-|---|---:|---:|---:|---:|---:|---:|
-| balanced | 230.1 | 127.7 | 0.56 | 359.4 | 184.5 | 0.51 |
-| hawk | 104.9 | 51.5 | 0.49 | 175.4 | 94.6 | 0.54 |
-| dove | 386.6 | 196.2 | 0.51 | 589.4 | 234.2 | 0.40 |
-| smooth | 232.2 | 129.6 | 0.56 | 364.6 | 201.0 | 0.55 |
-
-Balanced weights, averages 2022Q3-2026Q2:
-
-| | RE rule | RE Ramsey | Learning rule | Learning Ramsey |
-|---|---:|---:|---:|---:|
-| Inflation (%) | 2.14 | 3.39 | 2.69 | 4.24 |
-| Output gap (%) | −2.79 | −0.86 | −4.08 | −0.77 |
-| Policy rate (%) | 4.17 | 4.08 | 4.75 | 5.47 |
-
-- Ramsey policy roughly halves the loss under both expectation regimes.
-- It trades a slower fall in inflation for a much smaller output gap.
-- With learners the planner raises the rate sharply at the start: 10.83% in 2022Q3 against
-  3.24% under the rule (RE: 4.40% against 2.46%).
-- Under learning the planner treats the current beliefs and shares as permanent and
-  re-optimizes every quarter, honoring past commitments.
-
-Each run also writes `results/<id>/loss.csv` with the contribution of each target.
 
 ## Variations
 
