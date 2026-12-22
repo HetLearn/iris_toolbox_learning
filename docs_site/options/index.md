@@ -36,7 +36,8 @@ res = hetlearn.run(cfg, 'save', false);
 Some groups are replaced as a whole rather than merged: `conditions`, `policy.loss`,
 `expectations.types`, `expectations.transforms`, `shares.init`, `shares.fixed`. Free-form
 subtrees are merged without name checks: `beliefs.init.values`, `beliefs.plm.by_var`,
-`beliefs.plm.derived`, `gain.by_var`, `shares.fixed_n2` (as a struct), `shocks.add`, `report`.
+`beliefs.plm.derived`, `gain.by_var`, `shares.fixed_n2` (as a struct), `shocks.add`, `param_values`,
+`report`.
 
 The options a scenario ends up with:
 
@@ -66,6 +67,7 @@ One page per group of options (RE: rational expectations):
 | [Shock decompositions](decompositions.md) | `hetlearn.decompose` |
 | [Forecast evaluation](evaluation.md) | `hetlearn.evaluate`, `hetlearn.evaluate_tables` |
 | [Further expectation rules](further-expectation-rules.md) | `expectations.types`, `expectations.transforms`, `shares.init`, `shares.fixed` |
+| [Estimation](estimation.md) | `estimation.*`, `param_values`, `hetlearn.estimate` |
 
 !!! note "Defaults and the project baseline"
     The examples use the scenarios of the project's Smets and Wouters (2007) model, which
