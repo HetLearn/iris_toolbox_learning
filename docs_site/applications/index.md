@@ -1,23 +1,26 @@
 # Applications
 
-Seven worked examples on the Smets and Wouters (2007) model (SW07). Each page starts with a question and
-its answer, then gives the scenario files and variations to try.
+Nine worked examples. Each page starts with a question and its answer, then gives the scenario files and
+variations to try.
 { .lead }
 
-All of them start from the 2022Q2 inflation peak or run over the full history, in a rational expectations
-(RE) version and a learning version. They share the
+Applications 1 to 7 use the Smets and Wouters (2007) model (SW07). They start from the 2022Q2 inflation peak
+or run over the full history, in a rational expectations (RE) version and a learning version. They share the
 [project baseline](app1-peak.md#3-the-baseline-settings) and differ only in the lines their scenario files
-set. [Application 1](app1-peak.md) is the main tutorial and the place to begin.
+set. [Application 1](app1-peak.md) is the main tutorial and the place to begin. Applications 8 and 9 estimate
+two smaller models.
 
-| Application | Question | Main option | Scenario folder | Runner | Time |
-|---|---|---|---|---|---|
-| [1. Peak forecast](app1-peak.md) | How fast does inflation fall from the peak with zero shocks? | `expectations.mode` | `scenarios/sw07/app1_peak/` | `app1` | ~30 s |
-| [2. Shock replay](app2-replay.md) | Feed in the shocks the RE model says hit the economy: what does the learning economy make of them? | `shocks.source` | `app2_replay/` | `app2` | ~10 s |
-| [3. Policy deviations](app3-policy.md) | Hold the rate 100 basis points (bp) below or above the Taylor rule for a year | `conditions` | `app3_policy/` | `app3` | ~30 s |
-| [4. Ramsey policy](app4-ramsey.md) | Optimal policy under commitment against the rule, four sets of loss weights | `policy.*` | `app4_ramsey/` | `app4` | ~2.5 min |
-| [5. Density forecasts](app5-density.md) | How uncertain is the forecast with mark-up or demand shocks? | `density.*` | `app5_density/` | `app5` | ~14 min |
-| [6. History and decompositions](app6-history.md) | What history does the learning model back out, and which shocks drove inflation? | `history.mode`, `hetlearn.decompose` | `app6_history/` | `app6` | ~40 s |
-| [7. Further expectation rules](app7-rules.md) | How do seven rules from the bounded-rationality literature change Application 1? | `expectations.types`, `expectations.transforms` | `br_portfolio/` | `run_br_app1('run')` | ~2 min |
+| Application | Question | Time |
+|---|---|---|
+| [1. Peak forecast](app1-peak.md) | How fast does inflation fall from the peak without new shocks? | 30 s |
+| [2. Shock replay](app2-replay.md) | What does the learning economy make of the shocks that the RE model finds in the data? | 10 s |
+| [3. Policy deviations](app3-policy.md) | What if the policy rate had been 100 basis points (bp) lower or higher than the Taylor rule says, for a year? | 30 s |
+| [4. Ramsey policy](app4-ramsey.md) | What would optimal policy under commitment have done, for four sets of loss weights? | 2.5 min |
+| [5. Density forecasts](app5-density.md) | How uncertain is the forecast when mark-up or demand shocks can hit? | 14 min |
+| [6. History and decompositions](app6-history.md) | What history does the learning model find in the data, and which shocks drove inflation? | 40 s |
+| [7. Further expectation rules](app7-rules.md) | How do seven rules from the bounded-rationality literature change Application 1? | 2 min |
+| [8. Estimated expectations](app8-estimation.md) | Which expectations do the data prefer when every parameter is estimated? | 0.5 to 19 hours |
+| [9. A published posterior](app9-published-posterior.md) | Does the estimation reproduce a posterior computed elsewhere? | 15 min |
 
 Five model variants change one assumption of Application 1. They are described on the option
 pages:
@@ -37,21 +40,35 @@ compute) is on the [Forecast evaluation](../options/evaluation.md) page.
 
 ```matlab
 setup_paths
-run_applications('app3')                 % one group
-run_applications({'app1', 'app2'})       % several groups, in this order
-run_applications('a5_markup_learn')      % one scenario, logged under its group
-run_applications('all')                  % every group, the evaluation included (~3 hours)
+run_applications('app3')              % one group
+run_applications({'app1', 'app2'})    % several groups, in this order
+run_applications('a5_markup_learn')   % one scenario
+run_applications('all')               % every group, about 3 hours
 ```
 
 Every run writes `results/<id>/` and adds a row to `results/run_log.csv`. A run that fails is
 printed, logged as `error` and skipped; the next one runs. `help run_applications` gives the
-group table. Application 7 has its own runner, `run_br_app1` ([Application 7](app7-rules.md#running-the-rules)).
+group table. Application 7 has its own runner, `run_br_app1` ([Application 7](app7-rules.md#running-the-rules)),
+and the estimations are calls of `hetlearn.estimate` ([Application 8](app8-estimation.md#running-it)).
+
+| Application | Scenario folder in `scenarios/` | Run with | Main option |
+|---|---|---|---|
+| 1 | `sw07/app1_peak/` | `app1` | `expectations.mode` |
+| 2 | `sw07/app2_replay/` | `app2` | `shocks.source` |
+| 3 | `sw07/app3_policy/` | `app3` | `conditions` |
+| 4 | `sw07/app4_ramsey/` | `app4` | `policy.*` |
+| 5 | `sw07/app5_density/` | `app5` | `density.*` |
+| 6 | `sw07/app6_history/` | `app6` | `history.mode`, `hetlearn.decompose` |
+| 7 | `sw07/br_portfolio/` | `run_br_app1('run')` | `expectations.types`, `.transforms` |
+| 8 | `ijcb3/estimation/` | `hetlearn.estimate` | `estimation.*` |
+| 9 | `as07/estimation/` | `hetlearn.estimate` | `estimation.*` |
 
 ## Results used on these pages
 
 The numbers on the application pages come from the summary tables of the baseline run
-(`results/summary_v3/`), those of Application 7 from `results/br_portfolio/`. Inflation, output and consumption growth are in % quarter on quarter,
-annualized, the policy rate in % a year, differences in percentage points (pp).
+(`results/summary_v3/`), those of Application 7 from `results/br_portfolio/`, and those of Applications 8
+and 9 from the results folders of their scenarios. Inflation, output and consumption growth are in % quarter
+on quarter, annualized, the policy rate in % a year, differences in percentage points (pp).
 
 ## Checks and reproduction
 
