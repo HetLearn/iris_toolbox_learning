@@ -1,0 +1,7 @@
+# The toolbox hashes generated model files and databases byte by byte (names of the RE filter caches), and
+# tests read the model sources: Unix line endings on every system.
+*.model         text eol=lf
+*_database.csv  text eol=lf
+*.mat           binary
+*.png           binary
+*.pdf           binary
