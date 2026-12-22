@@ -48,6 +48,16 @@ mean(4*res_re.paths.pinfobs(h))     % 2.59
 mean(4*res.paths.pinfobs(h))        % 3.45
 ```
 
+The two paths, with the data, look like this:
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Inflation from the 2022Q2 peak without further shocks**</figcaption>
+<div class="hl-chart" data-chart="app1" data-panels="inflation" data-columns="1"></div>
+<p class="hl-figure__note" markdown>The forecasts start in 2022Q3 (shaded).</p>
+</figure>
+
+Inflation falls more slowly when part of the population learns. The next step shows why.
+
 ## 4. Look at the learners
 
 The learners forecast inflation from a perceived law of motion (PLM), here an AR(1):
