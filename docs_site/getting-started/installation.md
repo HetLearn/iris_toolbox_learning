@@ -138,15 +138,15 @@ iris_toolbox_learning/
   toolbox/+hetlearn/         the toolbox
   toolbox/iris_patches/      the R2025a fix for IRIS 20230622
   models/sw07/               Smets-Wouters (2007): model, two parameter sets, data, spec, validation
-  models/ijcb3/, models/as07/  two smaller packages, kept as templates
+  models/ijcb3/, models/as07/  two smaller packages: templates, and the models of the estimations
   scenarios/sw07/            scenario files: base/, app1_peak/ ... app6_history/, var1-var5, eval/, br_portfolio/
+  scenarios/ijcb3/, scenarios/as07/  Application 1 on the smaller packages (app1_peak/), estimations (estimation/)
   results/summary_v3/        summary script (the CSV tables are rebuilt, not versioned)
-  reports/                   report builder of the estimation module
   tests/                     test suites, toy New Keynesian package, test models, reference results
   docs/                      user guide, design specification, technical appendix (LaTeX)
   docs_site/                 these pages (MkDocs)
 ```
 
 Not versioned (`.gitignore`): `results/` except the summary script, every `generated/`
-folder, `tests/output/`, `reports/*.html` and `archive/`. A fresh clone rebuilds them by running
+folder, `tests/output/` and `archive/`. A fresh clone rebuilds them by running
 the applications ([Applications](../applications/index.md)).
