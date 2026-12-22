@@ -4,19 +4,21 @@ function R = test_br_regression()
 %   R = test_br_regression()   returns a struct array of checks (name, pass, msg).
 %
 %   References: tests/reference/br_freeze.mat, frozen by tests/scenarios/make_br_freeze.m from the
-%   code before the N-type extensions. Every later change reruns this suite, and
-%   everything is compared exactly (max diff 0): run it at the default thread count
-%   (maxNumCompThreads changes the results at about 1e-12). About 2 minutes.
+%   code before the N-type extensions. Every later change reruns this suite. Numbers are compared to
+%   1e-9 (relative above 1): a Kalman filter run on another machine, or without the original filter
+%   cache, moves the paths by about 1e-11. The message of each check gives the largest difference.
+%   About 2 minutes.
 %
 %   R1   the default and _relag generated files of SW07 and of the toy models nk3 and nk3l1, and
-%        the normalized toy sources, are byte-identical (MD5) to the frozen ones (br_generate
-%        writes them in a temporary copy of each package; the model caches are not touched)
-%   R2   the frozen runs, re-run from their stored partial option trees, equal the frozen results
-%        exactly: paths (every variable over the full range), learning records (every frozen
-%        series and field), events, final learning state, dates, policy loss, history mode,
-%        model and RE filter hashes, and every frozen merged option keeps its value. Options and
-%        output fields added after the freeze are listed in the message, not failed (new options
-%        must default to off, so the runs cannot move). Groups:
+%        the normalized toy sources, have the frozen model code, line by line without comments
+%        (br_generate writes them in a temporary copy of each package; the model caches are not
+%        touched)
+%   R2   the frozen runs, re-run from their stored partial option trees, equal the frozen results:
+%        paths (every variable over the full range), learning records (every frozen series and
+%        field), events, final learning state, dates, policy loss, history mode, and every frozen
+%        merged option keeps its value. Options and output fields added after the freeze are listed
+%        in the message, not failed (new options must default to off, so the runs cannot move).
+%        Groups:
 %        R2a tsw07_peak_re; R2b tsw07_switch_pinf, engine.step 'fast' (also equal to
 %        tests/reference/tsw07_switch_pinf_fast.mat); R2c the same with 'iris' (also equal to
 %        tsw07_switch_pinf_iris.mat); R2d the frozen baseline a1_re and a1_learn (test
@@ -28,7 +30,7 @@ function R = test_br_regression()
 
 R = struct('name', {}, 'pass', {}, 'msg', {});
 here = fileparts(mfilename('fullpath'));
-addpath(fullfile(here, 'scenarios'));          % br_generate, ref_maxdiff, the tsw07_* copies
+addpath(fullfile(here, 'scenarios'));          % br_generate, model_code, ref_maxdiff, the tsw07_* copies
 refFile = fullfile(here, 'reference', 'br_freeze.mat');
 if exist(refFile, 'file') ~= 2
     R = add(R, 'br R0: reference tests/reference/br_freeze.mat exists', false, ...
@@ -37,27 +39,30 @@ if exist(refFile, 'file') ~= 2
 end
 L = load(refFile, 'ref');
 ref = L.ref;
-if maxNumCompThreads() ~= ref.threads
-    fprintf('test_br_regression: %d computational threads, the references were made with %d.\n', ...
-        maxNumCompThreads(), ref.threads);
-end
 
 % ---- R1: generated files ------------------------------------------------------------------
 try
     G = br_generate();
     for i = 1:numel(ref.gen)
         g0 = ref.gen(i);
-        nm = sprintf('br R1: %s %s generated file %s byte-identical to the freeze (MD5)', g0.package, ...
+        nm = sprintf('br R1: %s %s generated file %s has the frozen model code', g0.package, ...
             g0.re_info, g0.file);
         k = find(strcmp({G.package}, g0.package) & strcmp({G.re_info}, g0.re_info) & strcmp({G.file}, g0.file));
         if numel(k) ~= 1
             R = add(R, nm, false, 'file not generated');
             continue
         end
-        ok = strcmp(G(k).md5, g0.md5) && isequal(G(k).bytes, g0.bytes);
-        msg = sprintf('md5 %s (frozen %s), %d bytes', G(k).md5, g0.md5, numel(G(k).bytes));
+        a = model_code(G(k).bytes);
+        b = model_code(g0.bytes);
+        ok = isequal(a, b);
+        msg = sprintf('%d lines of code', numel(a));
         if ~ok
-            msg = [msg, '; first difference at byte ', num2str(first_diff(G(k).bytes, g0.bytes))]; %#ok<AGROW>
+            j = find(~strcmp(a(1:min(end, numel(b))), b(1:min(end, numel(a)))), 1);
+            if isempty(j)
+                msg = sprintf('%s, frozen %d', msg, numel(b));
+            else
+                msg = sprintf('%s; first difference: "%s", frozen "%s"', msg, a{j}, b{j});
+            end
         end
         R = add(R, nm, ok, msg);
     end
@@ -67,23 +72,23 @@ try
         R = add(R, 'br R1: no generated file beyond the frozen set', false, strjoin(new, ', '));
     end
 catch err
-    R = add(R, 'br R1: generated files byte-identical to the freeze (MD5)', false, err.message);
+    R = add(R, 'br R1: generated files have the frozen model code', false, err.message);
 end
 
 % ---- R2: runs ---------------------------------------------------------------------------------
 groups = {
-    'br R2a: tsw07_peak_re (fast) equals the freeze exactly', {'tsw07'}, {'tsw07_peak_re'}, 'fast', ''
-    'br R2b: tsw07_switch_pinf (fast) equals the freeze and tsw07_switch_pinf_fast.mat exactly', ...
+    'br R2a: tsw07_peak_re (fast) equals the freeze', {'tsw07'}, {'tsw07_peak_re'}, 'fast', ''
+    'br R2b: tsw07_switch_pinf (fast) equals the freeze and tsw07_switch_pinf_fast.mat', ...
         {'tsw07'}, {'tsw07_switch_pinf'}, 'fast', 'tsw07_switch_pinf_fast.mat'
-    'br R2c: tsw07_switch_pinf (iris) equals the freeze and tsw07_switch_pinf_iris.mat exactly', ...
+    'br R2c: tsw07_switch_pinf (iris) equals the freeze and tsw07_switch_pinf_iris.mat', ...
         {'tsw07'}, {'tsw07_switch_pinf'}, 'iris', 'tsw07_switch_pinf_iris.mat'
-    'br R2d: frozen baseline a1_re, a1_learn (fast and iris) equal the freeze exactly', ...
+    'br R2d: frozen baseline a1_re, a1_learn (fast and iris) equal the freeze', ...
         {'baseline'}, {}, '', ''
-    'br R2e: 2019Q4 IRF runs, RE(t-1), no shock and +1 sd of 7 shocks, equal the freeze exactly', ...
+    'br R2e: 2019Q4 IRF runs, RE(t-1), no shock and +1 sd of 7 shocks, equal the freeze', ...
         {'girf_re'}, {}, '', ''
-    'br R2f: 2019Q4 IRF runs, baseline, no shock and +1 sd of 7 shocks, equal the freeze exactly', ...
+    'br R2f: 2019Q4 IRF runs, baseline, no shock and +1 sd of 7 shocks, equal the freeze', ...
         {'girf_learn'}, {}, '', ''
-    'br R2g: 2019Q4 IRF runs, baseline, -1 sd of 7 shocks, equal the freeze exactly', ...
+    'br R2g: 2019Q4 IRF runs, baseline, -1 sd of 7 shocks, equal the freeze', ...
         {'girf_learn_minus'}, {}, '', ''};
 newOpts = {};
 for g = 1:size(groups, 1)
@@ -97,11 +102,13 @@ for g = 1:size(groups, 1)
     idx = find(sel);
     try
         okAll = ~isempty(idx);
+        dMax = 0;
         notes = {};
         for k = idx
             r0 = ref.runs(k);
             res = hetlearn.run(r0.cfg, 'save', false, 'quiet', true);
-            [bad, extra] = compare_run(res, r0);
+            [bad, extra, d] = compare_run(res, r0);
+            dMax = max(dMax, d);
             newOpts = union(newOpts, extra.cfg);
             if ~isempty(bad)
                 okAll = false;
@@ -114,15 +121,13 @@ for g = 1:size(groups, 1)
             if ~isempty(groups{g, 5})
                 E = load(fullfile(here, 'reference', groups{g, 5}), 'ref');
                 [d, worst] = ref_maxdiff(res, E.ref);
-                if d ~= 0
-                    okAll = false;
-                end
+                okAll = okAll && d <= 1e-9;
                 notes{end+1} = sprintf('%s: max diff %.3g %s', groups{g, 5}, d, worst); %#ok<AGROW>
             end
         end
         msg = sprintf('%d runs (%s)', numel(idx), strjoin(unique({ref.runs(idx).id}, 'stable'), ', '));
         if okAll
-            msg = [msg, ': max diff 0']; %#ok<AGROW>
+            msg = sprintf('%s: max diff %.3g', msg, dMax);
         end
         if ~isempty(notes)
             msg = [msg, '; ', strjoin(notes, ' | ')]; %#ok<AGROW>
@@ -139,11 +144,13 @@ end
 
 
 % =========================================================================================
-function [bad, extra] = compare_run(res, r0)
-% Exact comparison of a fresh run with a frozen one. bad: differences (cellstr); extra.cfg:
-% options of res.cfg the freeze does not have; extra.out: other output fields it does not have.
+function [bad, extra, d] = compare_run(res, r0)
+% Compares a fresh run with a frozen one. bad: differences (cellstr); extra.cfg: options of res.cfg
+% the freeze does not have; extra.out: other output fields it does not have; d: the largest
+% difference within the tolerance. File hashes are left out: they move with comments and line endings.
 bad = {};
 ex = {};
+d = 0;
 pn = fieldnames(r0.paths);
 rn = fieldnames(res.paths);
 miss = setdiff(pn, rn);
@@ -156,31 +163,31 @@ if ~isempty(plus)
 end
 both = intersect(pn, rn);
 for j = 1:numel(both)
-    [bad, ex] = cmp(res.paths.(both{j}), r0.paths.(both{j}), ['paths.' both{j}], bad, ex);
+    [bad, ex, d] = cmp(res.paths.(both{j}), r0.paths.(both{j}), ['paths.' both{j}], bad, ex, d);
 end
 top = {'learning', 'events', 'state', 'dates', 'loss', 'history_mode'};
 for j = 1:numel(top)
-    [bad, ex] = cmp(res.(top{j}), r0.(top{j}), top{j}, bad, ex);
+    [bad, ex, d] = cmp(res.(top{j}), r0.(top{j}), top{j}, bad, ex, d);
 end
-mf = fieldnames(r0.meta);
+mf = setdiff(fieldnames(r0.meta), {'model_hash', 'refilter_hash'});
 for j = 1:numel(mf)
-    [bad, ex] = cmp(res.meta.(mf{j}), r0.meta.(mf{j}), ['meta.' mf{j}], bad, ex);
+    [bad, ex, d] = cmp(res.meta.(mf{j}), r0.meta.(mf{j}), ['meta.' mf{j}], bad, ex, d);
 end
-[bad, exCfg] = cmp(res.cfg, r0.opts, 'cfg', bad, {});
+[bad, exCfg, d] = cmp(res.cfg, r0.opts, 'cfg', bad, {}, d);
 extra = struct('cfg', {exCfg}, 'out', {ex});
 end
 
 
-function [bad, extra] = cmp(a, b, p, bad, extra)
-% Recursive exact comparison of a (fresh) against b (frozen); fields b lacks are listed in extra.
+function [bad, extra, d] = cmp(a, b, p, bad, extra, d)
+% Recursive comparison of a (fresh) with b (frozen): numbers to the tolerance of near, the rest
+% exactly. Fields b lacks are listed in extra; d is the largest numeric difference so far.
 if isa(b, 'Series')
-    if ~isa(a, 'Series')
-        bad{end+1} = [p ' is not a Series'];
+    if ~isa(a, 'Series') || ~isequaln(double(a.Start), double(b.Start))
+        bad{end+1} = [p ' is not a Series on the same dates'];
         return
     end
-    if ~(isequaln(double(a.Start), double(b.Start)) && isequaln(a.Data, b.Data))
-        bad{end+1} = sprintf('%s (max diff %.3g)', p, series_diff(a, b));
-    end
+    [ok, e] = near(a.Data, b.Data);
+    [bad, d] = note(ok, e, p, bad, d);
 elseif istable(b)
     if ~istable(a) || height(a) ~= height(b)
         bad{end+1} = sprintf('%s: %d rows, frozen %d', p, height_of(a), height(b));
@@ -189,8 +196,14 @@ elseif istable(b)
     vb = b.Properties.VariableNames;
     va = a.Properties.VariableNames;
     for j = 1:numel(vb)
-        if ~ismember(vb{j}, va) || ~isequaln(a.(vb{j}), b.(vb{j}))
-            bad{end+1} = sprintf('%s.%s', p, vb{j}); %#ok<AGROW>
+        q = sprintf('%s.%s', p, vb{j});
+        if ~ismember(vb{j}, va)
+            bad{end+1} = [q ' missing']; %#ok<AGROW>
+        elseif isnumeric(b.(vb{j})) && isnumeric(a.(vb{j}))
+            [ok, e] = near(a.(vb{j}), b.(vb{j}));
+            [bad, d] = note(ok, e, q, bad, d);
+        elseif ~isequaln(a.(vb{j}), b.(vb{j}))
+            bad{end+1} = q; %#ok<AGROW>
         end
     end
     plus = setdiff(va, vb);
@@ -219,7 +232,7 @@ elseif isstruct(b)
             q = sprintf('%s(%d)', p, k);
         end
         for j = 1:numel(both)
-            [bad, extra] = cmp(a(k).(both{j}), b(k).(both{j}), [q '.' both{j}], bad, extra);
+            [bad, extra, d] = cmp(a(k).(both{j}), b(k).(both{j}), [q '.' both{j}], bad, extra, d);
         end
     end
 elseif iscell(b)
@@ -228,16 +241,15 @@ elseif iscell(b)
         return
     end
     for k = 1:numel(b)
-        [bad, extra] = cmp(a{k}, b{k}, sprintf('%s{%d}', p, k), bad, extra);
+        [bad, extra, d] = cmp(a{k}, b{k}, sprintf('%s{%d}', p, k), bad, extra, d);
     end
 elseif isnumeric(b) || islogical(b)
     if ~(isnumeric(a) || islogical(a)) || ~isequal(size(a), size(b))
         bad{end+1} = sprintf('%s: size %s, frozen %s', p, mat2str(size(a)), mat2str(size(b)));
-    elseif ~isequaln(double(a), double(b))
-        d = abs(double(a(:)) - double(b(:)));
-        d(isnan(d)) = Inf;
-        bad{end+1} = sprintf('%s (max diff %.3g)', p, max(d));
+        return
     end
+    [ok, e] = near(a, b);
+    [bad, d] = note(ok, e, p, bad, d);
 elseif ischar(b) || isstring(b) || isa(b, 'function_handle')
     if ~isequal(class(a), class(b)) || ~isequal(a, b)
         bad{end+1} = p;
@@ -256,20 +268,26 @@ end
 end
 
 
-function d = series_diff(a, b)
-try
-    rng = b.Range;
-    x = a(rng);
-    y = b(rng);
-    e = abs(x(:) - y(:));
-    e(isnan(x(:)) & isnan(y(:))) = 0;
-    e(isnan(e)) = Inf;
-    d = max([0; e]);
-    if ~isequaln(double(a.Start), double(b.Start)) && d == 0
-        d = NaN;        % same values on the frozen range, different range
-    end
-catch
-    d = NaN;
+function [ok, e] = near(a, b)
+% a = b up to 1e-9, relative above 1, with the same size and the same missing values; e: the
+% largest difference (Inf where the shapes or the missing values differ).
+a = double(a);
+b = double(b);
+e = Inf;
+if isequal(size(a), size(b)) && isequal(isnan(a), isnan(b))
+    v = abs(a(:) - b(:)) ./ max(1, abs(b(:)));
+    v(isnan(b(:)) | a(:) == b(:)) = 0;       % equal infinities differ by NaN
+    e = max([0; v]);
+end
+ok = e <= 1e-9;
+end
+
+
+function [bad, d] = note(ok, e, p, bad, d)
+if ok
+    d = max(d, e);
+else
+    bad{end+1} = sprintf('%s (max diff %.3g)', p, e);
 end
 end
 
@@ -286,15 +304,6 @@ function s = where(err)
 s = err.message;
 if ~isempty(err.stack)
     s = sprintf('%s (%s, line %d)', s, err.stack(1).name, err.stack(1).line);
-end
-end
-
-
-function k = first_diff(a, b)
-n = min(numel(a), numel(b));
-k = find(a(1:n) ~= b(1:n), 1);
-if isempty(k)
-    k = n + 1;
 end
 end
 
