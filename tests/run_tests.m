@@ -46,10 +46,12 @@ suites = {'test_options', 'test_rls', 'test_switching', 'test_plm', 'test_genera
     'test_ntypes', ...    % test_ntypes: N agent types and R3 (user guide 7.1-7.2; toy, SW07 runs, about 2 min)
     'test_transforms', ...  % test_transforms: forecast transforms and R4 (user guide 7.3; SW07 models and runs, about 3 min)
     'test_anchor', ...      % test_anchor: generalized anchor (user guide 7.5; SW07 models and runs, about 1 min)
+    'test_estimation', ...  % test_estimation: hetlearn.estimate (user guide 8; toy, as07, ijcb3 and SW07, about 5 min, or one part: see below)
     'test_br_regression'}; % test_br_regression: frozen regression gate of the bounded-rationality extensions
 % The bounded-rationality suites cover the seven further expectation rules (user guide section 7).
 % test_re_info: 'current' | 'lagged'; test_re_info('toy' | 'sw07_model' | 'sw07_runs' | 'sw07_stages') runs one
-%   part at a time. test_br_regression: R1 generated files, R2 30 runs to 1e-9,
+%   part at a time; so does test_estimation('tools' | 'toy' | 'estimate' | 'packages').
+%   test_br_regression: R1 generated files, R2 30 runs to 1e-9,
 %   about 2 min; references tests/reference/br_freeze.mat, made by tests/scenarios/make_br_freeze.m.
 if nargin >= 1 && ~isempty(only)
     suites = suites(ismember(suites, cellstr(only)));
