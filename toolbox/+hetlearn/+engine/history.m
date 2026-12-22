@@ -228,8 +228,17 @@ el = ctx.eList;
 mF = m;                          % forecast model (ALM check at the origin)
 if isfield(ctx.info, 'policy') && isstruct(ctx.info.policy) && isfield(ctx.info.policy, 'ramsey') ...
         && logical(ctx.info.policy.ramsey) && ~isempty(ctx.info.policy.rule_model)
-    % Ramsey scenarios (DESIGN 13): the history is always the rule-based model
+    % Ramsey scenarios (DESIGN 13): the history is always the rule-based model, stepped with the
+    % options that hetlearn.engine.core wrote into the forecast model
     m = ctx.info.policy.rule_model;
+    u = userdata(m);
+    uF = userdata(mF);
+    for f = {'hetlearn_step', 'hetlearn_cond_weighting'}
+        if isfield(uF, f{1})
+            u.(f{1}) = uF.(f{1});
+        end
+    end
+    m = userdata(m, u);
     xl = cellstr(get(m, 'xList'));
     yl = cellstr(get(m, 'yList'));
     el = cellstr(get(m, 'eList'));
@@ -301,11 +310,6 @@ if isfield(ctx, 'inv_snapshots') && ~isempty(ctx.inv_snapshots)
 end
 snaps = struct('date', {}, 'k', {}, 'S', {});
 lastP = [];
-if ~isempty(h.warm)                                  % the pre-inversion loop checked this model
-    lastP = h.warm.pv;
-    m = h.warm.m;
-    h.warm = [];
-end
 nSolve = 0;
 nFast = 0;
 for k = 1:nT
