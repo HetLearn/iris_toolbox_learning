@@ -118,4 +118,6 @@ Then `hetlearn.run(a1_learn_chi1())` or `run_applications('a1_learn_chi1')`.
 - [Application 1](../applications/app1-peak.md) explains what the two runs do, step by step,
   with the figures and numbers.
 - The [options pages](../options/index.md) show every setting with working code.
+- [Estimation](../options/estimation.md) finds parameter values from the data, those of the learning rules
+  included.
 - [Functions and outputs](../reference/functions-outputs.md) lists what a run writes.
