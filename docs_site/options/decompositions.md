@@ -69,7 +69,15 @@ T(k, {'component', 'value_report'})
 
 ## In the project
 
-Average contribution to inflation over 2021Q1-2023Q4 (percentage points (pp), annualized;
-total 1.72 pp): price mark-up shocks 3.42 under the RE smoother and 6.24 in the history backed
-out with the learning model; the intercept channel adds 0.30 under learning. Full table:
-[Application 6](../applications/app6-history.md#results).
+[Application 6](../applications/app6-history.md#results) decomposes the inflation surge of 2021-2023 with the
+RE model and with the learning model, which backs its own shocks out of the data.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Contributions to inflation, 2021Q1-2023Q4**</figcaption>
+<div class="hl-chart" data-chart="decomposition"></div>
+<p class="hl-figure__note" markdown>Averages, in percentage points of annualized inflation. Both sets of bars add up to 1.72 points.</p>
+</figure>
+
+Both models attribute the surge to price mark-up shocks. The learning model needs almost twice as much of
+them, offset by larger negative contributions of productivity and wage mark-up shocks. The learners' moving
+means, the intercept channel, add a small positive amount.
