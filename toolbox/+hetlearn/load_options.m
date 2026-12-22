@@ -55,11 +55,19 @@ function opts = load_options(cfg, master)
 %     gain.by_var values) must lie inside the bounds. That master names PLM
 %     targets is checked by hetlearn.gain.koz (the model is not known here).
 %     gain.decreasing.t0 >= 0 (gain.rule = 'decreasing').
+%     conditions: only the fields variable, shock, dates, values, type and
+%     reference (another one is an unknown option).
 %     beliefs.plm.derived must hold non-empty strings under valid names;
 %     beliefs.plm.var.variables a cellstr or 'learning', .lags a positive
 %     integer, .constant true/false; default 'var1' with var.variables set
 %     is an error. Names and expressions are checked against the model by
 %     hetlearn.extend_model / hetlearn.plm.build_system.
+%
+%   Warnings (hetlearn:options:noEffect): settings that this combination of
+%     options never reads, e.g. shares.fixed_n2 with mode 'switching', and a
+%     learning mode without learning variables. hetlearn.load_model warns the
+%     same way for names in gain.by_var and shares.fixed_n2 that are not
+%     learned variables.
 %
 %   Bounded-rationality extensions (the further expectation rules,
 %   docs/USER_GUIDE.md section 7; every option defaults to off)
@@ -117,6 +125,7 @@ opts = merge(opts, master, '');
 opts = merge(opts, cfg, '');
 opts = normalise(opts);
 validate(opts);
+warn_no_effect(opts);
 
 end
 
@@ -677,11 +686,54 @@ num(o.forecast.horizon, @(x) x >= 1 && x == round(x), 'forecast.horizon', 'a pos
 if ~isstruct(o.conditions)
     error('hetlearn:options:type', 'Option "conditions" must be a struct array.');
 end
+known = {'variable', 'shock', 'dates', 'values', 'type', 'reference'};
+bad = setdiff(fieldnames(o.conditions), known);
+if ~isempty(bad)
+    error('hetlearn:options:unknown', 'Unknown field(s) in option "conditions": %s (fields: %s).', ...
+        strjoin(bad', ', '), strjoin(known, ', '));
+end
 % bounded-rationality extensions (the further expectation rules)
 validate_types(o);
 validate_transforms(o);
 validate_by_type(o);
 validate_ntype_stages(o);
+end
+
+
+% -------------------------------------------------------------------------
+function warn_no_effect(o)
+% settings that the other options leave unread; a 'rational' run reads no learning option at all, so
+% those are not reported there
+c = {};
+mode = o.expectations.mode;
+if ~strcmp(mode, 'rational')
+    if isempty(o.expectations.variables)
+        c{end+1} = sprintf(['expectations.mode = ''%s'' with no learning variable (expectations.variables is ' ...
+            'empty) gives the rational expectations run'], mode);
+    end
+    if ~strcmp(o.beliefs.init.method, 'user') && ~isempty(fieldnames(o.beliefs.init.values))
+        c{end+1} = sprintf(['beliefs.init.values is read with beliefs.init.method = ''user'' only ' ...
+            '(it is ''%s'')'], o.beliefs.init.method);
+    end
+    for f = {'fixed_n2', 'fixed'}
+        if ~strcmp(mode, 'fixed_shares') && ~isempty(o.shares.(f{1}))
+            c{end+1} = sprintf(['shares.%s is read with expectations.mode = ''fixed_shares'' only ' ...
+                '(it is ''%s'')'], f{1}, mode); %#ok<AGROW>
+        end
+    end
+    if strcmp(o.shares.structure, 'per_variable') && ~isempty(o.shares.master)
+        c{end+1} = 'shares.master is read with shares.structure = ''universal'' only';
+    end
+    if strcmp(o.gain.rule, 'decreasing') && ~isempty(fieldnames(o.gain.by_var))
+        c{end+1} = 'gain.by_var is not read by gain.rule = ''decreasing''';
+    end
+end
+if strcmp(o.shocks.source, 'none') && ~(isempty(o.shocks.range) && isempty(o.shocks.exclude))
+    c{end+1} = 'shocks.range and shocks.exclude are read with shocks.source = ''smoothed'' only';
+end
+for i = 1:numel(c)
+    warning('hetlearn:options:noEffect', '%s.', c{i});
+end
 end
 
 
