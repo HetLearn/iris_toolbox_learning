@@ -13,7 +13,9 @@ quarters. Columns used: `real_gdp` (GDPC1), `civ_pop` (CNP16OV, quarterly averag
 (CPIAUCSL, quarterly average), `fedfunds` (FEDFUNDS, quarterly average); `gdp_deflator`
 (GDPDEF) and `cpi_core` (CPILFESL) enter only the definition check. The book's estimation data
 are `../estimation/hs2016/us.txt` (1983Q1-2002Q4, ygr, infl, int); `book_data/dsge1_data.csv` is
-the same 80 rows with a header (checked to 1e-6).
+the same 80 rows with a header (checked to 1e-6). `build_hs2016_database.m` writes these rows, unchanged,
+to `as07_hs2016.csv` under the package's names (`dy`, `pinfobs`, `robs`); the estimation in
+`scenarios/as07/estimation/` reads that file.
 
 ## Series
 
