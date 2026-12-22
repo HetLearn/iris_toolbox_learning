@@ -20,7 +20,10 @@ function pol = setup(spec, meta, opts, P)
 %       .toggle          model-file switch ('ramsey')
 %       .instrument, .rule_label   from spec.policy
 %       .target_names    cellstr (spec order); .targets struct of expressions
-%       .weights         struct by target: policy.loss (targets not named: 0)
+%       .weights         struct by target: policy.loss (targets not named: 0).
+%                        Of the default policy.loss only the names that are
+%                        targets of the package count; an unknown name in a loss
+%                        the user set is an error
 %       .discount        numeric discount: policy.discount if given, else
 %                        spec.policy.discount (substitutions expanded) at P
 %       .discount_source 'spec' | 'option'; .discount_expr  spec text
@@ -60,6 +63,16 @@ if ~isstruct(L) || ~isscalar(L)
 end
 f = fieldnames(L)';
 bad = setdiff(f, names, 'stable');
+d = hetlearn.defaults();
+if isequal(L, d.policy.loss) && ~isempty(bad)          % the defaults name the shipped packages' targets
+    if numel(bad) < numel(f)
+        bad = {};
+    elseif ~strcmp(mode, 'ramsey')
+        bad = {};
+        warning('hetlearn:options:noEffect', ['The default policy.loss names no target of %s (%s): the policy ' ...
+            'loss of this run is 0. Set policy.loss.'], spec.name, strjoin(names, ', '));
+    end
+end
 if ~isempty(bad)
     error('hetlearn:policy:unknownTarget', ...
         'policy.loss names unknown target(s) %s; the targets of %s (spec.policy.targets) are %s.', ...
