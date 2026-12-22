@@ -18,9 +18,10 @@ function R = test_decompose(part)
 %      spelled out decomposes as the two-type run (every component, 1e-9);
 %      {RE, BR, TB}: additive, the period models rebuild its paths; a result
 %      of history.mode = 'kalman' stops with hetlearn:options:unsupported
-%   C5 SW07 (needs test_inversion('sw07_re') and ('sw07_learn') outputs in
-%      tests/output/results/): pinfobs and dy, 2019Q1-2026Q2, RE and
-%      learning; largest contributors to 2022Q2 inflation; RE 'tv' = 'iris'
+%   C5 SW07: pinfobs and dy, 2019Q1-2026Q2, RE and learning; largest
+%      contributors to 2022Q2 inflation; RE 'tv' = 'iris'. Uses the runs that
+%      test_inversion('sw07_re') and ('sw07_learn') save in
+%      tests/output/results/, and makes them first when they are not there
 
 if nargin < 1 || isempty(part)
     part = 'all';
@@ -257,18 +258,17 @@ end
 
 % =========================================================================
 function R = sw07_checks(R, outDir)
-ids = {'tinv_sw07_re', 'RE'; 'tinv_sw07_switch_pinf', 'switching pinf'; ...
-    'tinv_sw07_switch_pinf_anch', 'switching pinf, anchored'};
+ids = {'tinv_sw07_re', 'RE', 'sw07_re'; 'tinv_sw07_switch_pinf', 'switching pinf', 'sw07_learn'; ...
+    'tinv_sw07_switch_pinf_anch', 'switching pinf, anchored', 'sw07_learn'};
 rng = [qq(2019, 1), qq(2026, 2)];
 t22 = qq(2022, 2);
 for k = 1:size(ids, 1)
     nm = sprintf('decompose C5: SW07 %s, pinfobs and dy 2019Q1-2026Q2', ids{k, 2});
     file = fullfile(outDir, ids{k, 1}, 'results.mat');
-    if exist(file, 'file') ~= 2
-        R = add(R, nm, false, sprintf('missing %s: run test_inversion(''sw07_re''/''sw07_learn'') first', file));
-        continue
-    end
     try
+        if exist(file, 'file') ~= 2
+            test_inversion(ids{k, 3});
+        end
         L = load(file, 'res');
         res = L.res;
         spec = hetlearn.load_spec('sw07');
