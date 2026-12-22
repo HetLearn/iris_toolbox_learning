@@ -125,6 +125,15 @@ end
 % ---- beliefs of every learning type ---------------------------------------------------
 phi = struct();
 R = struct();
+vals = o.beliefs.init.values;
+if strcmp(o.beliefs.init.method, 'user')
+    known = arrayfun(@(t) targets_of(t.sys), nt.types, 'UniformOutput', false);
+    extra = setdiff(fieldnames(vals), [known{:}]);
+    if ~isempty(extra)
+        warning('hetlearn:init:unusedValues', ...
+            'beliefs.init.values has entries with no PLM equation (ignored): %s.', strjoin(extra, ', '));
+    end
+end
 for j = 1:numel(nt.types)
     t = nt.types(j);
     if isempty(t.sys)
@@ -138,7 +147,8 @@ for j = 1:numel(nt.types)
                 hetlearn.util.to_dates(o.beliefs.init.training_range));
         case 'user'
             [pf, rf] = hetlearn.init.re_moments(m, t.sys);
-            [p, r] = hetlearn.init.user(t.sys, o.beliefs.init.values, pf, rf);
+            own = rmfield(vals, setdiff(fieldnames(vals), t.sys.targets));
+            [p, r] = hetlearn.init.user(t.sys, own, pf, rf);
     end
     for q = 1:numel(t.sys.eq)
         tg = t.sys.eq(q).target;
@@ -274,14 +284,20 @@ for j = 1:numel(nt.types)
     if isempty(t.sys)
         continue
     end
-    % the type's learning variables with a PLM equation (gain.koz.master '' = the first of them)
-    S.gain.(t.name) = feval(['hetlearn.gain.' t.gain.rule], 'init', t.sys, ...
-        intersect(t.vars, t.sys.targets, 'stable'), t.gain);
+    S.gain.(t.name) = feval(['hetlearn.gain.' t.gain.rule], 'init', t.sys, t.gain_vars, t.gain);
 end
 
 % ---- forecasts as they enter the aggregate: the transforms of each type's term ------------------
 ctx.nt.score = score_steps(ctx);
 ctx.nt.has_tf = ~isempty(fieldnames(ctx.nt.score));
+end
+
+
+function tg = targets_of(sys)
+tg = {};
+if ~isempty(sys)
+    tg = reshape(sys.targets, 1, []);
+end
 end
 
 
