@@ -119,11 +119,11 @@ of motion.
 |---|---|---|---|---|
 | `density.enabled` | `false` | logical | Switch on | [Density forecasts](../options/densities.md) |
 | `density.shocks` | `{}` | cellstr | Shocks drawn (required when enabled) | |
-| `density.sigma` | `'calibrated'` | `'calibrated'`, `'smoothed'` | Standard deviations | |
+| `density.sigma` | `'calibrated'` | `'calibrated'`, `'smoothed'` | Standard deviations of normal draws | |
 | `density.sigma_range` | `[]` | `[start, end]` | Range for `'smoothed'` and the bootstrap pool | |
 | `density.method` | `'normal'` | `'normal'`, `'bootstrap'` | Draws | |
 | `density.ndraws` | `200` | positive integer | Number of draws | |
-| `density.seed` | `0` | integer | Random seed | |
+| `density.seed` | `0` | nonnegative integer | Random seed | |
 | `density.quantiles` | `[0.05 0.16 0.5 0.84 0.95]` | vector in (0, 1) | Reported quantiles | |
 | `density.range` | `[]` | dates | Quarters with draws | |
 | `density.keep_draws` | `false` | logical | Store every draw | |
