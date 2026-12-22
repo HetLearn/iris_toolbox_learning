@@ -2,7 +2,7 @@
 
 Seven quarterly observables, 1965Q1-2026Q2 (246 quarters), FRED vintage **2026-09-29**.
 This is the exact panel the Dynare run `swX1` was estimated on (file hash identical to
-`C:\dynare_work\sw_ext\sw_ext_1966_latest.csv` and `ucur-dsge/sw07-extended/data/`).
+`sw_ext_1966_latest.csv` in the estimation folder).
 
 ## Chain
 
@@ -61,10 +61,9 @@ before forming per-capita series.
 
 ## Refresh
 
-1. In `Desktop/ucur-dsge`, run `python gather_data.py` (pulls the latest FRED vintage,
-   rewrites the raw and balanced CSVs).
-2. Slice 1965Q1-latest into `sw_ext_1966_latest.csv` (same columns) and copy it here
-   with PowerShell `Copy-Item` (OneDrive path).
+1. In the `ucur-dsge` project (not part of this repository), run `python gather_data.py`
+   (pulls the latest FRED vintage, rewrites the raw and balanced CSVs).
+2. Slice 1965Q1-latest into `sw_ext_1966_latest.csv` (same columns) and copy it here.
 3. Update the end date in `build_database.m` and in `model_spec.m` (`filter_range`), then
    run `build_database`.
 4. The parameters in `sw07_params.m` stay at the swX1 mode unless the model is re-estimated.
