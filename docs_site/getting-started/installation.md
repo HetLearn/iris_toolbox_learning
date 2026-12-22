@@ -99,7 +99,7 @@ addpath(fullfile(pwd, 'tests'))
 run_tests({'test_options', 'test_rls', 'test_switching'})   % a few seconds; one PASS/FAIL line per check
 ```
 
-The full suite (`run_tests()` with no argument) takes more than 9 minutes; see
+The full suite (`run_tests()` with no argument) takes up to an hour; see
 [FAQ: tests](../help/faq.md#tests).
 
 ## Running from PowerShell without a MATLAB window
