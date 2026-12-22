@@ -77,7 +77,7 @@
 \large Heterogeneous expectations with adaptive learning and switching\\ in IRIS models}
 \author{Tolga \"Ozden\thanks{Code and documentation:
   \url{https://github.com/HetLearn/iris_toolbox_learning}, released under the MIT License.}}
-\date{Version of 23 October 2026. Tested with IRIS 20230622 and MATLAB R2025a.}
+\date{Version of 22 December 2026. Tested with IRIS 20230622 and MATLAB R2025a.}
 
 \begin{document}
 \maketitle
@@ -92,7 +92,8 @@ no test) with forward-looking terms and replaces each one-step expectation by a 
 smoother, the filtered RE states, an inversion of the learning model, or a time-varying Kalman
 filter), and then forecasts quarter by quarter with the beliefs and shares in force, under a
 projection facility. On top of the forecast stage sit conditional forecasts, Ramsey policy,
-density forecasts, shock decompositions and a recursive real-time forecast evaluation. Each
+density forecasts, shock decompositions and a recursive real-time forecast evaluation. The
+parameters of a scenario, those of learning included, can be estimated by Bayesian methods. Each
 option is given with its equations, the assumptions behind it, its default, its allowed values,
 its interactions with other options and a short configuration example. Each equation names the
 file that implements it.
@@ -144,6 +145,10 @@ Call & Purpose \\
 \code{D = hetlearn.decompose(res, vars, range, opts)} & Section~\ref{sec:decompose} \\
 \code{E = hetlearn.evaluate(name, variants, origins, opts)} & Section~\ref{sec:evaluate} \\
 \code{T = hetlearn.evaluate_tables(errors, opts)} & tables from saved errors \\
+\code{est = hetlearn.estimate(cfg, ...)} & Bayesian estimation (Section~\ref{sec:estimation}); options \code{'save'}, \code{'results_dir'}, \code{'quiet'}, \code{'redo'}, \code{'part'}, \code{'number'} \\
+\code{cfg = hetlearn.at_estimates(cfg, est, ...)} & the scenario with the estimated values \\
+\code{T = hetlearn.compare_estimates(list)} & marginal likelihoods of several estimations \\
+\code{fig = hetlearn.plot_estimates(est, ...)} & prior and posterior densities \\
 \code{o = hetlearn.defaults()} & the option tree \\
 \code{opts = hetlearn.load_options(cfg, master)} & merge and validate \\
 \code{spec = hetlearn.load_spec(name)} & package contract \\
@@ -159,18 +164,12 @@ Call & Purpose \\
 \subsection{Scope of this appendix}
 
 This appendix covers the core toolbox: two agent types (RE agents and learners), adaptive
-learning, switching and every stage built on them. It leaves out two parts of the repository:
-
-\begin{itemize}[nosep]
-  \item the bounded-rationality extensions, which Section~7 of the user guide describes as the
-        further expectation rules: the options \code{expectations.types},
-        \code{expectations.transforms}, \code{shares.init}, \code{shares.fixed}, the type kinds
-        \code{'rule'} and \code{'re_mean'}, and the N-type paths of the engine
-        (\code{+engine/ntypes.m}). Every one of these options is off by default, and a run that
-        sets none of them takes the two-type code described here;
-  \item the Bayesian estimation module (\code{estimation/}, package \code{+hlest}), which has
-        its own copy of the toolbox and no scenario uses it.
-\end{itemize}
+learning, switching and every stage built on them. It leaves out the bounded-rationality
+extensions, which Section~7 of the user guide describes as the further expectation rules: the
+options \code{expectations.types}, \code{expectations.transforms}, \code{shares.init},
+\code{shares.fixed}, the type kinds \code{'rule'} and \code{'re_mean'}, and the N-type paths of the
+engine (\code{+engine/ntypes.m}). Every one of these options is off by default, and a run that sets
+none of them takes the two-type code described here.
 
 The time-varying Kalman history (\code{history.mode = 'kalman'}) belongs to the
 extensions but works with two types, so Section~\ref{sec:kalman} documents its two-type form.
@@ -208,7 +207,7 @@ the scenario's \code{cfg}, each layer overriding the previous one field by field
         \code{hetlearn:options:unknown}, naming the full path (typos are caught);
   \item \emph{replaced as a whole}: \code{conditions} and \code{policy.loss} (a loss struct
         without \code{dr} gives \code{dr} weight 0);
-  \item \emph{free-form}, merged without name checks: \code{beliefs.init.values},
+  \item \emph{free-form}, merged without name checks: \code{param_values}, \code{beliefs.init.values},
         \code{beliefs.plm.by_var}, \code{beliefs.plm.derived} (must hold strings),
         \code{gain.by_var}, \code{shares.fixed_n2} (as a struct), \code{shocks.add},
         \code{report};
@@ -445,7 +444,8 @@ cfg.model = fullfile('tests', 'toy_nk');  % any folder with a model_spec.m
         \code{.m} file in the package folder. Another name stops the load with
         \code{hetlearn:load_model:params}.
   \item[Math] the parameter vector $\theta$ of the original model.
-  \item[Assumptions] parameters are given, never estimated by the toolbox.
+  \item[Assumptions] the function returns given values. \code{param_values} replaces single ones, and
+        \code{hetlearn.estimate} the ones it estimates (Section~\ref{sec:estimation}).
   \item[Interactions] the chosen function replaces \code{spec.params} everywhere downstream:
         the generator's collapse test (when it runs), the anchored coefficients, the policy
         discount, the RE
@@ -1969,7 +1969,8 @@ model generates the history.
 \subsection{The RE filter and smoother}\label{sec:refilter}
 
 \code{hetlearn.re_filter(spec, opts)} (\code{re_filter.m}) runs the IRIS Kalman filter and smoother
-of the RE model over \code{spec.filter_range} and caches the result.
+of the RE model over \code{spec.filter_range}, from \code{history.start} on when that is set, and caches the
+result.
 
 \paragraph{The filter model.} Under \code{expectations.re_info = 'current'} it is the extended model
 with every \code{br_x = true} (\code{expectations.variables = 'all'}), $n_1 = 1$, zero beliefs, the
@@ -2035,6 +2036,20 @@ record dates (NaN before $t_0$), not the zero-belief values of the RE filter.
 cfg.history.mode = 'inversion';
 cfg.history.re_states = 'smoothed';
 \end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{history.start}}{history.start}}\label{opt:history-start}
+\begin{optspec}
+  \item[Default] \code{[]}: the first quarter of \code{spec.filter_range}.
+  \item[Values] an IRIS date between the first quarter with data and the end of the filter range
+        (\code{hetlearn:re_filter:start}).
+  \item[Math] the first quarter of the RE filter and smoother and of the Kalman history.
+  \item[Assumptions] the state before it has the asymptotic distribution of the model.
+  \item[Interactions] applies in every history mode and moves the default of \code{beliefs.init.date}, four
+        quarters later. \code{hetlearn.at_estimates} sets both to the quarters of the estimation. An estimation
+        without \code{estimation.sample} starts here too.
+  \item[Code] \code{re_filter.m}, \code{+estimation/sample.m}.
+  \item[Example] \code{cfg.history.start = qq(1957,1);}
 \end{optspec}
 
 \subsubsection{\texorpdfstring{\codem{history.re_states}}{history.re\_states}}\label{opt:history-re-states}
@@ -3038,7 +3053,7 @@ the intercept channel only.
 \paragraph{Output.} \code{D.values.<v>} holds one column per component (dates $\times$
 components, model units) and \code{D.labels} their labels; \code{D.check} holds the additivity
 error and, under \code{'tv'}, the reconstruction error \code{recon_maxerr}.
-\code{decomposition.csv} has the same values in long form; \code{docs/USER_GUIDE.md}, Section 6.1,
+\code{decomposition.csv} has the same values in long form; \code{docs/USER_GUIDE.md}, Section 5.1,
 lists its columns.
 
 \paragraph{Restrictions.} Ramsey results are refused (\code{hetlearn:decompose:ramsey}), and so are
@@ -3120,7 +3135,7 @@ $p = \mathrm{erfc}(|\mathrm{DM}|/\sqrt2)$. DM is NaN when $n<2$ or the variance 
 
 \paragraph{Outputs} (\code{results/eval_<name>/}): the errors in \code{errors_long.csv}, the
 tables \code{metrics.csv}, \code{relative_rmse.csv} and \code{dm.csv}, and \code{settings.mat};
-\code{docs/USER_GUIDE.md}, Section 6.4, lists their columns. \code{E} also holds the forecasts and
+\code{docs/USER_GUIDE.md}, Section 5.3, lists their columns. \code{E} also holds the forecasts and
 actuals as arrays. \code{hetlearn.evaluate_tables(errors, opts)} rebuilds the three tables from a saved
 \code{errors_long.csv} (or an \code{eval_<name>} folder) without rerunning any forecast, for example
 with another kernel.
@@ -3142,8 +3157,7 @@ with another kernel.
   \item[Interactions] all variants must use the same package (\code{hetlearn:evaluate:model}) and
         have unique ids; the benchmark must be a variant. Lagged and inversion variants get their
         own filters as described above. \code{evaluate_tables} takes the table options, with
-        defaults from \code{settings.mat} next to the file (\code{docs/USER_GUIDE.md},
-        Section 7).
+        defaults from \code{settings.mat} next to the file.
   \item[Code] \code{evaluate.m}, \code{evaluate_tables.m}.
   \item[Example]
 \begin{lstlisting}
@@ -3151,6 +3165,266 @@ E = hetlearn.evaluate('my_eval', {'e01_re', 'e02_learn'}, [qq(2010,1), qq(2024,2
     struct('horizon', 8, 'subsamples', struct('post2008', [qq(2008,1), qq(2019,4)])));
 \end{lstlisting}
 \end{optspec}
+
+% =====================================================================
+\section{Estimation}\label{sec:estimation}
+% =====================================================================
+
+\code{est = hetlearn.estimate(cfg)} (\code{estimate.m}, package \code{+estimation/}) estimates
+parameters of a scenario by Bayesian methods \citep{an2007,herbst2016}: posterior mode, Hessian,
+Markov chains and marginal likelihood. The estimated vector $\theta$ can hold parameters of the
+model, standard deviations of shocks, and numbers of the option tree, such as the gain or the
+intensity of choice. All other settings are those of the scenario.
+
+\subsection{The posterior density}\label{sec:posterior}
+
+With independent priors $p_i$ with distribution functions $P_i$, bounds $l_i < \theta_i < u_i$ and the
+likelihood $L$,
+\begin{equation}\label{eq:posterior}
+  \ln p(\theta\mid Y) = \ln L(Y\mid\theta)
+     + \sum_i\Bigl\{\ln p_i(\theta_i) - \ln\bigl[P_i(u_i) - P_i(l_i)\bigr]\Bigr\} - \ln p(Y),
+  \qquad
+  \ln L(Y\mid\theta) = \sum_{t=t_0}^{T}\ell_t(\theta) .
+\end{equation}
+Dividing each prior by its mass between the bounds keeps it a proper density, which the marginal
+likelihood $p(Y)$ needs. The code works with $\ln L + \ln\text{prior}$ and leaves out $\ln p(Y)$.
+
+\paragraph{The likelihood} is the one of the Kalman history (Section~\ref{sec:kalman}): $\ell_t$ is the
+log density of the one-step prediction errors under the ALM in force in $t$. The beliefs
+$\phi_{t-1}$ and the shares in that ALM are functions of the filtered states up to $t-1$, hence of the
+data up to $t-1$. Given these data the model of quarter $t$ is linear with normal shocks, so
+$\ell_t$ is the exact log density of $y_t$ given $y_1,\dots,y_{t-1}$ for an economy whose agents learn
+from the filtered states. For every $\theta$ the code (\code{likelihood.m})
+\begin{enumerate}[nosep]
+  \item assigns $\theta$, solves the model with every share on the RE agents, and computes from it the
+        anchored coefficients (Section~\ref{sec:anchored}) and the initial beliefs
+        (Section~\ref{sec:init});
+  \item runs the recursion of Section~\ref{sec:kalman} from the first quarter of
+        \code{estimation.sample}. The ALM is the RE limit in the first \code{estimation.presample}
+        quarters; learning and the likelihood start in the quarter after them, $t_0$.
+\end{enumerate}
+With \code{expectations.mode = 'rational'} the ALM is the same in every quarter and the recursion is
+the usual Kalman filter. The likelihood is zero ($\ln L = -\infty$) where the RE model has no unique
+stable solution and where the projection facility finds no stable ALM from the first quarter on.
+
+\paragraph{Jumps.} In a quarter in which the projection facility acts, beliefs or shares return to their
+last values (Section~\ref{sec:facility}). Whether it acts depends on $\theta$. The likelihood is a smooth
+function of $\theta$ as long as the set of these quarters stays the same, and it jumps where the set
+changes. The code records the set as a text, the signature of $\theta$, and the methods below compare
+signatures.
+
+\subsection{Priors}\label{sec:priors}
+
+\begin{center}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{6.4cm}}
+\toprule
+Name & Density on its support & Parameters from the row's two numbers \\
+\midrule
+\code{'normal'} & $\propto\exp\{-(x-\mu)^2/(2\sigma^2)\}$ & mean $\mu$, standard deviation $\sigma$ \\
+\code{'gamma'} & $\propto x^{k-1}e^{-x/\vartheta}$, $x>0$ & $k = \mu^2/\sigma^2$, $\vartheta = \sigma^2/\mu$ \\
+\code{'beta'} & $\propto x^{a-1}(1-x)^{b-1}$, $0<x<1$ & $a = \mu m$, $b = (1-\mu)m$, $m = \mu(1-\mu)/\sigma^2 - 1$ \\
+\code{'inv_gamma'} & $\propto x^{-\nu-1}e^{-s/(2x^2)}$, $x>0$ & $s$, $\nu$ solve $\mu = \sqrt{s/2}\,\Gamma(\tfrac{\nu-1}{2})/\Gamma(\tfrac{\nu}{2})$ and $\sigma^2 = s/(\nu-2)-\mu^2$; $\nu = 2$ for $\sigma = \infty$ \\
+\code{'inv_gamma_scale'} & the same & scale $s_0$ and degrees of freedom $\nu$: $s = \nu s_0^2$ \citep{an2007} \\
+\code{'uniform'} & constant & the two ends of the interval \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{The ALM in every quarter}\label{sec:fastsolver}
+
+An evaluation of the likelihood solves the ALM once per quarter in which beliefs or shares have
+changed. In the first-order system that IRIS builds,
+\begin{equation}\label{eq:pencil}
+  A\begin{bmatrix}E_t f_{t+1}\\ b_t\end{bmatrix} + B\begin{bmatrix}f_t\\ b_{t-1}\end{bmatrix}
+   + C + D\varepsilon_t = 0,
+\end{equation}
+with $f$ the forward-looking and $b$ the predetermined variables, the beliefs and shares enter a few
+entries of $A$, $B$ and $C$, each as a polynomial of degree two or less. \code{+engine/fast_solver.m}
+finds these polynomials once per model file from systems at shifted beliefs and shares, and checks
+them at other points. For each $\theta$ it compares every entry of the system with them once more, finds them again
+if an estimated forecast transform has changed them, and eliminates by a QR decomposition the static equations that
+beliefs and shares do not enter. In each quarter it eliminates the other static equations and solves the
+remaining system by the ordered generalized Schur decomposition \citep{klein2000}. A root counts as
+stable up to $1 + \epsilon^{5/9}$ in modulus ($\epsilon$ is the machine precision), the tolerance of
+IRIS. The solution equals that of IRIS to rounding. When the solver finds no unique stable solution, IRIS solves the
+model and decides, so the projection facility acts in the same quarters as in \code{hetlearn.run}. A
+model whose system does not have this form is solved by IRIS in every quarter.
+
+\subsection{The posterior mode}\label{sec:mode}
+
+The search (\code{maximize.m}) maximizes $g(z) = \ln p(\theta(z)\mid Y)$, the density of $\theta$ itself, in
+unbounded coordinates:
+\begin{equation}\label{eq:freecoord}
+  \theta_i(\upsilon_i) = l_i + \frac{u_i-l_i}{1+e^{-\upsilon_i}},\qquad
+  l_i + e^{\upsilon_i},\qquad u_i - e^{-\upsilon_i},\qquad \upsilon_i
+\end{equation}
+for two bounds, a lower, an upper and no bound. The coordinates $z_i = (\upsilon_i-\upsilon_{i}^{0})/w_i$ start at
+zero and are scaled by $w_i = s_i/\theta_i'(\upsilon_i^0)$ (at most 2 with a bound), where $s_i$ is half the distance
+between the 16th and the 84th percentile of the prior.
+\begin{itemize}[nosep]
+  \item \emph{Direction.} $d = \mathcal B\nabla g$ with central differences over $10^{-3}$ and the BFGS update of the inverse
+        Hessian $\mathcal B$, which starts from the second derivatives of the same differences. If the two points of
+        a difference have another signature than the center, the step is divided by 10, twice at most, and
+        then the side with the signature of the center is used alone.
+  \item \emph{Step.} $z + ad$ with $a = 1$, reduced by quadratic interpolation until $g$ rises by at least
+        $10^{-4}a\nabla g\transp d$.
+  \item \emph{At a jump.} If a jump allows less than 5 percent of the gain that the quadratic approximation expects,
+        the search measures the distance to the jump along $d$, from a point $z_b$ just before it and from the points next to
+        $z_b$ along every coordinate. The distances give the plane $\omega\transp(z-z_b) = 1$ that touches the jump. The next step
+        maximizes the quadratic approximation on the near side of that plane.
+  \item \emph{End.} The search ends when neither the last step nor the quadratic approximation improves $g$ by more
+        than \code{mode.tol} ($10^{-3}$ next to a jump), and none of the points at 0.1, 0.5 and 1.5 approximate standard
+        deviations on both sides of each coordinate is better. If one is, the search goes on from the best of them.
+\end{itemize}
+Search $k>1$ starts from the first draw of the prior with a likelihood. The best end point is the mode
+$\hat\theta$; a parameter within $10^{-3}s_i$ of a bound is moved to it when the density there is not lower.
+
+\subsection{The Hessian and the Laplace approximation}\label{sec:hessian}
+
+With $f(\delta) = \ln p(\hat\theta+\delta\mid Y)$ (\code{hessian.m}),
+\begin{equation}\label{eq:hessian}
+\begin{aligned}
+  \mathcal H_{ii} &= -\frac{f(h_i) - 2f(0) + f(-h_i)}{h_i^2},\\
+  \mathcal H_{ij} &= -\frac{f(h_i+h_j) + f(-h_i-h_j) - f(h_i) - f(-h_i) - f(h_j) - f(-h_j) + 2f(0)}{2h_ih_j} .
+\end{aligned}
+\end{equation}
+The step $h_i$ is a tenth of the conditional standard deviation $\mathcal H_{ii}^{-1/2}$, found by iteration, and
+smaller where the points would leave the bounds. A parameter whose mode is at a bound has a slope and
+no curvature; its row is left out of $\mathcal H$. The matrix is returned as it is. If it is not positive
+definite, $\hat\theta$ is no maximum or the data and the priors leave a combination of parameters open; the
+eigenvector of the smallest eigenvalue of the matrix scaled to a unit diagonal names it, and there are no chains and no Laplace
+approximation
+\begin{equation}\label{eq:laplace}
+  \ln\hat p(Y) = \ln L(Y\mid\hat\theta) + \ln p(\hat\theta) + \tfrac n2\ln 2\pi - \tfrac12\ln\det\mathcal H .
+\end{equation}
+
+\paragraph{Mode at a jump.} With learning, $\hat\theta$ often lies at the edge of a jump: the density falls smoothly on
+one side and drops on the other. For each parameter let $\varsigma_i=1$ or $-1$ be the direction in which $f$ does not jump, and
+$\varsigma_i=0$ if it jumps in neither or in both. If any $\varsigma_i$ is not zero, the differences~\eqref{eq:hessian} are taken around
+$\hat\theta+\tfrac14\sum_i \varsigma_ih_ie_i$ with steps $h_i/4$. At the edge of a plane all their points are on the side of
+$\hat\theta$. For a pair that still crosses a jump, the two opposite corners replace the two points, and then four
+points at a quarter of the steps. When $f$ jumps within a tenth of a conditional standard deviation of $\hat\theta$, along a
+parameter or a pair of them, the density is cut off next to its maximum and not close to normal, and there is no Laplace
+approximation.
+
+\subsection{The chains}\label{sec:sampler}
+
+Random-walk Metropolis--Hastings (\code{metropolis.m}): $\theta^{*} = \theta_{k-1} + e^{c}\Lambda\epsilon$ with
+$\epsilon\sim N(0,I)$ and $\Lambda\Lambda\transp = S$, accepted with probability
+$\alpha_k = \min\{1,p(\theta^*\mid Y)/p(\theta_{k-1}\mid Y)\}$; a draw outside the bounds is rejected. $S$ starts at
+$\mathcal H^{-1}$ and $c$ at $\ln(2.38/\sqrt n)$. Each chain starts at $\hat\theta$ plus a draw from
+$N(0,4\mathcal H^{-1})$, the first with a likelihood. The proposals change in the burn-in only: after draw $j$ since the last
+change of $S$,
+\begin{equation}\label{eq:adapt}
+  c \leftarrow c + (\alpha_k - \bar\alpha)\min\bigl\{1,\,10\,(10+j)^{-0.7}\bigr\},
+\end{equation}
+with $\bar\alpha$ = \code{sampler.acceptance}; after a quarter and after half of the burn-in $S$ becomes
+$(q\hat S + 10nS)/(q+10n)$, with $\hat S$ the covariance of the $q$ draws since the last change. Chains use independent
+streams of one generator, so they are the same whether they run in one session or in several.
+
+\paragraph{Convergence} (\code{diagnostics.m}). Each chain is cut into two halves and the draws are replaced by
+the normal quantiles of their ranks \citep{vehtari2021}. With $W$ the mean variance within the half chains, $B$ the variance of
+their means and $h$ their length,
+\begin{equation}\label{eq:rhat}
+  \hat R = \sqrt{\frac{\tfrac{h-1}{h}W + B}{W}},\qquad
+  \mathrm{ESS} = \frac{hm}{-1 + 2\sum_{k\ge0}\bigl(\hat\rho_{2k}+\hat\rho_{2k+1}\bigr)},
+\end{equation}
+with $m$ half chains and the autocorrelations $\hat\rho$ summed in pairs as long as the pairs are positive, each at most as
+large as the one before \citep{geyer1992}.
+The $\hat R$ that is reported is the larger of two: one from the draws, and one from their absolute distances from the median,
+which finds chains that differ in spread.
+
+\paragraph{Marginal likelihood from the chains} (\code{marginal_likelihood.m}). The modified harmonic mean
+of \citet{geweke1999} in the unbounded coordinates~\eqref{eq:freecoord}:
+\begin{equation}\label{eq:mhm}
+  \frac{1}{\hat p_\tau(Y)} = \frac1N\sum_{j=1}^{N}
+     \frac{\tau^{-1}\varphi(\upsilon_j;\bar\upsilon,\hat\Sigma)\,\mathbf 1\{q_j\le\chi^2_{n}(\tau)\}}
+          {L(Y\mid\theta_j)\,p(\theta_j)\,\prod_i|\theta_i'(\upsilon_{ij})|},\qquad
+  q_j = (\upsilon_j-\bar\upsilon)\transp\hat\Sigma^{-1}(\upsilon_j-\bar\upsilon),
+\end{equation}
+with $\bar\upsilon$ and $\hat\Sigma$ the mean and covariance of the $N$ draws, $\varphi$ the normal density and $\chi^2_n(\tau)$ the
+quantile of the chi-square distribution. The estimate is the mean of $\ln\hat p_\tau(Y)$ over
+$\tau = 0.1,\dots,0.9$; the values by $\tau$ and the largest weight of a single draw are in \code{est.marginal}.
+
+\subsection{Options}
+
+\subsubsection{\texorpdfstring{\codem{param_values}}{param\_values}}\label{opt:param-values}
+\begin{optspec}
+  \item[Default] \code{struct()}.
+  \item[Values] a struct of finite numbers by parameter name. A name that is not a parameter of the model file or
+        \code{std_<shock>} is \code{hetlearn:load_model:params}.
+  \item[Math] replaces single values of the parameter function (\code{model_params}).
+  \item[Interactions] every function that loads the model reads it; \code{hetlearn.at_estimates} writes the
+        estimates here.
+  \item[Code] \code{load_model.m}.
+  \item[Example] \code{cfg.param_values.kappa = 0.05;}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{estimation.params}}{estimation.params}}\label{opt:estimation-params}
+\begin{optspec}
+  \item[Default] \code{{}} (nothing to estimate: \code{hetlearn.estimate} stops).
+  \item[Values] a cell array with one row per parameter: name, prior, its two numbers, lower and upper bound, start value; the
+        last three may be \code{[]} or left out. Names: parameters of the package, \code{std_<shock>}, or paths of
+        numbers in \code{gain}, \code{switching}, \code{shares} and \code{expectations.transforms}.
+  \item[Math] equation~\eqref{eq:posterior} and the table of Section~\ref{sec:priors}.
+  \item[Interactions] an option without effect in the scenario's \code{expectations.mode} is an error; the bounds of an option must
+        lie inside the values \code{hetlearn.load_options} accepts. \code{hetlearn.run} does not read the block
+        \code{estimation}.
+  \item[Code] \code{+estimation/problem.m}, \code{prior.m}, \code{option_path.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.estimation.params = {'kappa',      'beta',  0.05,  0.025
+                         'gain.value', 'gamma', 0.035, 0.015};
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{estimation.database}, \codem{.sample}, \codem{.presample}}{estimation.database, .sample, .presample}}\label{opt:estimation-sample}
+\begin{optspec}
+  \item[Default] \code{''} (= \code{spec.database}), \code{[]} (= \code{spec.filter_range}), \code{4}.
+  \item[Values] a data file in the package folder; two IRIS dates; a non-negative integer, at least the longest lag of the
+        PLMs when agents learn.
+  \item[Math] the sample is the range of the filter, the first \code{presample} quarters do not enter
+        $\sum\ell_t$, and $t_0$ is the quarter after them.
+  \item[Interactions] \code{beliefs.init.date} must be empty or $t_0$. \code{hetlearn.at_estimates} passes both quarters on
+        to a run (\code{history.start}, \code{beliefs.init.date}), whose log likelihood under \code{history.mode = 'kalman'} then equals that
+        of the estimation in every quarter of the sample. \code{estimation.database} is not passed on: \code{hetlearn.run} reads
+        \code{spec.database}, and \code{hetlearn.at_estimates} warns when the two differ.
+  \item[Code] \code{+estimation/sample.m}.
+  \item[Example] \code{cfg.estimation.sample = [qq(1957,1), qq(2019,4)];}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{estimation.mode}}{estimation.mode}}\label{opt:estimation-mode}
+\begin{optspec}
+  \item[Default] \code{starts} 1, \code{max_iter} 300, \code{tol} $10^{-5}$, \code{seed} 0.
+  \item[Values] positive integers; a positive number; a non-negative integer.
+  \item[Math] Section~\ref{sec:mode}: number of searches, iterations of each, improvement of the log posterior that ends one, random numbers of the
+        prior draws.
+  \item[Code] \code{+estimation/maximize.m}.
+  \item[Example] \code{cfg.estimation.mode.starts = 4;}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{estimation.sampler}}{estimation.sampler}}\label{opt:estimation-sampler}
+\begin{optspec}
+  \item[Default] \code{draws} 0 (no chains), \code{chains} 4, \code{burn} 0.5, \code{acceptance} 0.33, \code{seed} 0.
+  \item[Values] integers; \code{burn} and \code{acceptance} between 0 and 1.
+  \item[Math] Section~\ref{sec:sampler}: draws per chain with the burn-in, number of chains, share of the burn-in, target
+        $\bar\alpha$, random numbers.
+  \item[Interactions] needs a positive definite Hessian.
+  \item[Code] \code{+estimation/metropolis.m}.
+  \item[Example] \code{cfg.estimation.sampler.draws = 10000;}
+\end{optspec}
+
+\subsection{Checks of the estimation code}\label{sec:estchecks}
+
+\code{tests/test_estimation.m} compares
+\begin{itemize}[nosep]
+  \item the prior densities with their integrals and moments, and the search, the Hessian, the sampler, the convergence statistics and both marginal
+        likelihoods with functions whose results are known;
+  \item the likelihood with the filter of IRIS under rational expectations, and with \code{hetlearn.run} under
+        learners only, two and three agent types and an estimated forecast transform;
+  \item the posterior density of the An and Schorfheide model with the 250 draws that \citet{herbst2016} store with their
+        densities, and the mode with theirs.
+\end{itemize}
 
 % =====================================================================
 \section{Scenario files and caches}\label{sec:options}
@@ -3186,7 +3460,7 @@ the folder only forces a rebuild.
 
 \code{res = hetlearn.run(cfg)} returns the result struct and, unless \code{'save', false}, writes
 \code{results/<id>/} (\code{+engine/assemble.m}, \code{+engine/save_results.m}).
-\code{docs/USER_GUIDE.md}, Section 6, describes the same files for the project's scenarios.
+\code{docs/USER_GUIDE.md}, Section 5, describes the same files for the project's scenarios.
 
 \subsection{The result struct}
 
@@ -3262,6 +3536,7 @@ File & Content \\
 \code{density.mat}, \code{density_quantiles.csv}, \code{density_events.csv} & Section~\ref{sec:density} \\
 \code{decomposition.csv} & after \code{hetlearn.decompose} \\
 \code{kalman_errors.csv} & Kalman history (a stale file is deleted otherwise) \\
+\code{estimation.mat}, \code{estimates.csv}, \code{estimation_loglik.csv}, \code{estimation_densities.csv}, \code{estimation.txt}, \code{estimation/} & \code{hetlearn.estimate} (Section~\ref{sec:estimation}; \code{docs/USER_GUIDE.md}, Section 8.6) \\
 \bottomrule
 \end{longtable}
 
@@ -3310,6 +3585,7 @@ Keynesian model, \citealp[eq.~1]{ozden2025}) and on SW07 test scenarios
         (Section~\ref{opt:history-realtime}).
   \item The evaluation uses the current data vintage and full-sample parameters
         (Section~\ref{sec:evaluate}).
+  \item Estimation needs a linear model and the package's policy rule (Section~\ref{sec:estimation}).
   \item With zero future shocks the shares drift toward $1/2$ (Section~\ref{sec:dc}).
 \end{itemize}
 
@@ -3329,6 +3605,7 @@ Option & Default & Section & Page \\
 \code{id}, \code{title}, \code{description} & \code{''} & \ref{opt:id} & \pageref{opt:id} \\
 \code{model} & \code{''} & \ref{opt:model} & \pageref{opt:model} \\
 \code{model_params} & \code{''} (= \code{spec.params}) & \ref{opt:model-params} & \pageref{opt:model-params} \\
+\code{param_values} & \code{struct()} & \ref{opt:param-values} & \pageref{opt:param-values} \\
 \code{forecast.origin} & \code{[]} (required) & \ref{opt:forecast-origin} & \pageref{opt:forecast-origin} \\
 \code{forecast.horizon} & \code{16} & \ref{opt:forecast-horizon} & \pageref{opt:forecast-horizon} \\
 \code{expectations.mode} & \code{'rational'} & \ref{opt:expectations-mode} & \pageref{opt:expectations-mode} \\
@@ -3367,6 +3644,7 @@ Option & Default & Section & Page \\
 \code{projection.facility} & \code{'plm_alm'} & \ref{opt:projection-facility} & \pageref{opt:projection-facility} \\
 \code{history.learn} & \code{true} & \ref{opt:history-learn} & \pageref{opt:history-learn} \\
 \code{history.mode} & \code{'re_smoother'} & \ref{opt:history-mode} & \pageref{opt:history-mode} \\
+\code{history.start} & \code{[]} (filter range) & \ref{opt:history-start} & \pageref{opt:history-start} \\
 \code{history.re_states} & \code{'smoothed'} & \ref{opt:history-re-states} & \pageref{opt:history-re-states} \\
 \code{history.realtime} & \code{false} & \ref{opt:history-realtime} & \pageref{opt:history-realtime} \\
 \code{history.inversion.start} & \code{[]} (= init date) & \ref{opt:history-inversion-start} & \pageref{opt:history-inversion-start} \\
@@ -3396,6 +3674,12 @@ Option & Default & Section & Page \\
 \code{policy.loss} & \code{pinf} 1, \code{ygap} 0.5, \code{r} 0.1, \code{dr} 0 & \ref{opt:policy-loss} & \pageref{opt:policy-loss} \\
 \code{policy.discount} & \code{[]} (= spec) & \ref{opt:policy-discount} & \pageref{opt:policy-discount} \\
 \code{policy.loss_horizon} & \code{[]} (= horizon) & \ref{opt:policy-loss-horizon} & \pageref{opt:policy-loss-horizon} \\
+\code{estimation.params} & \code{{}} & \ref{opt:estimation-params} & \pageref{opt:estimation-params} \\
+\code{estimation.database} & \code{''} (= \code{spec.database}) & \ref{opt:estimation-sample} & \pageref{opt:estimation-sample} \\
+\code{estimation.sample} & \code{[]} (filter range) & \ref{opt:estimation-sample} & \pageref{opt:estimation-sample} \\
+\code{estimation.presample} & \code{4} & \ref{opt:estimation-sample} & \pageref{opt:estimation-sample} \\
+\code{estimation.mode} & \code{starts} 1, \code{max_iter} 300, \code{tol} 1e-5, \code{seed} 0 & \ref{opt:estimation-mode} & \pageref{opt:estimation-mode} \\
+\code{estimation.sampler} & \code{draws} 0, \code{chains} 4, \code{burn} 0.5, \code{acceptance} 0.33, \code{seed} 0 & \ref{opt:estimation-sampler} & \pageref{opt:estimation-sampler} \\
 \code{compare_with} & \code{{}} & \ref{opt:compare-with} & \pageref{opt:compare-with} \\
 \code{report.variables} & \code{{}} (reserved) & \ref{opt:report-variables} & \pageref{opt:report-variables} \\
 \bottomrule
