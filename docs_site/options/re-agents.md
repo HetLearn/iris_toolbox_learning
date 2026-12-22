@@ -40,21 +40,24 @@ forecast of the RE model under the rule
 
 ### In the project
 
-`v1_mc_learn` against the baseline `a1_learn` (Application 1):
+The choice looks technical, but it changes the forecast of Application 1 more than most others.
 
-| | `a1_learn` (anchored) | `v1_mc_learn` (model-consistent) |
-|---|---:|---:|
-| Average inflation 2022Q3-2026Q2 (%) | 3.45 | 8.14 |
-| Inflation 2024Q2 (%) | 2.39 | 14.00 |
-| Inflation 2026Q2 (%) | 1.25 | −3.72 |
-| Facility events (beliefs reverted) | 0 | 4 |
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Inflation from the 2022Q2 peak with anchored and with model-consistent RE agents**</figcaption>
+<div class="hl-chart" data-chart="re_agents"></div>
+<p class="hl-figure__note" markdown>No shocks after 2022Q2. The model-consistent run is the scenario `v1_mc_learn`.</p>
+</figure>
 
-With model-consistent RE agents the forecast is a boom and bust: inflation rises to 14% in
-2024 and falls below zero by 2026. The projection facility reverts the learners' beliefs at
-the end of 2022Q2 and in 2023Q1-Q3; under facility `'none'` this run stops in 2022Q3 with no
-model solution. In the real-time forecast evaluation the model-consistent variant
-(`e03_learn_mc`) has inflation relative root-mean-square errors of 0.747, 1.161 and 1.564 at
-horizons 1, 4 and 8, against 0.753, 1.000 and 1.030 for the anchored baseline.
+Model-consistent RE agents know that the learners extrapolate and that inflation will stay high as a
+result. They raise their own forecasts, which confirms the learners' beliefs, and inflation climbs to 14%
+in 2024 before it collapses to below zero by 2026. Anchored RE agents forecast as if everyone were
+rational, and their forecasts pull inflation down.
+
+The run also leans on the projection facility, which reverts the learners' beliefs in four of the first
+six quarters. Without the facility the model has no solution in 2022Q3 and the run stops.
+
+In the real-time [forecast evaluation](evaluation.md) the two variants are equally accurate one quarter
+ahead. At longer horizons the model-consistent variant is clearly worse.
 
 ## Information: period t or t-1
 
