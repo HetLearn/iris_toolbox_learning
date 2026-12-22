@@ -12,13 +12,17 @@ function [res, F] = core(ctx, m, H)
 %            .results_dir  folder holding results/<id>/ (for 'delta'
 %                          references given as scenario ids)
 %            .quiet        true to suppress progress lines
+%          optional:
+%            .history_done   {S, rec, evH, dInv, hinfo} of a finished history
+%                          stage of the same options and origin (the 'self'
+%                          reference of delta conditions)
 %          optional, history.mode = 'inversion' only:
 %            .inv_snapshots  dates at which the inversion keeps its state,
 %                          so that later calls can start there
 %            .history_cache  F.history_cache of an earlier call with the
 %                          same learning options and an inversion that
 %                          covers this origin: the history is not
-%                          recomputed (hetlearn.evaluate, delta references)
+%                          recomputed (hetlearn.evaluate)
 %     m    loaded model (hetlearn.load_model)
 %     H    RE filter output (hetlearn.re_filter)
 %
@@ -51,7 +55,7 @@ function [res, F] = core(ctx, m, H)
 %   then replaces the RE-smoothed one over [history.inversion.start,
 %   origin], variables and shocks); reference runs for 'delta' conditions
 %   (reference 'self' = this scenario with conditions removed and
-%   compare_with emptied, not saved, sharing the inversion history; a
+%   compare_with emptied, not saved, sharing the history of this run; a
 %   scenario id is read from results_dir/<id>/results.mat, run first if
 %   missing); hetlearn.engine.conditions_prepare; hetlearn.engine.forecast;
 %   hetlearn.engine.assemble.
@@ -148,7 +152,9 @@ t0 = tic;
 dInv = [];
 hinfo = struct();
 hc = [];
-if invMode && isfield(ctx, 'history_cache') && ~isempty(ctx.history_cache)
+if isfield(ctx, 'history_done')
+    [S, rec, evH, dInv, hinfo] = ctx.history_done{:};
+elseif invMode && isfield(ctx, 'history_cache') && ~isempty(ctx.history_cache)
     [S, rec, evH, dInv, hinfo] = from_cache(ctx.history_cache, ctx, rec, origin);
     hc = ctx.history_cache;
 elseif invMode
@@ -213,9 +219,7 @@ for i = 1:numel(cs)
             ctxR.opts.conditions = o.conditions([]);
             ctxR.opts.compare_with = {};
             ctxR.quiet = true;
-            if invMode
-                ctxR.history_cache = hc;         % same history, not recomputed
-            end
+            ctxR.history_done = {S, rec, evH, dInv, hinfo};
             if ~ctx.quiet
                 fprintf('  reference run (self, no conditions) for delta conditions\n');
             end
