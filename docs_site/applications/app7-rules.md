@@ -1,8 +1,9 @@
 # Application 7: further expectation rules
 
-**Question.** Beyond the baseline pair of rational expectations (RE) agents and AR(1)
-learners, how do seven expectation rules from the bounded-rationality literature change the
-forecast from the 2022Q2 inflation peak, and how well does each fit the history?
+Rational expectations (RE) agents and AR(1) learners are one pair among many in the literature on bounded
+rationality. How do seven other expectation rules change the forecast from the 2022Q2 inflation peak, and
+how well does each fit the history?
+{ .lead }
 
 Each rule is a scenario in `scenarios/sw07/br_portfolio/` that starts from `a1_learn` and adds a
 few lines, so it inherits the project baseline and runs Application 1. The options they use
@@ -21,6 +22,58 @@ are on the [Further expectation rules](../options/further-expectation-rules.md) 
 The transforms leave the expectations of the flexible-price block of the Smets and Wouters
 (2007) model (SW07) out of their scope, `FLEX = {'invef', 'pkf', 'rkf', 'cf', 'labf'}`, so the
 flexible-price economy behind potential output keeps its RE expectations.
+
+## Results
+
+Each panel shows one rule against the two reference paths of [Application 1](app1-peak.md).
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 1.** Inflation from the 2022Q2 peak under seven expectation rules</figcaption>
+<div class="hl-chart" data-chart="rules"></div>
+<p class="hl-figure__note" markdown>No shocks after 2022Q2. The two reference paths are the same in every panel.</p>
+</figure>
+
+The rules fall into three groups. Diagnostic expectations give the most persistent inflation: agents
+overreact to the news of the surge, and inflation rises above 9% before it falls. Cognitive discounting,
+myopia and anchoring, target believers and the experience-based gain keep the slow disinflation of the
+baseline, and differ mostly in how fast it ends and whether inflation undershoots. Learners who learn only
+a mean, with or without the RE forecast underneath, stay near the RE path, because they never come to see
+inflation as persistent.
+
+The forecast from one quarter says little about which rule describes the data. Figure 2 ranks them by
+their one-quarter-ahead forecast errors for inflation over the whole sample, using the Kalman filter of
+each model.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 2.** In-sample inflation forecast errors relative to rational expectations</figcaption>
+<div class="hl-chart" data-chart="rules_rmse"></div>
+<p class="hl-figure__note" markdown>Root-mean-square errors from the Kalman history of each model. A value below one beats the RE model with information up to t-1.</p>
+</figure>
+
+Every rule beats rational expectations one quarter ahead except the intercept-only learners, whose
+errors are about the same. Cognitive discounting, target believers and mean-only learners do best and
+improve on the baseline. What they have in common is that they pull forecasts back toward a mean.
+
+<div class="numbers" markdown>
+
+| Rule | Avg. inflation 2022Q3-2026Q2 (%) | Peak gap to RE (pp) | Shares at the end of 2022Q2 | Inflation RMSE, one-step (pp) | RMSE / RE(t-1) | Log likelihood |
+|---|---:|---:|---|---:|---:|---:|
+| RE(t-1), `a1_re` | 2.59 | | | 1.483 | 1.000 | −2182.1 |
+| Baseline, `a1_learn` | 3.45 | 3.54 (2023Q1) | RE 0.409, BR 0.591 | 1.237 | 0.834 | −1839.8 |
+| Cognitive discounting | 4.09 | 3.23 (2023Q1) | RE 0.416, BR 0.584 | 1.120 | 0.755 | −1709.4 |
+| Myopia and anchoring | 3.42 | 3.68 (2023Q1) | RE 0.483, BR 0.517 | 1.209 | 0.816 | −1825.3 |
+| Diagnostic expectations | 4.75 | 4.74 (2023Q1) | RE 0.456, BR 0.544 | 1.325 | 0.894 | −2025.7 |
+| Target believers | 3.38 | 2.36 (2022Q4) | RE 0.340, BR 0.491, TB 0.169 | 1.121 | 0.756 | −1723.2 |
+| Intercept-only learners | 2.94 | 0.69 (2022Q4) | RE 0.388, IO 0.612 | 1.488 | 1.004 | −2192.8 |
+| Mean-only learners | 3.08 | 0.89 (2023Q4) | RE 0.710, BR 0.290 | 1.125 | 0.759 | −1702.6 |
+| Experience-based gain | 3.06 | 2.11 (2022Q4) | RE 0.425, BR 0.575 | 1.247 | 0.841 | −1857.6 |
+
+</div>
+
+The peak gap is the largest difference from the RE path, in percentage points (pp). The root-mean-square
+error (RMSE) is of annualized inflation, from the Kalman history (`history.mode = 'kalman'`) over
+1966Q1-2026Q2; RE(t-1) is the RE model with t-1 information for inflation. The projection facility acts in
+none of these runs. The values come from `results/br_portfolio/app1_summary.csv` and `rmse_long.csv`.
 
 ## The seven rules
 
@@ -171,24 +224,3 @@ run_br_portfolio('csv')     % results/br_portfolio/irf_*.csv, rmse_*.csv
 ```
 
 Each rule on its own: `res = hetlearn.run(br19_target_believers());`.
-
-## Results
-
-Application 1 and the in-sample fit, from `results/br_portfolio/app1_summary.csv` and
-`rmse_long.csv`. The gap is in percentage points (pp); the root-mean-square error (RMSE) is of
-annualized inflation, in pp, from the Kalman history (`history.mode = 'kalman'`) over
-1966Q1-2026Q2; RE(t-1) is the RE model with t-1 information for inflation.
-
-| Rule | Avg. inflation 2022Q3-2026Q2 (%) | Peak gap to RE (pp) | Shares at the end of 2022Q2 | Inflation RMSE, one-step (pp) | RMSE / RE(t-1) | Log likelihood |
-|---|---:|---:|---|---:|---:|---:|
-| RE(t-1), `a1_re` | 2.59 | | | 1.483 | 1.000 | −2182.1 |
-| Baseline, `a1_learn` | 3.45 | 3.54 (2023Q1) | RE 0.409, BR 0.591 | 1.237 | 0.834 | −1839.8 |
-| Cognitive discounting | 4.09 | 3.23 (2023Q1) | RE 0.416, BR 0.584 | 1.120 | 0.755 | −1709.4 |
-| Myopia and anchoring | 3.42 | 3.68 (2023Q1) | RE 0.483, BR 0.517 | 1.209 | 0.816 | −1825.3 |
-| Diagnostic expectations | 4.75 | 4.74 (2023Q1) | RE 0.456, BR 0.544 | 1.325 | 0.894 | −2025.7 |
-| Target believers | 3.38 | 2.36 (2022Q4) | RE 0.340, BR 0.491, TB 0.169 | 1.121 | 0.756 | −1723.2 |
-| Intercept-only learners | 2.94 | 0.69 (2022Q4) | RE 0.388, IO 0.612 | 1.488 | 1.004 | −2192.8 |
-| Mean-only learners | 3.08 | 0.89 (2023Q4) | RE 0.710, BR 0.290 | 1.125 | 0.759 | −1702.6 |
-| Experience-based gain | 3.06 | 2.11 (2022Q4) | RE 0.425, BR 0.575 | 1.247 | 0.841 | −1857.6 |
-
-The projection facility acts in none of these runs.
