@@ -28,7 +28,7 @@ app5_density,a5_markup_re,a1_re,"density.enabled = true; density.shocks = {'epin
 app6_history,a6_inv_learn,a6_smooth_learn,history.mode = 'inversion'; history.re_states = 'smoothed',{'a6_smooth_learn'},true,App 6: history 1966Q1-2026Q2 backed out with the learning model
 app6_history,a6_kalman_learn,a6_smooth_learn,history.mode = 'kalman'; history.re_states = 'smoothed',{'a6_kalman_re'},true,App 6: Kalman history 1965Q1-2026Q2 of the learning model
 app6_history,a6_kalman_re,a6_smooth_re,history.mode = 'kalman'; history.re_states = 'smoothed',,true,"App 6: Kalman history 1965Q1-2026Q2, RE(t-1) benchmark"
-app6_history,a6_smooth_learn,a1_learn,"forecast.origin = qq(2026, 2); forecast.horizon = 4",{'a6_smooth_re'},true,App 6: learning on inflation over the RE-smoothed history 1966Q1-2026Q2
+app6_history,a6_smooth_learn,a1_learn,"forecast.origin = qq(2026, 2); forecast.horizon = 4",{'a6_smooth_re'},true,App 6: learning on inflation over the RE-filtered history 1966Q1-2026Q2
 app6_history,a6_smooth_re,a1_re,"forecast.origin = qq(2026, 2); forecast.horizon = 4",,true,"App 6: RE-smoothed history 1966Q1-2026Q2, rational expectations"
 base,sw07_learn,sw07_re,expectations.mode = 'switching',{'sw07_re'},false,"Forecast from the 2022Q2 inflation peak, learning on inflation"
 base,sw07_re,none,model = 'sw07'; forecast.origin = origin; forecast.horizon = 16; expectations.mode = 'rational'; expectations.variables = {'pinf'},,false,"Forecast from the 2022Q2 inflation peak, rational expectations"
