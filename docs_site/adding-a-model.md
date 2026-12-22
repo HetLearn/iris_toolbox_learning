@@ -101,8 +101,9 @@ P.std_eps_r = 0.24;
 end
 ```
 
-A package can hold several parameter files; the option `model_params` switches between them.
-The project uses published parameter values; the toolbox does not estimate them.
+A package can hold several parameter files; the option `model_params` switches between them, and
+`param_values` replaces single values. The packages of the project hold published values;
+[`hetlearn.estimate`](options/estimation.md) estimates parameters of any package.
 
 ## Step 3: the database
 
