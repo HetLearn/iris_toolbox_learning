@@ -20,8 +20,9 @@ function varargout = decreasing(cmd, varargin)
 %
 %   Counting: the count of an equation moves in 'update' only when its
 %   residual was observed in t (errors.rls.<target> finite). A quarter with
-%   missing data (event 'rls_missing', no update) does not count. As every
-%   gain state, the count moves whatever the projection facility did with the
+%   an 'rls_missing' event (no update) does not count; a gap in the database
+%   is not one, because the history gives the learners model values there. As
+%   every gain state, the count moves whatever the projection facility did with the
 %   candidate beliefs, and it carries on from the history into the forecast,
 %   density draws and evaluation origins. gain.value and gain.by_var are not
 %   used by this rule.
