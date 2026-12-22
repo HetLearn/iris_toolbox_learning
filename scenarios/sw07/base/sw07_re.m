@@ -49,6 +49,9 @@ cfg.expectations.variables = {'pinf'};        % forward-looking variables in the
 % cfg.expectations.re_variant = 'anchored';   % master (= default): 'anchored' (RE agents use the pure-RE forecast) | 'model_consistent'
 % cfg.expectations.re_info = 'lagged';        % master (default 'current'): 'current' (E_t x_{t+1}) | 'lagged' (E_{t-1} x_{t+1}: RE agents see data up to t-1)
 
+% cfg.expectations.types = {};                % further types of agents, e.g. {struct('name', 'RE', 'kind', 're'), ...}
+% cfg.expectations.transforms = [];           % transforms of the expectations: struct array kind, types, value, scope, exclude
+
 % ---- beliefs of the BR (adaptive learning) agents ------------------------------------------
 % cfg.beliefs.update = 'rls';                 % 'rls' (RLS with the gain below) | 'fixed'
 % cfg.beliefs.info = 'lagged';                % master (= default): 'lagged' (data up to t-1) | 'current' (period t, IJCB eq. 12)
@@ -62,7 +65,7 @@ cfg.expectations.variables = {'pinf'};        % forward-looking variables in the
 % cfg.beliefs.init.training_range = [];       % 'training_ols': [start, end]
 
 % ---- gain (IJCB eq. 13; endogenous gain: Kostyshyna, Ozden and Zhang 2024, eq. 9) ----------
-% cfg.gain.rule = 'koz';                      % master (default 'constant'): 'constant' | 'koz'
+% cfg.gain.rule = 'koz';                      % master (default 'constant'): 'constant' | 'koz' | 'decreasing'
 % cfg.gain.value = 0.05;                      % master (default 0.0585, IJCB posterior mean): constant gain; start of 'koz'
 % cfg.gain.by_var = struct();                 % e.g. by_var.pinf = 0.02
 % cfg.gain.koz.mu = 0.001;                    % 'koz': step size of the gain process (0 = constant gain)
@@ -73,12 +76,15 @@ cfg.expectations.variables = {'pinf'};        % forward-looking variables in the
 % cfg.gain.koz.error_scale = 1;               % 'koz': factor on the error (1 = model units, % per quarter)
 % cfg.gain.koz.structure = 'common';          % 'koz': 'common' (one process) | 'per_variable'
 % cfg.gain.koz.master = '';                   % 'koz' common: '' = the first learning variable
+% cfg.gain.decreasing.t0 = 0;                 % 'decreasing': the initial beliefs count as t0 + 1 observations
 
 % ---- population shares and switching (IJCB eqs. 14-15) -------------------------------------
 % cfg.shares.structure = 'per_variable';      % 'per_variable' | 'universal'
 % cfg.shares.master = {};                     % 'universal' only: variables whose squared errors drive the share
 % cfg.shares.init_n2 = 0.5;                   % master (= default): initial share of BR agents at beliefs.init.date
 % cfg.shares.fixed_n2 = [];                   % mode 'fixed_shares': scalar or struct by variable
+% cfg.shares.init = [];                       % with expectations.types: initial shares by type name; [] = init_n2 or equal shares
+% cfg.shares.fixed = [];                      % with expectations.types, mode 'fixed_shares': shares by type name
 % cfg.switching.rule = 'discrete_choice';
 % cfg.switching.intensity = 2;                % master (default 0.51, IJCB estimate on % per quarter data): chi
 % cfg.switching.memory = 0.8;                 % master (default 0.6): omega
@@ -88,10 +94,11 @@ cfg.expectations.variables = {'pinf'};        % forward-looking variables in the
 
 % ---- history stage ---------------------------------------------------------------------------
 % cfg.history.learn = true;                   % false: the initial beliefs apply at the origin
-% cfg.history.mode = 're_smoother';           % 're_smoother' | 'inversion' (history backed out with the learning model)
+% cfg.history.mode = 're_smoother';           % 're_smoother' | 'inversion' (history backed out with the learning model) | 'kalman'
 % cfg.history.re_states = 'filtered';         % master (default 'smoothed'): 're_smoother': RE forecasts and learners' data smoothed (two-sided) | 'filtered' (data up to t)
 % cfg.history.inversion.start = [];           % 'inversion': [] = beliefs.init.date
 % cfg.history.inversion.shocks = {};          % 'inversion': endogenized shocks; {} = every transition shock
+% cfg.history.kalman.init = 'stochastic';     % 'kalman': 'stochastic' (asymptotic distribution) | 'smoothed'
 % cfg.history.realtime = false;               % true: RE filter on data up to the origin only
 
 % ---- shocks over the horizon (all unanticipated) -------------------------------------------
