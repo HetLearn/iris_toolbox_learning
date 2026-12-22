@@ -22,9 +22,9 @@ function o = defaults()
 %     gain.koz.master = ''         the first learning variable (structure 'common')
 %
 %   Free-form subtrees (merged without name checks by load_options):
-%     beliefs.init.values, beliefs.plm.by_var, beliefs.plm.derived (checked
-%     to hold strings), gain.by_var, shares.fixed_n2 (when a struct),
-%     shocks.add, report.
+%     param_values, beliefs.init.values, beliefs.plm.by_var,
+%     beliefs.plm.derived (checked to hold strings), gain.by_var,
+%     shares.fixed_n2 (when a struct), shocks.add, report.
 %
 %   Replaced as a whole, not merged (the scenario's value replaces the
 %   master's or the default): conditions (a struct array, validated by
@@ -50,6 +50,8 @@ o.description = '';
 o.model = '';
 o.model_params = '';           % parameter function of the model package for this run, e.g. 'sw07_params_original';
                                %   '' = the package's spec.params (must be a .m file in the package folder)
+o.param_values = struct();     % free-form: values of single model parameters for this run, on top of that function,
+                               %   e.g. struct('kappa', 0.05, 'std_eps_r', 0.2); a name must be in the model
 
 % Forecast
 o.forecast = struct( ...
@@ -148,6 +150,7 @@ o.projection = struct( ...
 % History stage
 o.history = struct( ...
     'learn', true, ...
+    'start', [], ...           % first quarter the filter reads, in every mode; [] = the first of spec.filter_range
     'mode', 're_smoother', ... % 're_smoother' | 'inversion' (DESIGN 15) | BR 'kalman' (time-varying Kalman filter of
     ...                        %   the ALM, one-step prediction errors)
     're_states', 'smoothed', ... % 're_smoother' only: RE agents' forecasts and learners' data from the two-sided
@@ -198,6 +201,33 @@ o.policy = struct( ...
     'loss', struct('pinf', 1, 'ygap', 0.5, 'r', 0.1, 'dr', 0), ...  % weights by spec.policy.targets name; replaced, not merged
     'discount', [], ...            % [] = spec.policy.discount; or a number in (0, 1]
     'loss_horizon', []);           % [] = forecast.horizon; longer: zero-shock continuation
+
+% Estimation (read by hetlearn.estimate only; docs/USER_GUIDE.md section 8)
+o.estimation = struct( ...
+    'params', {{}}, ...        % one row per estimated parameter: {name, prior, p1, p2, lower, upper, start}
+    ...                        %   name   a model parameter ('kappa', 'std_eps_r') or the path of an option that holds a
+    ...                        %          number ('gain.value', 'switching.intensity')
+    ...                        %   prior  'normal' | 'gamma' | 'beta' | 'inv_gamma' (p1 = mean, p2 = standard deviation),
+    ...                        %          'inv_gamma_scale' (p1 = scale s, p2 = degrees of freedom), 'uniform' (p1, p2 =
+    ...                        %          the ends of the interval)
+    ...                        %   lower, upper  bounds of the search and the draws; [] or left out = the prior's support
+    ...                        %   start  start value of the search; [] or left out = the value of the run, or the prior mean
+    ...                        %          when that value is outside the bounds
+    'database', '', ...        % data file in the package folder (.csv, .mat); '' = spec.database
+    'sample', [], ...          % [first last] quarter of the data; [] = spec.filter_range
+    'presample', 4, ...        % quarters at the start of the sample that the filter reads and the likelihood leaves out;
+    ...                        %   learning starts after them
+    'mode', struct( ...        % search for the posterior mode
+        'starts', 1, ...       % number of searches: the first from the start values, the others from prior draws
+        'max_iter', 300, ...   % iterations of one search
+        'tol', 1e-5, ...       % a search ends when it improves the log posterior by less than this
+        'seed', 0), ...        % random numbers of the prior draws
+    'sampler', struct( ...     % random-walk Metropolis-Hastings
+        'draws', 0, ...        % draws per chain, the burn-in included; 0 = no sampling
+        'chains', 4, ...
+        'burn', 0.5, ...       % share of the draws discarded; the scale of the proposals is set within it
+        'acceptance', 0.33, ...  % acceptance rate that the scale is set for
+        'seed', 0));           % random numbers of the chains
 
 % Comparisons
 o.compare_with = {};
