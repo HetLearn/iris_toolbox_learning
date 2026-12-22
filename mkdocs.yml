@@ -5,7 +5,7 @@
 site_name: HetLearn
 site_url: https://hetlearn.github.io/iris_toolbox_learning/
 site_description: >-
-  MATLAB toolbox on IRIS for forecasts and scenarios with heterogeneous expectations:
+  MATLAB toolbox on IRIS for forecasts, scenarios and estimation with heterogeneous expectations:
   rational agents and adaptive learners whose shares switch on forecast performance.
 site_author: Tolga Özden
 repo_url: https://github.com/HetLearn/iris_toolbox_learning
@@ -106,6 +106,8 @@ nav:
       - "Application 5: density forecasts": applications/app5-density.md
       - "Application 6: history and decompositions": applications/app6-history.md
       - "Application 7: further expectation rules": applications/app7-rules.md
+      - "Application 8: estimated expectations": applications/app8-estimation.md
+      - "Application 9: a published posterior": applications/app9-published-posterior.md
   - Options:
       - options/index.md
       - Expectations: options/expectations.md
@@ -123,6 +125,7 @@ nav:
       - Shock decompositions: options/decompositions.md
       - Forecast evaluation: options/evaluation.md
       - Further expectation rules: options/further-expectation-rules.md
+      - Estimation: options/estimation.md
   - Adding a model: adding-a-model.md
   - Reference:
       - Options reference: reference/options.md
