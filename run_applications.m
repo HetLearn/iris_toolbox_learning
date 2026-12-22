@@ -20,7 +20,8 @@ function L = run_applications(groups, varargin)
 %   Every scenario is one file in scenarios/sw07/<folder>/<id>.m; open it to see
 %   or change its settings (base/sw07_re.m lists every option). Each run
 %   overwrites results/<id>/. A failing scenario is reported, logged and
-%   skipped, and the next one runs. Every run, decomposition and evaluation
+%   skipped, and the next one runs; results.mat of an earlier run is renamed
+%   to results_previous.mat. Every run, decomposition and evaluation
 %   part adds one row to results/run_log.csv: logged, group, id, status
 %   (ok | error), runtime_s, events, message.
 %
@@ -197,6 +198,12 @@ for i = 1:numel(ids)
         msg = one_line(err);
         fprintf(2, '%s: ERROR after %.1f s: %s\n', id, toc(t0), msg);
         L = [L; log_row(root, group, id, 'error', toc(t0), NaN, msg)]; %#ok<AGROW>
+        % set the results of an earlier run aside, so that no later step takes them for this run's
+        old = fullfile(root, 'results', id, 'results.mat');
+        if exist(old, 'file') == 2
+            movefile(old, fullfile(root, 'results', id, 'results_previous.mat'));
+            fprintf(2, '%s: the results of the earlier run are now results_previous.mat\n', id);
+        end
     end
 end
 end
