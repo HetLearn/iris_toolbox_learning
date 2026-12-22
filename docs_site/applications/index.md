@@ -1,9 +1,13 @@
 # Applications
 
-The project runs seven applications on the Smets and Wouters (2007) model (SW07), all from the
-2022Q2 inflation peak or over the full history, each in a rational expectations (RE) version
-and a learning version. They share the [project baseline](app1-peak.md#3-the-baseline-settings)
-and differ only in the lines their scenario files set.
+Seven worked examples on the Smets and Wouters (2007) model (SW07). Each page starts with a question and
+its answer, then gives the scenario files and variations to try.
+{ .lead }
+
+All of them start from the 2022Q2 inflation peak or run over the full history, in a rational expectations
+(RE) version and a learning version. They share the
+[project baseline](app1-peak.md#3-the-baseline-settings) and differ only in the lines their scenario files
+set. [Application 1](app1-peak.md) is the main tutorial and the place to begin.
 
 | Application | Question | Main option | Scenario folder | Runner | Time |
 |---|---|---|---|---|---|
@@ -45,8 +49,8 @@ group table. Application 7 has its own runner, `run_br_app1` ([Application 7](ap
 
 ## Results used on these pages
 
-All numbers on the application pages come from the summary tables of the baseline run
-(`results/summary_v3/`). Inflation, output and consumption growth are in % quarter on quarter,
+The numbers on the application pages come from the summary tables of the baseline run
+(`results/summary_v3/`), those of Application 7 from `results/br_portfolio/`. Inflation, output and consumption growth are in % quarter on quarter,
 annualized, the policy rate in % a year, differences in percentage points (pp).
 
 ## Checks and reproduction
@@ -69,5 +73,6 @@ run_applications('all')                         % every group; about 3 hours, mo
 run('results/summary_v3/build_summary_v3.m')    % summary tables and checks, about 3 minutes
 ```
 
-The summary script reads the results of every scenario, so it needs all groups, not only
-`app1`.
+The summary script needs the results of all these groups, not only `app1`, and stops with a list of the
+runs that are missing. Application 7 has its own tables, `run_br_app1('csv')` and
+`run_br_portfolio('csv')`.
