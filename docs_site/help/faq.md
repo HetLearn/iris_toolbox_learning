@@ -51,9 +51,9 @@ The summary takes each status from `results/run_log.csv`, which only `run_applic
 SW07 scenarios that should appear in the summary are run through `run_applications('<id>')`.
 
 **How are a re-filter and new model files forced?**
-By deleting the relevant files in `models/<name>/generated/` (or the folder). Cache names carry
-a hash of the model text, parameters, data and range, so a stale cache is never used; deleting
-is only needed to force a rebuild.
+By deleting the relevant files in `models/<name>/generated/` (or the folder). Each cache
+carries a hash of the model text, parameters, data and range, and one that no longer matches is
+rebuilt, so deleting is only needed to force a rebuild.
 
 **Can several MATLAB sessions run in parallel?**
 Yes, once the model caches exist (run any group once first). Two sessions must never write the
@@ -83,13 +83,13 @@ MATLAB session: they put that file first on the path.
 ```matlab
 addpath(fullfile(pwd, 'tests'))
 run_tests({'test_options', 'test_rls', 'test_switching'})   % a subset
-run_tests()                                                  % every suite; more than 9 minutes
+run_tests()                                                  % every suite; up to an hour
 ```
 
-- Four checks compare with stored references exactly (`test_inversion` S3b, `test_gain` G14,
-  `test_re_states` S1, `test_re_info` T6b), and so does `test_br_regression`. They run at the
-  default thread count: with `maxNumCompThreads(2)` the results differ by about 1e-12.
-- `test_generator` runs in a session of its own.
+- Comparisons with stored references (`test_inversion`, `test_gain`, `test_re_states`,
+  `test_re_info`, `test_br_regression`) allow a difference of 1e-9, because the number of threads and
+  the processor change results by about 1e-12.
+- Several sessions can share the suites if each works in its own copy of the repository.
 - `test_re_info` takes about 8 minutes; `test_re_info('toy')`, `('sw07_model')`,
   `('sw07_runs')` and `('sw07_stages')` run its parts.
 - The tests never read `scenarios/` or `results/`; they write to `tests/output/`.
