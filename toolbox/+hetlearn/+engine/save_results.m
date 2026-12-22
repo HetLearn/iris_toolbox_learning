@@ -21,12 +21,15 @@ function outDir = save_results(res, spec, resultsDir)
 %                        projection.facility = 'none', the file is not written
 %                        and a warning (hetlearn:save_results:compare) names the
 %                        error; this run's own files are kept and the run does
-%                        not fail
+%                        not fail. compare_*.csv files left by an earlier run of
+%                        this id are deleted first
 %     density.mat, density_quantiles.csv, density_events.csv
 %                        when res.density exists (density.enabled;
 %                        hetlearn.density.write_outputs); res.density is not
 %                        stored in results.mat. Without it, density files
 %                        left by an earlier run of this id are deleted.
+%   decomposition.csv and decomposition_check.csv of an earlier run of this id
+%   are deleted too; hetlearn.decompose writes them again.
 %   Dates are written as text such as 2022Q3.
 
 id = res.cfg.id;
@@ -40,6 +43,13 @@ if isfield(res, 'density')
     res = rmfield(res, 'density');
 end
 save(fullfile(outDir, 'results.mat'), 'res');
+% decompositions of an earlier run of this id (hetlearn.decompose reads results.mat)
+stale = {'decomposition.csv', 'decomposition_check.csv'};
+for i = 1:numel(stale)
+    if exist(fullfile(outDir, stale{i}), 'file') == 2
+        delete(fullfile(outDir, stale{i}));
+    end
+end
 if isempty(D)
     stale = {'density.mat', 'density_quantiles.csv', 'density_events.csv'};
     for i = 1:numel(stale)
@@ -99,6 +109,10 @@ end
 fclose(fid);
 
 % comparisons
+stale = dir(fullfile(outDir, 'compare_*.csv'));
+for i = 1:numel(stale)
+    delete(fullfile(outDir, stale(i).name));
+end
 for i = 1:numel(res.cfg.compare_with)
     oid = res.cfg.compare_with{i};
     try
