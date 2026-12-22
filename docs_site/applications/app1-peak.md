@@ -1,21 +1,29 @@
 # Application 1: forecast from the 2022Q2 inflation peak
 
-This is the main tutorial. It takes one question through the whole toolbox: the scenario
-files, the run, what happens inside it, the output files, and the results with the figures
-and numbers of the project's baseline (summary tables in `results/summary_v3/`).
+US inflation, measured by the GDP deflator, peaked in 2022Q2 at 8.9% annualized. Suppose no
+further shocks had hit the economy from that quarter on. How fast would inflation have come down
+if every agent had rational expectations (RE), and how fast if part of the population learned from
+past inflation instead?
+{ .lead }
 
-**The question.** US inflation (GDP deflator) peaked in 2022Q2 at 8.9% annualized. Suppose
-that from that quarter on no further shocks hit the economy. How fast does inflation come
-down if every agent has rational expectations (RE), and how fast if part of the population
-forms inflation expectations by adaptive learning, with the share of learners moving with
-recent forecast performance?
+With learners, the disinflation is much slower. The learners' forecasting rule was estimated on data
+that end with the surge, so at the peak it treats high inflation as persistent. Their forecasts feed
+into prices, inflation stays high, and the forecasts turn out well enough that more agents adopt the
+rule. The two paths below start from the same quarter and differ only in how inflation expectations
+are formed.
 
-!!! abstract "Result in one line"
-    With learners, average inflation over 2022Q3-2026Q2 is **3.45%** against **2.59%** under
-    rational expectations. The gap peaks at **+3.54 percentage points (pp)** in 2023Q1. The
-    learners' share of inflation expectations is **0.591** at the origin and rises to
-    **0.685** in 2023Q1, because the learners' perceived persistence of inflation is above one
-    at the peak (AR(1) coefficient **1.061**).
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 1.** Inflation from the 2022Q2 peak without further shocks</figcaption>
+<div class="hl-chart" data-chart="app1" data-panels="inflation" data-columns="1"></div>
+<p class="hl-figure__note" markdown>The forecasts start in 2022Q3 (shaded). The data have a gap in 2020Q1-2020Q3, which are treated as missing.</p>
+</figure>
+
+Average inflation over 2022Q3-2026Q2 is 3.45% with learners and 2.59% under rational expectations.
+The gap is widest in 2023Q1, at about three and a half percentage points. It closes during 2024, and
+from 2024Q4 inflation in the learning economy runs below the RE path.
+
+The rest of the page is the main tutorial of the toolbox. It follows this forecast from the scenario
+files to the output files, then reads the results in full and changes the assumptions one at a time.
 
 ## 1. The model and the data
 
@@ -216,74 +224,85 @@ res.events                   % empty table: the facility never acted
 
 ## 8. Results
 
-![Application 1](../assets/figures/fig_app1.png){ .figure }
+Inflation is the variable with learners, but the whole economy responds. The central bank follows its
+Taylor rule, so higher inflation brings a higher policy rate, and a higher rate slows output. Figure 2
+shows these two responses together with the learners' share, which drives the difference between the
+two economies.
 
-*Panels a-d: data (black), RE benchmark `a1_re` (blue, dashed) and learning economy
-`a1_learn` (orange), annualized, with the forecast shaded. Panel e: the learners'
-end-of-quarter share \(n_2\). The data line has a gap in the 2020 quarters, treated as
-missing.*
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 2.** Policy rate, output growth and the learners' share</figcaption>
+<div class="hl-chart" data-chart="app1" data-panels="rate growth share"></div>
+<p class="hl-figure__note" markdown>The share is computed at the end of each quarter and enters the model in the next one. After 2022Q2 it is the share along the zero-shock forecast.</p>
+</figure>
 
-Averages of the forecast, in percent (inflation and growth rates quarter on quarter (q/q),
-annualized; policy rate % a year):
+The policy rate peaks near 7% in 2023, well above the RE path, and output growth is lower for
+about two years. The share rises until early 2023 because the learners' forecasts do well while inflation
+stays high. Once inflation falls faster than an AR(1) predicts, their errors grow, and with no new
+shocks the share drifts back toward one half
+([Shares and switching](../options/switching.md#with-zero-future-shocks)).
 
-| Variable | Data | RE | Learning | L − RE | Data | RE | Learning | L − RE |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| | **2022Q3-2023Q2** | | | | **2022Q3-2026Q2** | | | |
-| Inflation | 3.50 | 4.54 | 7.73 | +3.20 | 3.21 | 2.59 | 3.45 | +0.86 |
-| Policy rate | 3.84 | 3.93 | 5.53 | +1.59 | 4.41 | 4.53 | 5.42 | +0.88 |
-| Output growth | 1.65 | 3.57 | 1.86 | −1.70 | 1.44 | 3.69 | 3.39 | −0.29 |
-| Consumption growth | 1.38 | 2.10 | 0.86 | −1.24 | 1.42 | 2.27 | 1.96 | −0.31 |
+The table gives the averages behind the figures. Inflation and the growth rates are quarter on
+quarter, annualized, in percent; the policy rate is in percent a year; the gap is learning minus RE in
+percentage points (pp).
 
-Inflation quarter by quarter (annualized):
+<div class="numbers" markdown>
 
-| Quarter | RE | Learning | Learners' share in force |
-|---|---:|---:|---:|
-| 2022Q3 | 6.27 | 8.87 | 0.591 |
-| 2023Q2 | 3.17 | 6.30 | 0.685 |
-| 2024Q2 | 1.85 | 2.39 | 0.625 |
-| 2026Q2 | 2.02 | 1.25 | 0.516 |
+| | Data | RE | Learning | Gap |
+|---|---:|---:|---:|---:|
+| **First year, 2022Q3-2023Q2** | | | | |
+| Inflation | 3.50 | 4.54 | 7.73 | +3.20 |
+| Policy rate | 3.84 | 3.93 | 5.53 | +1.59 |
+| Output growth | 1.65 | 3.57 | 1.86 | −1.70 |
+| Consumption growth | 1.38 | 2.10 | 0.86 | −1.24 |
+| **Four years, 2022Q3-2026Q2** | | | | |
+| Inflation | 3.21 | 2.59 | 3.45 | +0.86 |
+| Policy rate | 4.41 | 4.53 | 5.42 | +0.88 |
+| Output growth | 1.44 | 3.69 | 3.39 | −0.29 |
+| Consumption growth | 1.42 | 2.27 | 1.96 | −0.31 |
 
-Learners slow the disinflation. Under RE inflation falls from 8.9% to 6.3% in the first
-quarter and to 3.2% a year later; with learners it is still 8.9% in 2022Q3 and 6.3% a year
-later. At the origin the learners' AR(1) coefficient is 1.061: after the 2021-22 surge they
-perceive inflation as explosive, so their forecast extrapolates the peak, and while inflation
-stays high their forecasts do well and their share rises to 0.685. The Taylor rule responds to
-the higher inflation. The policy rate averages 5.42% against 4.53% under RE and peaks near 7% in
-2023, and output and consumption growth are lower in the first year.
+</div>
 
-From 2024Q4 inflation in the learning economy is below the RE path (1.25% against 2.02% in
-2026Q2), and the share drifts back toward 0.5, as in any zero-shock forecast
-([Shares and switching](../options/switching.md#with-zero-future-shocks)). Realized inflation
-averaged 3.21%, between the two forecasts. The data fell much faster than the learners' AR(1)
-predicted: on the data, the learners' share fell to 0.229 in 2022Q4 (next section).
+Realized inflation averaged 3.21%, between the two forecasts. In the first year it fell faster than
+either economy predicts, and much faster than the learners' AR(1) does. The learners of the model run on
+the actual data therefore lost share quickly after the peak, as the next section shows.
 
 ## 9. The learners over the history
 
-The learners' beliefs and share at the origin are the product of learning over 1966Q1-2022Q2.
-`a6_smooth_learn` is `a1_learn` with the origin moved to 2026Q2, so it shows the same history
-continued on the data:
+The learners' beliefs and share at the forecast origin are the product of learning over
+1966Q1-2022Q2. The scenario `a6_smooth_learn` is `a1_learn` with the origin moved to 2026Q2, so it
+continues the same history on the data. Figure 3 compares it with the zero-shock forecast. Two features
+matter for the application: the learners' share when the forecast starts, and how persistent they
+believe inflation to be.
 
-![Learners' share and perceived persistence, 1966-2026](../assets/figures/fig_history.png){ .figure }
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 3.** The learners' share and perceived persistence, 1966Q1-2026Q2</figcaption>
+<div class="hl-chart" data-chart="history"></div>
+<p class="hl-figure__note" markdown>Perceived persistence is the AR(1) coefficient of the learners' inflation rule. At a value of one or more, they expect a deviation of inflation never to die out.</p>
+</figure>
 
-*Panel a: the learners' end-of-quarter share \(n_2\). Panel b: the AR(1) coefficient
-\(\beta\) of their inflation PLM. Solid: learning on the RE-filtered history 1966Q1-2026Q2
-(`a6_smooth_learn`); dash-dot: the Application 1 forecast from 2022Q2. The reference lines
-mark a share of 0.5 and \(\beta = 1\).*
+The share moves around one half for most of the sample. It fell in 2021, when the first surge in
+inflation surprised the learners more than the RE agents, and recovered as inflation stayed high, to
+0.591 at the origin. On the actual data it then dropped to 0.229 in 2022Q4, because inflation came down
+faster than an AR(1) would have it.
 
-| Statistic, 1966Q1-2022Q2 | Share \(n_2\) | \(\beta\) |
+Perceived persistence is high from the mid-1970s to the early 2000s, falls to about 0.3 in the late
+2010s, when inflation was low and stable, and jumps with the surge of 2021-2022. It is at or above one
+in only three quarters: 1974Q3, 2022Q1 and 2022Q2. The forecast therefore starts at the
+highest value of the whole sample, 1.061, and this is why the learners extrapolate the peak.
+
+<div class="numbers" markdown>
+
+| Statistic, 1966Q1-2022Q2 | Learners' share | Perceived persistence |
 |---|---:|---:|
 | Mean | 0.528 | 0.747 |
 | Minimum | 0.303 (1975Q2) | 0.274 (2017Q3) |
 | Maximum | 0.718 (2013Q3) | 1.061 (2022Q2) |
 
-\(\beta\) is at or above 1 in three quarters only: 1974Q3, 2022Q1 and 2022Q2. The share was
-0.527 at the end of 2019Q4, fell to 0.467 at the end of 2021Q2, when the first surge in
-inflation surprised the learners more than the RE agents, and rose to 0.591 at the end of
-2022Q2.
+</div>
 
 ## 10. Plotting from the result struct
 
-The figures above are drawn from the summary tables. A new run can be plotted straight from
+The figures on this page are drawn from the summary tables. A new run can be plotted straight from
 `res`:
 
 ```matlab
@@ -331,8 +350,23 @@ hetlearn.run(cfg);
 T = hetlearn.compare({'a1_learn', 'a1_chi051', 'a1_mem06', 'a1_const', 'a1_info_t', 'a1_ar2'}, {'pinfobs'});
 ```
 
-The project runs a set of such variants as saved scenarios. Average inflation over
-2022Q3-2026Q2 and the learners' share at the end of 2022Q2:
+The project keeps a set of such variants as saved scenarios. Figure 4 shows how far each one moves
+average inflation away from the baseline. The dashed lines mark the baseline and the economy in which
+every agent is rational.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Figure 4.** Average inflation when one assumption of Application 1 changes</figcaption>
+<div class="hl-chart" data-chart="variants"></div>
+<p class="hl-figure__note" markdown>Average over 2022Q3-2026Q2. Each row changes only what its label says.</p>
+</figure>
+
+Settings of the gain and of the switching rule move the result by a few tenths of a point. Two choices
+matter more. The first is the learners' model. When it includes the output gap and the policy rate,
+average inflation is close to the RE value, although the path is different: inflation holds up for a few
+quarters, then drops below the RE path. The second is who learns what. With learning on all twelve
+forward-looking variables the outcome depends on the check that keeps beliefs stable
+([Projection facility](../options/projection-facility.md)). With model-consistent RE agents, who take the
+learners into account, inflation rises further before it collapses ([RE agents](../options/re-agents.md)).
 
 | Scenario | Change from `a1_learn` | Inflation (%) | Share at origin |
 |---|---|---:|---:|
@@ -353,14 +387,8 @@ The project runs a set of such variants as saved scenarios. Average inflation ov
 | `v3_all` | `expectations.variables = 'all'` (facility `'alm'`) | 14.50 | 0.698 |
 | `v3_all_plm_alm` | the same with facility `'plm_alm'` | 2.72 | 0.694 |
 
-The PLM matters most. The figure compares four of them:
-
-![Perceived laws of motion](../assets/figures/fig_plm.png){ .figure }
-
-*Inflation, the learners' share and the largest root of the PLM under the baseline AR(1),
-an AR(2) and two vector autoregressive (VAR(1)) PLMs; the reference line marks a root of 1.
-Every PLM has a largest root at or above 1 at the 2022Q2 origin (AR(1) 1.061, AR(2) 1.086,
-VAR(1) in three variables 1.030, VAR(1) in twelve variables 1.004).*
+The figure on the page of the [perceived laws of motion](../options/plm.md) draws the inflation paths
+under each of the learners' models.
 
 Details for each option: [Perceived laws of motion](../options/plm.md),
 [Gains](../options/gains.md), [Shares and switching](../options/switching.md),
