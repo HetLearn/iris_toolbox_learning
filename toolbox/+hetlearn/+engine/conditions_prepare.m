@@ -53,6 +53,14 @@ for i = 1:numel(cs)
         if strcmp(c.type, 'delta')
             key = hetlearn.engine.conditions_key(c.reference);
             tgt = refs.(key).(c.variable)(dt(q)) + v(q);
+            if ~isfinite(tgt) && isfinite(v(q))
+                error('hetlearn:engine:conditions', ['conditions(%d): the reference path ''%s'' has no value of ' ...
+                    '%s in %s, so the ''delta'' target is not defined.'], i, c.reference, c.variable, char(dat2str(dt(q))));
+            end
+        end
+        if ~isfinite(tgt)
+            error('hetlearn:engine:conditions', 'conditions(%d): the value of %s in %s is not a finite number.', ...
+                i, c.variable, char(dat2str(dt(q))));
         end
         if any(strcmp(C(k).vars, c.variable))
             error('hetlearn:engine:conditions', 'Variable %s is conditioned twice in %s.', ...
