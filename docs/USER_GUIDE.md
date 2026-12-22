@@ -1347,7 +1347,7 @@ forecast from the 2022Q2 peak at these estimates, with `history.mode = 'kalman'`
 and forecast are those of the estimated model.
 
 Run times on a laptop, added up over all pieces: `est_as07_re` 15 minutes, `est_ijcb3_re` half an
-hour, `est_ijcb3_learners` about 6 hours and `est_ijcb3_learn` about 17 hours, because its chains are
+hour, `est_ijcb3_learners` about 6 hours and `est_ijcb3_learn` about 19 hours, because its chains are
 the longest. With four sessions side by side (8.5) the last two take about 2 and 5 hours. The forecasts
 take a few seconds each.
 
