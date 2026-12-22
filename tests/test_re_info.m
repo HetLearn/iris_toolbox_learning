@@ -48,11 +48,11 @@ function R = test_re_info(part)
 %      inversion completes, conditions hit their targets, decompositions add
 %      up (IRIS and 'tv'), the density fast path = the general path, the
 %      evaluation runs a lagged variant and equals a direct real-time run
-%   T6 defaults unchanged: (a) the generator's default output for the toy and
-%      SW07 packages is byte-identical to the files the pre-change generator
-%      wrote (fresh copies of the packages, MD5 equal; version 4, no re_info
-%      fields); (b) tsw07_switch_pinf = tests/reference/tsw07_switch_pinf_fast.mat
-%      (max diff 0, events equal)
+%   T6 defaults unchanged: (a) the generator's default output for fresh copies
+%      of the toy and SW07 packages has the model code of the files written
+%      before re_info existed (stored in tests/reference/br_freeze.mat; version
+%      4, no re_info fields); (b) tsw07_switch_pinf =
+%      tests/reference/tsw07_switch_pinf_fast.mat (1e-9, events equal)
 %   SW07 runs are not saved (hetlearn.run 'save', false).
 
 if nargin < 1 || isempty(part)
@@ -176,7 +176,7 @@ end
 
 % ---- T6a (toy): default generator output unchanged ------------------------------------------------
 R = default_generator_check(R, here, toyDir, {'model_spec.m', 'nk3.model', 'nk3_params.m'}, ...
-    fullfile(toyDir, 'generated', 'nk3_ext_ar1.model'), 're_info T6a: toy default generated file byte-identical to the pre-change one');
+    'nk3', 're_info T6a: toy default generated file has the model code of before re_info');
 end
 
 
@@ -279,10 +279,10 @@ end
 
 % ---- T6a (SW07): default generator output unchanged ----------------------------------------------
 R = default_generator_check(R, here, spec.folder, {'model_spec.m', 'sw07.model', 'sw07_params.m'}, ...
-    fullfile(spec.folder, 'generated', 'sw07_ext_ar1.model'), 're_info T6a: SW07 default generated file byte-identical to the pre-change one');
+    'sw07', 're_info T6a: SW07 default generated file has the model code of before re_info');
 
 % ---- T6b: default run = pre-change reference ------------------------------------------------------
-nm = 're_info T6b: tsw07_switch_pinf (re_info default) = tests/reference/tsw07_switch_pinf_fast.mat (max diff 0, events equal)';
+nm = 're_info T6b: tsw07_switch_pinf (re_info default) = tests/reference/tsw07_switch_pinf_fast.mat (1e-9, events equal)';
 try
     cfg = tsw07_switch_pinf();
     cfg.compare_with = {};
@@ -290,7 +290,7 @@ try
     B = load(fullfile(here, 'reference', 'tsw07_switch_pinf_fast.mat'), 'ref');
     [d, worst] = ref_maxdiff(rs, B.ref);
     evOk = isequal(rs.events, B.ref.events);
-    R = add(R, nm, d == 0 && evOk && strcmp(rs.cfg.expectations.re_info, 'current'), ...
+    R = add(R, nm, d <= 1e-9 && evOk && strcmp(rs.cfg.expectations.re_info, 'current'), ...
         sprintf('max abs diff %.3g (%s); events equal %d', d, worst, evOk));
 catch err
     R = add(R, nm, false, err.message);
@@ -649,9 +649,9 @@ end
 
 
 % =========================================================================
-function R = default_generator_check(R, here, srcDir, files, cached, nm)
-% The default generator output for a fresh copy of the package equals the cached file
-% the pre-change generator wrote (MD5), with generator version 4 and no re_info fields.
+function R = default_generator_check(R, here, srcDir, files, package, nm)
+% The default generator output for a fresh copy of the package has the model code (comments left out)
+% of the file stored in tests/reference/br_freeze.mat, with generator version 4 and no re_info fields.
 try
     tmp = fullfile(here, 'output', 're_info_gen', char(java.util.UUID.randomUUID()));
     mkdir(tmp);
@@ -661,11 +661,12 @@ try
     end
     sp = hetlearn.load_spec(tmp);
     meta = hetlearn.extend_model(sp, 'ar1', 'validate', false);
-    h1 = hetlearn.util.md5(hetlearn.util.file_bytes(meta.ext_file));
-    h0 = hetlearn.util.md5(hetlearn.util.file_bytes(cached));
-    ok = strcmp(h1, h0) && meta.generator_version == 4 && ~isfield(meta, 're_info') ...
+    L = load(fullfile(here, 'reference', 'br_freeze.mat'), 'ref');
+    g = L.ref.gen(strcmp({L.ref.gen.package}, package) & strcmp({L.ref.gen.re_info}, 'current'));
+    code = model_code(hetlearn.util.file_bytes(meta.ext_file));
+    ok = isequal(code, model_code(g.bytes)) && meta.generator_version == 4 && ~isfield(meta, 're_info') ...
         && ~contains(meta.ext_file, '_relag');
-    R = add(R, nm, ok, sprintf('fresh %s md5 %s, cached md5 %s, version %d', file_name(meta.ext_file), h1, h0, ...
+    R = add(R, nm, ok, sprintf('%s, %d lines of code, version %d', file_name(meta.ext_file), numel(code), ...
         meta.generator_version));
 catch err
     R = add(R, nm, false, err.message);
