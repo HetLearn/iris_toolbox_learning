@@ -6,9 +6,11 @@ estimate on US data for 1983Q1-2002Q4: an Euler equation, a Phillips curve and a
 with smoothing, technology-growth and government-spending shocks, a policy shock, and three
 observables (per capita output growth, CPI inflation, federal funds rate) with measurement
 errors. Equations and measurement come from the book's replication code; the parameters are
-the published posterior means. Nothing is estimated or sampled in this package. This is the third model of the HetLearn portfolio (template `models/ijcb3/`) and
-a model for application 1: the forecast from the 2022Q2 inflation peak, RE against learning on
-inflation with anchored RE agents (`scenarios/as07/app1_peak/`).
+the published posterior means. This is the third model of the HetLearn portfolio (template
+`models/ijcb3/`) and a model for application 1: the forecast from the 2022Q2 inflation peak, RE
+against learning on inflation with anchored RE agents (`scenarios/as07/app1_peak/`). It is also the
+test case of the toolbox's estimation, which reproduces the posterior of the book's code
+(`scenarios/as07/estimation/`; "Estimation" below).
 
 ## Files
 
@@ -17,8 +19,9 @@ inflation with anchored RE agents (`scenarios/as07/app1_peak/`).
 | `model_spec.m` | package contract: filter range 1965Q1-2026Q2, observables `dy`, `pinfobs`, `robs`, report labels/units/scale (4 annualises `dy`; `pinfobs` and `robs` are already annualised); no `spec.policy` yet |
 | `as07.model` | IRIS model file, linear; leads as `x{+1}`; every equation labelled |
 | `as07_params.m` | published posterior means (Herbst-Schorfheide Ch. 4 slides); 5-95% intervals and priors in comments; measurement errors from `sysmat.m` |
-| `estimation/hs2016/` | the book's replication files, unchanged, as provenance for the equations, the measurement and the data: `DSGE-Estimation.zip` (folder "DSGE Estimation": `Mfiles/`, `LRE/`, `Matfiles/`, `Optimization Routines/`, `us.txt`, `ReadMe.txt`, `Candidate.m`, `MetropolisHastings.m`, figures) and, in `book_data/`, `README`, `dsge1_data.csv`, `dsge1_great_rec_data.csv` from `book-data.zip`. Source: https://web.sas.upenn.edu/schorf/companion-web-site-bayesian-estimation-of-dsge-models/. The package does not use `Matfiles/` |
-| `data/` | `build_database.m` -> `as07_database.csv/.mat`, `us_txt_match.csv`; FRED raw file in `raw/`; `README.md` |
+| `estimation/hs2016/` | the book's replication files, unchanged, as provenance for the equations, the measurement and the data: the content of `DSGE-Estimation.zip` (`Mfiles/`, `LRE/`, `Matfiles/`, `Optimization Routines/`, `us.txt`, `ReadMe.txt`, `Candidate.m`, `MetropolisHastings.m`, figures) and, in `book_data/`, `README`, `dsge1_data.csv`, `dsge1_great_rec_data.csv` from `book-data.zip`. Source: https://web.sas.upenn.edu/schorf/companion-web-site-bayesian-estimation-of-dsge-models/. `tests/test_estimation.m` compares with the draws and the mode in `Matfiles/` |
+| `estimates/est_as07_re.csv` | the output table of `hetlearn.estimate(est_as07_re())`: priors, mode, means, 90% intervals |
+| `data/` | `build_database.m` -> `as07_database.csv/.mat`, `us_txt_match.csv`; `build_hs2016_database.m` -> `as07_hs2016.csv`, the book's data for the estimation; FRED raw file in `raw/`; `README.md` |
 | `validation/` | `check_model.m` (IRIS and the book's code, no HetLearn engine) -> `RESULTS.txt`, `irfs.csv`, `smoothed_history.csv` |
 
 The book's code is not on the MATLAB path (`setup_paths` does not add `models/`).
@@ -197,6 +200,28 @@ zero: its 2009Q1-2015Q4 mean is 3.44% (trough -1.15% in 2009Q1, 5.14% in 2011Q4)
   eps_z -0.13, eps_g -0.55, eps_r -1.19 (5.4 sd), me_dy -0.01, me_pinfobs 0.33, me_robs -0.97.
   The filter reads the 2022 surge as policy far below the rule. Only output growth is observed,
   so the levels of y and g are loosely pinned down; the gap y - g drives inflation and the rule.
+
+## Estimation
+
+`scenarios/as07/estimation/est_as07_re.m` repeats the book's estimation with `hetlearn.estimate`: the
+data of `us.txt`, the priors of `prior.m`, the fixed measurement errors of `sysmat.m`, 80 quarters,
+no presample. Compared with the authors' files:
+
+- The log posterior density equals the one stored with each of their 250 draws
+  (`Matfiles/mhdraws.mat`) to 8e-12, and the log likelihood at the published values is
+  -315.91557171 in both.
+- The search ends at the mode they store (`Matfiles/MH_candidate.mat`): log posterior -312.987,
+  with `kappa` at the upper end of its uniform prior. The density has a slope there and no
+  curvature, so there is no Laplace approximation.
+- The chains (four of 20,000 draws, half discarded) and the published table agree for most
+  parameters, but not for the technology shock. The table has a standard deviation of 0.31
+  (0.26-0.36) and a persistence of 0.88, the chains 0.20 (0.17-0.24) and 0.92. The stored mode has 0.19 and
+  0.92, so the posted code and the printed table do not describe the same posterior. Leaving out
+  the measurement errors does not explain it: the standard deviation is then 0.19. The reason is
+  not known.
+
+The package keeps the published table's values. The estimates are in
+`estimates/est_as07_re.csv` and on the website, Application 9.
 
 ## Open issues
 
