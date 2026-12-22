@@ -83,8 +83,21 @@ shares are held for many quarters is mostly the facility's doing.
 
 ## In the project
 
-The facility never acts in Applications 1-6 (point forecasts) or in model variants 2 and 4. It
-matters for learning on all twelve forward-looking variables (model variant 3):
+With learning on inflation only, the facility never acts in Applications 1 to 4, 6 and 7, nor with other
+gains or learners' models. It matters when all twelve forward-looking variables of the model are learned.
+The figure shows Application 1 in that case, under the two settings of the facility.
+
+<figure class="hl-figure" markdown>
+<figcaption markdown>**Inflation from the 2022Q2 peak when every forward-looking variable is learned**</figcaption>
+<div class="hl-chart" data-chart="facility"></div>
+<p class="hl-figure__note" markdown>No shocks after 2022Q2. The two reference paths are the same in both panels.</p>
+</figure>
+
+When only the model is checked, the learners may hold explosive beliefs as long as the model still has a
+solution. Inflation then keeps rising through the whole forecast. When each perceived law of motion is
+checked as well, explosive beliefs are rejected one by one and inflation comes down.
+
+<div class="numbers" markdown>
 
 | Scenario | Facility | Average inflation 2022Q3-2026Q2 (%) | Events |
 |---|---|---:|---|
@@ -92,6 +105,11 @@ matters for learning on all twelve forward-looking variables (model variant 3):
 | `v3_all` = `v3_all_alm` | `'alm'` | 14.50 | 4 belief reverts, 17 kept shares |
 | `v3_all_plm_alm` | `'plm_alm'` | 2.72 | 87 PLM blocks kept |
 
-With no facility the same all-variable run averaged 33.48%. Elsewhere the facility acts in
-`v1_mc_learn` (model-consistent rational expectations agents, 4 belief reverts), in 23 of the
-500 learning mark-up density draws of Application 5, and in some real-time evaluation runs.
+</div>
+
+Under `'alm'` the shares are held for half of the forecast quarters, so this path is largely the facility's doing
+and not a forecast to rely on. With no facility at all the same run averaged 33.48%.
+
+Elsewhere the facility acts in `v1_mc_learn` (model-consistent rational expectations agents, 4 belief
+reverts), in 23 of the 500 learning draws with mark-up shocks in Application 5, and in some real-time
+evaluation runs.
