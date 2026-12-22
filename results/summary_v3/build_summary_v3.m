@@ -11,7 +11,8 @@
 %   Kalman smoother on the database, because under re_info = 'lagged' the RE benchmark is the RE(t-1)
 %   model, not models/sw07/sw07.model. A run without results (a stop: hetlearn:engine:noSolution
 %   under facility 'none', hetlearn:engine:almUnstable under 'alm' or 'plm_alm') is listed in
-%   scenarios.csv with its error and left out of the tables; C8 accepts only noSolution stops of runs
+%   scenarios.csv with its error and left out of the tables if it belongs to variant 1 or 3 or to the
+%   evaluation; the script stops with the list of the others that are missing. C8 accepts only noSolution stops of runs
 %   whose facility is 'none'. Facility events of the density draws and of the app-5 impulse runs go
 %   to key_numbers.csv (a5_fac_*, a5m_fac_*).
 %
@@ -100,7 +101,7 @@ SC = {
     'a5_markup_learn', 'app5_density', 'app5', 'Learning, mark-up shocks'
     'a5_demand_learn', 'app5_density', 'app5', 'Learning, demand shocks'
     'a6_smooth_re', 'app6_history', 'app6', 'RE smoother'
-    'a6_smooth_learn', 'app6_history', 'app6', 'Learning on the RE-smoothed history'
+    'a6_smooth_learn', 'app6_history', 'app6', 'Learning on the RE-filtered history'
     'a6_inv_learn', 'app6_history', 'app6', 'Learning, history backed out'
     'v1_mc_learn', 'var1_re_variant', 'var1', 'Learning, model-consistent RE'
     'v2_ar2', 'var2_plm', 'var2', 'AR(2) PLM'
@@ -113,6 +114,11 @@ SC = {
     'v3_all_alm', 'var3_allvars', 'var3', 'All 12 variables (alm)'
     'v4_const', 'var4_gain', 'var4', 'Constant gain 0.05'
     'v4_const_full', 'var4_gain', 'var4', 'Constant gain 0.05, history to 2026Q2'
+    'v4_decreasing', 'var4_gain', 'var4', 'Decreasing gain'
+    'v5_chi050', 'var5_switching', 'var5', 'Intensity of choice 0.5'
+    'v5_chi225', 'var5_switching', 'var5', 'Intensity of choice 2.25'
+    'v5_omega075', 'var5_switching', 'var5', 'Memory 0.75'
+    'v5_omega095', 'var5_switching', 'var5', 'Memory 0.95'
     'e01_re', 'eval', 'eval', 'RE'
     'e02_learn', 'eval', 'eval', 'Learning (inflation)'
     'e03_learn_mc', 'eval', 'eval', 'Learning, model-consistent RE'
@@ -137,6 +143,12 @@ for i = find(~isEval)'
         R.(ids{i}) = tmp.res;
     end
 end
+% the tables below need every application and variant run, except variants 1 and 3
+need = ids(~isEval & ~ismember(SC(:, 3), {'var1', 'var3'}));
+miss = need(~isfield(R, need));
+if ~isempty(miss)
+    error('build_summary_v3:missing', 'No results for %s. Run them with run_applications first.', strjoin(miss, ', '));
+end
 LG = readtable(fullfile(rdir, 'run_log.csv'), 'Delimiter', ',', 'TextType', 'char', ...
     'Format', '%s%s%s%s%f%f%q');
 evT = {'projection_plm', 'projection_alm', 'projection_alm_shares'};
@@ -153,6 +165,8 @@ ems = cell(nS, 1);
 des = cell(nS, 1);
 EVC = NaN(nS, numel(evCols));
 nev = NaN(nS, 1);
+partDirs = dir(fullfile(gdir, 'parts', 'eval_*'));
+partIds = erase({partDirs([partDirs.isdir]).name}, 'eval_');  % folders eval_<variant>_p<k>, log ids eval:<variant>_p<k>
 for i = 1:nS
     id = ids{i};
     c = feval(id);
@@ -161,6 +175,7 @@ for i = 1:nS
         r = LG(startsWith(LG.id, ['eval:' id '_p']), :);
         [~, ia] = unique(r.id, 'last');
         r = r(ia, :);
+        r = r(ismember(extractAfter(r.id, 'eval:'), partIds), :);    % only the parts that were merged
         if height(r) == 0
             stt{i} = 'missing';
             ems{i} = 'no evaluation parts in run_log.csv';
@@ -639,6 +654,7 @@ for c = 1:2
 end
 CH(end+1, :) = {'C5 RE densities use the fast path; 10-draw quantiles fast = general path (both cases, 7 observables)', ...
     fastOK && e5 < 1e-9, sprintf('fast path in the 500-draw runs: %d; %smax abs %.3g', fastOK, p5, e5)};
+CH(end+1, :) = {'C5b Every impulse run of application 5 completed', isempty(MSTOP), sprintf('%d stopped', size(MSTOP, 1))};
 % C6 decompositions rebuild their totals
 e6 = '';
 ok6 = true;
@@ -686,7 +702,7 @@ PE = vertcat(perr{:});
 kA = strcat(TE.variant, '|', TE.origin, '|', string(TE.h), '|', TE.variable);
 kB = strcat(PE.variant, '|', PE.origin, '|', string(PE.h), '|', PE.variable);
 [okB, ib] = ismember(kA, kB);
-e7a = max(abs(TE.error - PE.error(ib(okB))));
+e7a = max(abs(TE.error(okB) - PE.error(ib(okB))));
 T2 = hetlearn.evaluate_tables(fullfile(gdir, 'errors_long.csv'));
 e7b = [table_maxdiff(T2.metrics, EVT.metrics), table_maxdiff(T2.relative_rmse, EVT.relative_rmse), ...
     table_maxdiff(T2.dm, EVT.dm)];
@@ -822,7 +838,7 @@ end
 K = addk(K, 'a1_pinf_data_2022Q2', db.pinfobs(d22) * 4, '% annualised', 'Inflation in 2022Q2 (data, the origin)');
 Lh = R.a1_learn.learning.pinf;
 hh = qq(1966, 1):d22;
-K = addk(K, 'a1_n2_hist_mean', mean(Lh.n2(hh)), 'share', 'Average learners'' share 1966Q1-2022Q2 (discrete choice, RE-smoothed history)');
+K = addk(K, 'a1_n2_hist_mean', mean(Lh.n2(hh)), 'share', 'Average learners'' share 1966Q1-2022Q2 (discrete choice, RE-filtered history)');
 K = addk(K, 'a1_n2_hist_min', min(Lh.n2(hh)), 'share', 'Lowest learners'' share 1966Q1-2022Q2');
 K = addk(K, 'a1_n2_hist_max', max(Lh.n2(hh)), 'share', 'Highest learners'' share 1966Q1-2022Q2');
 K = addk(K, 'a1_n2_2021Q2', Lh.n2(qq(2021, 2)), 'share', 'Learners'' share at the end of 2021Q2');
@@ -870,15 +886,19 @@ end
 % app 5
 for c = 1:2
     for v = 1:numel(v5)
+        un = 'pp annualised';
+        if strcmp(v5{v}, 'n2_model_pinf')
+            un = 'share';
+        end
         for e = 1:2
             D = DN.(sprintf('a5_%s_%s', cases{c}, ex{e, 1}));
             Q = D.series.(v5{v}).q_report;
             p = D.quantiles(:)';
             w90 = Q(:, abs(p - 0.95) < 1e-9) - Q(:, abs(p - 0.05) < 1e-9);
-            K = addk(K, sprintf('a5_w90_avg_%s_%s_%s', cases{c}, ex{e, 1}, v5{v}), mean(w90), 'pp annualised', ...
+            K = addk(K, sprintf('a5_w90_avg_%s_%s_%s', cases{c}, ex{e, 1}, v5{v}), mean(w90), un, ...
                 sprintf('Average 90%% band width 2022Q3-2026Q2, %s shocks, %s, %s', cases{c}, ex{e, 2}, v5{v}));
             for hq = [4 8 16]
-                K = addk(K, sprintf('a5_w90_h%d_%s_%s_%s', hq, cases{c}, ex{e, 1}, v5{v}), w90(hq), 'pp annualised', ...
+                K = addk(K, sprintf('a5_w90_h%d_%s_%s_%s', hq, cases{c}, ex{e, 1}, v5{v}), w90(hq), un, ...
                     sprintf('90%% band width at h = %d, %s shocks, %s, %s', hq, cases{c}, ex{e, 2}, v5{v}));
             end
             if e == 2 && strcmp(v5{v}, 'pinfobs')
@@ -906,12 +926,12 @@ end
 % app 6
 Lsm = R.a6_smooth_learn.learning.pinf;
 Liv = R.a6_inv_learn.learning.pinf;
-K = addk(K, 'a6_n2_2022Q2_smooth', Lsm.n2(d22), 'share', 'Learners'' share at the end of 2022Q2, learning on the RE-smoothed history');
+K = addk(K, 'a6_n2_2022Q2_smooth', Lsm.n2(d22), 'share', 'Learners'' share at the end of 2022Q2, learning on the RE-filtered history');
 K = addk(K, 'a6_n2_2022Q2_inv', Liv.n2(d22), 'share', 'Learners'' share at the end of 2022Q2, history backed out with the learning model');
-K = addk(K, 'a6_n2_2026Q2_smooth', Lsm.n2(qq(2026, 2)), 'share', 'Learners'' share at the end of 2026Q2, RE-smoothed history');
+K = addk(K, 'a6_n2_2026Q2_smooth', Lsm.n2(qq(2026, 2)), 'share', 'Learners'' share at the end of 2026Q2, RE-filtered history');
 K = addk(K, 'a6_n2_2026Q2_inv', Liv.n2(qq(2026, 2)), 'share', 'Learners'' share at the end of 2026Q2, inversion');
 K = addk(K, 'a6_n2_hist_mean_inv', mean(Liv.n2(hd)), 'share', 'Average learners'' share 1966Q1-2026Q2, inversion');
-K = addk(K, 'a6_n2_hist_mean_smooth', mean(Lsm.n2(hd)), 'share', 'Average learners'' share 1966Q1-2026Q2, RE-smoothed history');
+K = addk(K, 'a6_n2_hist_mean_smooth', mean(Lsm.n2(hd)), 'share', 'Average learners'' share 1966Q1-2026Q2, RE-filtered history');
 for s = 1:numel(shk)
     z = SH.(shk{s});
     [~, im] = max(abs(z));
@@ -1053,17 +1073,6 @@ if isfield(R, 'v1_mc_learn')                     % no results when it stopped (C
         K = addk(K, ['v1_n2_model_' dq{1}], 1 - Lm.n1_model(hz(strcmp(hs, dq{1}))), 'share', ['Learners'' share in force in ' dq{1} ', model-consistent RE']);
     end
 end
-for id = {'v1_mc_learn', 'v2_var3'}
-    if ~isfield(R, id{1})
-        continue
-    end
-    E = R.(id{1}).events;
-    sel = strcmp(E.type, 'projection_plm') & strcmp(E.stage, 'forecast');
-    rt = cellfun(@(s) str2double(regexp(s, 'largest root ([0-9.]+)', 'tokens', 'once')), E.detail(sel));
-    K = addk(K, ['plm_root_forecast_min__' id{1}], min(rt), 'root', ['Smallest rejected PLM root in the forecast, ' id{1}]);
-    K = addk(K, ['plm_root_forecast_max__' id{1}], max(rt), 'root', ['Largest rejected PLM root in the forecast, ' id{1}]);
-    K = addk(K, ['plm_quarters_forecast__' id{1}], numel(unique(E.date(sel))), 'quarters', ['Forecast quarters with beliefs kept, ' id{1}]);
-end
 nm3 = 1 - R.v2_var3.learning.pinf.n1_model(hz);
 K = addk(K, 'v2_var3_n2_model_2023Q1', nm3(strcmp(hs, '2023Q1')), 'share', 'Learners'' share in force in 2023Q1, v2_var3');
 % app 5 mechanism
@@ -1085,7 +1094,7 @@ for s = 1:numel(mshk)
 end
 for k = 1:size(MSTOP, 1)
     K = addk(K, sprintf('a5m_stop__%s_%s', MSTOP{k, 1}, MSTOP{k, 2}), 1, 'run', sprintf(['Impulse run with one unit of %s ' ...
-        'in 2022Q3 (%s) stopped with noSolution in %s: %s'], MSTOP{k, 1}, MSTOP{k, 2}, MSTOP{k, 3}, MSTOP{k, 4}));
+        'in 2022Q3 (%s) stopped in %s: %s'], MSTOP{k, 1}, MSTOP{k, 2}, MSTOP{k, 3}, MSTOP{k, 4}));
 end
 for k = 1:size(MFAC, 1)                          % facility events in the forecast of each impulse run that completed
     qs = '';
@@ -1113,13 +1122,7 @@ if isfield(R, 'v1_mc_learn')
     K = addk(K, 'v1_pmean_min', pmn, '% annualised', ['Lowest perceived mean inflation over the forecast, v1_mc_learn, at ' hs{imn}]);
     K = addk(K, 'v1_pmean_2026Q2', pmv(end), '% annualised', 'Perceived mean inflation in 2026Q2, v1_mc_learn');
 end
-% AR(2): history facility events and the beliefs in force at the origin
-E = R.v2_ar2.events;
-sel = find(strcmp(E.type, 'projection_plm') & strcmp(E.stage, 'history'));
-for k = reshape(sel, 1, [])
-    K = addk(K, ['v2_ar2_hist_event_' E.date{k}], str2double(regexp(E.detail{k}, 'largest root ([0-9.]+)', 'tokens', 'once')), ...
-        'root', ['Rejected AR(2) root in ' E.date{k} ' (beliefs kept), v2_ar2']);
-end
+% AR(2): the beliefs in force at the origin
 La = R.v2_ar2.learning.pinf;
 dchg = max(cellfun(@(p) abs(La.(p)(d22) - La.(p)(qq(2021, 3))), La.params));
 K = addk(K, 'v2_ar2_belief_change_2021Q3_2022Q2', dchg, 'coefficient', 'Largest change in the AR(2) beliefs between the end of 2021Q3 and 2022Q2 (0 = 2021Q3 beliefs in force)');
@@ -1139,7 +1142,7 @@ for i = 1:size(la, 1)
 end
 % covid treatment: share path, inversion shocks in 2020, dropped targets
 for dq = {'2019Q4', '2020Q1', '2020Q2', '2020Q3', '2020Q4', '2021Q1', '2021Q2', '2021Q3', '2021Q4', '2022Q1', '2022Q2'}
-    K = addk(K, ['a1_n2_end_' dq{1}], Lh.n2(hd(strcmp(hds, dq{1}))), 'share', ['n2 at the end of ' dq{1} ', a1_learn (RE-smoothed history)']);
+    K = addk(K, ['a1_n2_end_' dq{1}], Lh.n2(hd(strcmp(hds, dq{1}))), 'share', ['n2 at the end of ' dq{1} ', a1_learn (RE-filtered history)']);
 end
 for dq = {'2023Q4', '2025Q1', '2025Q2'}
     K = addk(K, ['a1_n2_model_' dq{1}], 1 - R.a1_learn.learning.pinf.n1_model(hz(strcmp(hs, dq{1}))), 'share', ['n2_model in ' dq{1} ', a1_learn']);
