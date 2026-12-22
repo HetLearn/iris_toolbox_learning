@@ -477,8 +477,6 @@ for it = it0:nTime
         xbLev(i) = X(r, it - 1 - xbL(i));
     end
     ne = numel(eIdx);
-    EC = zeros(numel(eIdx), nC);
-    eLev = zeros(numel(eIdx), 1);
     if ~isempty(cur.ss)
         EC = zeros(numel(nm.e_names), nC);
         eLev = zeros(numel(nm.e_names), 1);
