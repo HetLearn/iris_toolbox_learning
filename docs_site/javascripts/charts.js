@@ -61,6 +61,10 @@
     if (d.mark === "band") svg("rect", { x: 1, y: 1, width: w - 2, height: h - 2, rx: 2, class: "hl-band" }, s);
     else if (d.mark === "bar") svg("rect", { x: 5, y: 1, width: 16, height: 10, rx: 2, class: "hl-bar" }, s);
     else if (d.mark === "dot") svg("circle", { cx: w / 2, cy: h / 2, r: 4.5, class: "hl-dot" }, s);
+    else if (d.mark === "interval") {
+      svg("line", { x1: 1, x2: w - 1, y1: h / 2, y2: h / 2, class: "hl-span" }, s);
+      svg("circle", { cx: w / 2, cy: h / 2, r: 4, class: "hl-dot" }, s);
+    }
     else {
       svg("line", { x1: 1, x2: w - 1, y1: h / 2, y2: h / 2, class: "hl-line" }, s);
       if (d.style === "dots") for (const x of [7, 19]) svg("circle", { cx: x, cy: h / 2, r: 2.6, class: "hl-pin" }, s);
@@ -174,14 +178,18 @@
     for (const y of yearTicks(i0, i1, W - m.l - m.r)) {
       const x = X(4 * y);
       svg("line", { x1: x, x2: x, y1: H - m.b, y2: H - m.b + 4, class: "hl-axis" }, s);
-      svg("text", { x, y: H - 6, class: "hl-tick", "text-anchor": x > W - m.r - 14 ? "end" : "middle" }, s).textContent = y;
+      svg("text", { x, y: H - 6, class: "hl-tick", "text-anchor": x > W - 14 ? "end" : "middle" }, s).textContent = y;
     }
     svg("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "hl-axis" }, s);
 
-    if (chart.mark) {
-      const x = X(q2i(chart.mark.at));
+    if (chart.mark) {                              // its label at the top, or at the bottom where a line runs through the top
+      const x = X(q2i(chart.mark.at)), w = width(chart.mark.label, 12), places = [m.t + 10, H - m.b - 7];
+      const taken = (y) => p.lines.some((d) => d.v.some((v, j) => {
+        const px = X(q2i(d.from) + j);
+        return v !== null && px > x - w - 10 && px < x - 2 && Y(v) > y - 15 && Y(v) < y + 5;
+      }));
       svg("line", { x1: x, x2: x, y1: m.t, y2: H - m.b, class: "hl-mark" }, s);
-      svg("text", { x: x - 6, y: m.t + 10, class: "hl-note", "text-anchor": "end" }, s).textContent = chart.mark.label;
+      svg("text", { x: x - 6, y: places.find((y) => !taken(y)) || places[0], class: "hl-note", "text-anchor": "end" }, s).textContent = chart.mark.label;
     }
     for (const b of p.bands || []) svg("path", { d: bandPath(b, X, Y), class: "hl-band " + keyClass(b) }, s);
     for (const r of p.ref || []) svg("line", { x1: m.l, x2: W - m.r, y1: Y(r.y), y2: Y(r.y), class: "hl-ref" }, s);
@@ -249,10 +257,63 @@
     return host;
   }
 
-  function drawLines(host, chart, panels) {
+  // ----------------------------------------------------------------------------------------- density curves
+  // Panels with a parameter on the horizontal axis, p.x = [low, high, step]. A curve has its heights v on an even
+  // grid from a to b, and mean, lo, hi (mean and 90% interval): these are what the tooltip and the table show, since
+  // the heights have no meaning of their own. Mark "band" (the prior) is an area without a line; mark "interval" has no
+  // heights and is drawn as a bar with a dot above the axis.
+  const interval = (d, digits) => `${fmt(d.mean, digits)} (${fmt(d.lo, digits)} to ${fmt(d.hi, digits)})`;
+
+  function drawCurve(chart, p, W) {
+    const host = el("div", "hl-panel");
+    const head = el("div", "hl-panel__head hl-panel__head--stacked");
+    head.append(el("span", "hl-panel__title", p.title), el("span", "hl-panel__unit", p.unit));
+    const plot = el("div", "hl-plot");
+    host.append(head, plot);
+    const H = Math.max(130, Math.min(190, W * 0.5)), m = { t: 8, r: 10, b: 24, l: 10 };
+    const top = 1.06 * Math.max(...p.lines.flatMap((d) => d.v || []));
+    const X = (v) => m.l + ((v - p.x[0]) / (p.x[1] - p.x[0])) * (W - m.l - m.r);
+    const Y = (v) => H - m.b - (v / top) * (H - m.t - m.b);
+    const digits = decimals(p.x[2]) + 1;
+    const s = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "hl-svg", tabindex: 0, role: "img",
+      "aria-label": `${p.title}, densities: ${p.lines.map((d) => d.label + ", mean and 90% interval " + interval(d, digits)).join("; ")}.` });
+    plot.append(s);
+    let tk = ticks(p.x);
+    while (tk.length * 40 > W - m.l - m.r) tk = tk.filter((_, k) => k % 2 === 0);
+    for (const v of tk) {
+      svg("line", { x1: X(v), x2: X(v), y1: m.t, y2: H - m.b, class: "hl-grid" }, s);
+      svg("text", { x: X(v), y: H - 6, class: "hl-tick", "text-anchor": v === p.x[0] ? "start" : v === p.x[1] ? "end" : "middle" }, s)
+        .textContent = fmt(v, decimals(p.x[2]));
+    }
+    const path = (d) => d.v.map((v, k) => (k ? "L" : "M") + X(d.a + (k * (d.b - d.a)) / (d.v.length - 1)).toFixed(1) + " " + Y(v).toFixed(1)).join("");
+    const area = p.lines.filter((d) => d.mark === "band"), curves = p.lines.filter((d) => !d.mark);
+    for (const d of area) svg("path", { d: `${path(d)}L${X(d.b).toFixed(1)} ${Y(0)}L${X(d.a).toFixed(1)} ${Y(0)}Z`, class: "hl-band " + keyClass(d) }, s);
+    svg("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "hl-axis" }, s);
+    for (const d of curves) svg("path", { d: path(d), class: "hl-line" }, svg("g", { class: keyClass(d) }, s));
+    p.lines.filter((d) => d.mark === "interval").forEach((d, k) => {
+      const g = svg("g", { class: keyClass(d) }, s), y = H - m.b - 9 - 10 * k;
+      svg("line", { x1: X(d.lo), x2: X(d.hi), y1: y, y2: y, class: "hl-span" }, g);
+      svg("circle", { cx: X(d.mean), cy: y, r: 4, class: "hl-dot" }, g);
+    });
+    for (const r of p.ref || []) {
+      svg("line", { x1: X(r.x), x2: X(r.x), y1: m.t, y2: H - m.b, class: "hl-ref" }, s);
+      const right = X(r.x) + 6 + width(r.label, 12) < W;
+      svg("text", { x: X(r.x) + (right ? 5 : -5), y: m.t + 10, class: "hl-note hl-halo", "text-anchor": right ? "start" : "end" }, s).textContent = r.label;
+    }
+    const t = tip(plot);
+    const show = (x) => t.show("Mean (90% interval)", p.lines.map((d) => [d, interval(d, digits)]), x, m.t);
+    s.addEventListener("pointermove", (e) => show(e.clientX - s.getBoundingClientRect().left));
+    s.addEventListener("focus", () => show(W / 2));
+    s.addEventListener("pointerleave", t.hide);
+    s.addEventListener("blur", t.hide);
+    return host;
+  }
+
+  // The panels of a chart on a grid, with a heading above each row that has one.
+  function drawPanels(host, chart, panels) {
     const W = host.clientWidth;
     let cols = Math.min(chart.columns || 2, panels.length);
-    while (cols > 1 && (W - 28 * (cols - 1)) / cols < 215) cols--;
+    while (cols > 1 && (W - 28 * (cols - 1)) / cols < (chart.kind === "curves" ? 160 : 215)) cols--;
     if (chart.columns === 3 && cols === 2 && chart.rows) cols = 1;
     const w = Math.floor((W - 28 * (cols - 1)) / cols);
     const group = { panels: [], first: true };
@@ -262,10 +323,11 @@
         if (p.row) host.append(el("div", "hl-row", p.row));
         grid = el("div", "hl-grid-box");
         grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+        if (chart.kind === "curves") grid.style.alignItems = "end";       // titles of one and of two lines
         host.append(grid);
         row = p.row;
       }
-      grid.append(drawPanel(chart, p, w, group));
+      grid.append(chart.kind === "curves" ? drawCurve(chart, p, w) : drawPanel(chart, p, w, group));
       group.first = false;
     }
   }
@@ -358,6 +420,13 @@
       rows.push([...(grouped ? ["Group"] : []), "", ...heads]);
       for (const it of chart.items) rows.push([...(grouped ? [it.group] : []), it.label,
         ...heads.map((h) => { const d = it.v.find((x) => x.label === h); return d ? minus(String(d.v)) : ""; })]);
+    } else if (chart.kind === "curves") {
+      const heads = [...new Set(panels.flatMap((p) => p.lines.map((d) => d.label)))];
+      rows.push(["Parameter", ...heads.map((h) => h + ": mean (90% interval)")]);
+      for (const p of panels) rows.push([p.title, ...heads.map((h) => {
+        const d = p.lines.find((x) => x.label === h);
+        return d ? interval(d, decimals(p.x[2]) + 1) : "";
+      })]);
     } else {
       const cols = [];
       for (const p of panels) {
@@ -408,7 +477,7 @@
     const draw = () => {
       if (!body.clientWidth) return;
       body.replaceChildren();
-      if (panels) drawLines(body, spec, panels); else drawItems(body, spec);
+      if (panels) drawPanels(body, spec, panels); else drawItems(body, spec);
     };
     draw();
     let last = body.clientWidth;
@@ -439,7 +508,16 @@
     let chart;
     try { chart = await load(node.dataset.chart); } catch (err) { return; }
     const W = 240, H = 84, s = svg("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true", preserveAspectRatio: "none" });
-    if (chart.panels) {
+    if (chart.kind === "curves") {
+      const p = chart.panels.find((d) => d.id === node.dataset.panel) || chart.panels[0];
+      const c = p.lines.filter((d) => d.v), top = Math.max(...c.flatMap((d) => d.v));
+      const X = (v) => 2 + ((v - p.x[0]) / (p.x[1] - p.x[0])) * (W - 4), Y = (v) => H - 4 - (v / top) * (H - 10);
+      for (const d of c) {
+        const path = d.v.map((v, k) => (k ? "L" : "M") + X(d.a + (k * (d.b - d.a)) / (d.v.length - 1)).toFixed(1) + " " + Y(v).toFixed(1)).join("");
+        if (d.mark === "band") svg("path", { d: `${path}L${W - 2} ${H - 4}L2 ${H - 4}Z`, class: "hl-band " + keyClass(d) }, s);
+        else svg("path", { d: path, class: "hl-line" }, svg("g", { class: keyClass(d) }, s));
+      }
+    } else if (chart.panels) {
       const p = chart.panels.find((d) => d.id === node.dataset.panel) || chart.panels[0];
       const v = [...p.lines.flatMap((d) => d.v), ...(p.bands || []).flatMap((b) => [...b.lo, ...b.hi])].filter((x) => x !== null);
       const lo = Math.min(...v), hi = Math.max(...v), [i0, i1] = chart.x.map(q2i);
