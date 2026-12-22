@@ -10,8 +10,8 @@ optional steady-state solver) and an IRIS-readable database, and runs forecasts 
 scenarios in which expectations are a time-varying mix of rational expectations (RE)
 and adaptive learning (bounded rationality, BR). The switching follows Özden (2025),
 "Heterogeneous Expectations and the Business Cycle", International Journal of Central
-Banking (IJCB) 21(1), eqs. (12)-(16) and Appendix D. The toolbox does not estimate
-parameters; the separate module `estimation/` does (`estimation/README.md`).
+Banking (IJCB) 21(1), eqs. (12)-(16) and Appendix D. The parameters of a scenario can be
+estimated by Bayesian methods (sec. 20).
 
 This file is the contract for the code. Every user-facing option, with its checks, is
 described in `docs/USER_GUIDE.md`; the option table is on the website's Options reference
@@ -28,11 +28,9 @@ iris_toolbox_learning/
   config/master_options.m    project-wide option overrides (edited by hand)
   toolbox/+hetlearn/         the toolbox source (not edited for a scenario or model change)
   models/<name>/             one self-contained folder per model (sec. 2)
-  scenarios/<name>/*.m       one file per scenario (sec. 6)
+  scenarios/<name>/*.m       one file per scenario (sec. 6); scenarios/<name>/estimation/ those that estimate (sec. 20)
   results/<scenario_id>/     outputs of each scenario run (sec. 9)
-  reports/                   HTML reports
   tests/                     unit tests (toy New Keynesian model) and model validation tests
-  estimation/                separate Bayesian estimation module (not used by the toolbox)
   docs/                      USER_GUIDE.md, DESIGN.md (this file), technical_appendix/
   docs_site/                 the website (MkDocs sources)
 ```
@@ -330,7 +328,8 @@ learning scenarios it is compared with (the collapse test in 3.4 makes this exac
 
 ### 5.1 RE benchmark filter (cached per model + data hash)
 The extended model with all chosen `br_x = true`, n1 = 1 (= the RE model) is run through
-the IRIS Kalman filter/smoother over `spec.filter_range` (with `expectations.re_info =
+the IRIS Kalman filter/smoother over `spec.filter_range`, from `history.start` on when that is
+set (with `expectations.re_info =
 'lagged'`: the RE(t-1) model of the scenario's learning set, plus the one-step
 predictions, sec. 19). Output: smoothed paths of every
 variable (including `x_exp1_RE`, i.e. the RE agents' forecast at each date) and smoothed
@@ -458,6 +457,7 @@ end
 id, title, description, model (model folder name, e.g. 'sw07')
 model_params               [''] = spec.params, or the name of a parameter function (.m file) in the
                            package folder, e.g. 'sw07_params_original' (checked by load_model)
+param_values               [struct()] single parameter values that replace those of that function
 forecast.origin            date (last period of data used)
 forecast.horizon           [16]
 expectations.mode          ['rational'] | 'learning' | 'fixed_shares' | 'switching'
@@ -490,6 +490,7 @@ projection.facility        ['plm_alm'] | 'alm' | 'none'  (sec. 4.4; the only sta
                            .on_failure, .method, .scope; switching.error_scale, .error_scale_ref
 engine.step                ['fast'] | 'iris';  engine.conditions_weighting ['std'] | 'none'
 history.learn              [true]
+history.start              [[] = first quarter of spec.filter_range]  (first quarter of the filter, every mode)
 history.mode               ['re_smoother'] | 'inversion'  (sec. 15) | 'kalman'  (time-varying Kalman
                            filter of the ALM, one-step prediction errors; user guide 7.6)
 history.re_states          ['smoothed'] | 'filtered'  (sec. 5.2; 're_smoother' only)
@@ -508,6 +509,11 @@ policy                     mode ['rule'] | 'ramsey', type ['commitment'] | 'disc
                            loss [pinf 1, ygap 0.5, r 0.1, dr 0; replaced as a whole],
                            discount [[] = spec.policy.discount],
                            loss_horizon [[] = forecast.horizon]  (sec. 13)
+estimation                 params [{}] {name, prior, p1, p2, lower, upper, start; ...},
+                           database [''], sample [[] = filter range], presample [4],
+                           mode (starts [1], max_iter [300], tol [1e-5], seed [0]),
+                           sampler (draws [0], chains [4], burn [0.5], acceptance [0.33], seed [0]);
+                           read by hetlearn.estimate only  (sec. 20)
 compare_with               [{}] cellstr of scenario ids
 report.variables           [{}]  reserved; not read by the toolbox
 expectations.types, expectations.transforms, shares.init, shares.fixed
@@ -535,6 +541,10 @@ hetlearn.evaluate(name, variants, origins, opts)   recursive real-time evaluatio
 hetlearn.evaluate_tables(errors, opts)   metrics, relative RMSE and DM from an error table,
                                      an errors_long.csv file or an eval_<name> folder
 hetlearn.re_anchor_coefficients(spec, P)   anchored-RE coefficients (sec. 11; 're_info', 'lagged': sec. 19)
+hetlearn.estimate(cfg)               Bayesian estimation (sec. 20)
+hetlearn.at_estimates(cfg, est)      the scenario with the estimated values
+hetlearn.compare_estimates(list)     marginal likelihoods on the same data
+hetlearn.plot_estimates(est)         prior and posterior densities
 ```
 Engine stages are in `toolbox/+hetlearn/+engine/` (`core`, `state_init`, `history`,
 `forecast`, `step`, `update_learning`, `shares_for_mode`, `build_shocks`,
@@ -542,7 +552,7 @@ Engine stages are in `toolbox/+hetlearn/+engine/` (`core`, `state_init`, `histor
 
 ## 8. Tests (`tests/`)
 Toy model: 3-equation hybrid NK (IJCB eq. 1) with an extra 2-step lead, written with mixed
-lead notations (`tests/toy_nk/`). `tests/run_tests.m` runs 25 suites (398 checks; the
+lead notations (`tests/toy_nk/`). `tests/run_tests.m` runs 26 suites (480 checks; the
 test models of `test_re_info` are in `tests/models/`); `run_tests({'suite', ...})` runs a subset, because the whole run
 takes up to an hour. The tests do not read `scenarios/` or `results/`: SW07
 runs use the test scenarios `tests/scenarios/tsw07_*.m` (calibration written out), and
@@ -568,6 +578,7 @@ simulate, conditions = IRIS Plan, inversion = smoother.
 | `test_re_states` | `history.re_states` (sec. 5.2): default = the stored reference run, filtered databank, f^RE = IRIS prediction, the 2020Q1-Q3 data gap, realtime orthogonal, `history.learn = false`, `training_ols` |
 | `test_re_info` | `expectations.re_info` (sec. 19): options; SW07 RE(t-1) model = hand-written IRIS reference and Dynare `EXPECTATION(-1)`; closed form; n1 = 1 collapse; end-to-end runs (f^RE = independent two-step forecasts) and every stage; default files and runs unchanged |
 | `test_kalman`, `test_ntypes`, `test_transforms`, `test_anchor` | the Kalman history (K1-K8), N agent types, forecast transforms, the generalized anchor (user guide section 7) |
+| `test_estimation` | priors, search, Hessian, sampler and marginal likelihoods on functions with known results; likelihood = IRIS and = `hetlearn.run`; the whole call, its pieces and what uses them; published posterior of the An and Schorfheide model (sec. 20) |
 | `test_br_regression` | frozen regression: a scenario without the section-7 options gives the stored results (to 1e-9) |
 
 ## 9. Outputs (`results/<id>/`)
@@ -584,6 +595,8 @@ simulate, conditions = IRIS Plan, inversion = smoother.
   `density.mat`, `density_quantiles.csv`, `density_events.csv` with `density.enabled`
   (sec. 14); `decomposition.csv` after `hetlearn.decompose` (sec. 16).
 - `hetlearn.evaluate` writes `results/eval_<name>/` (sec. 17).
+- `hetlearn.estimate` writes `estimation.mat`, `estimates.csv`, `estimation_loglik.csv`,
+  `estimation_densities.csv`, `estimation.txt` and the folder `estimation/` (sec. 20).
 - Share names: options give the BR share (`init_n2`, `fixed_n2`); the model has `n1_<x>`
   (RE) and `n2_<x>` (BR); results hold `n1`, `n2` (discrete-choice shares at the end of t)
   and `n1_model` (RE share in the model in t); summary CSVs and density outputs use
@@ -1072,3 +1085,89 @@ Tests: `tests/test_re_info.m` (T0 options; T1 hand-written IRIS reference
 `tests/models/dynare/`, stored IRFs `tests/reference/re_info_dynare_irfs.mat`; T3 closed
 form `tests/models/nkpc/`; T4 n1 = 1 collapse; T5 end-to-end runs and stages; T6 defaults
 unchanged).
+
+---------------------------------------------------------------------------------------
+
+## 20. Estimation (`hetlearn.estimate`)
+
+Bayesian estimation of the parameters of a scenario. The equations are in the technical
+appendix (section "Estimation"), options and outputs in `docs/USER_GUIDE.md` section 8. This
+section fixes what each file does and what must hold between them.
+
+| File | Contract |
+|---|---|
+| `estimate.m` | The call: searches, Hessian, chains, results. Every piece can run in its own session (`'part'`, `'number'`) and is stored with a key |
+| `+estimation/problem.m` | Checks the scenario and the rows of `estimation.params`, loads model and data once, returns the struct `E` |
+| `+estimation/posterior.m`, `likelihood.m` | One evaluation: log prior inside the bounds, then the log likelihood. No state between calls |
+| `+estimation/prior.m`, `bounds.m` | Densities, distribution functions, quantiles, moments; the map between bounded and unbounded coordinates |
+| `+estimation/option_path.m`, `apply.m` | From `'gain.value'` to a place in the option tree, and writing a vector into the tree |
+| `+estimation/maximize.m`, `hessian.m`, `metropolis.m`, `diagnostics.m`, `marginal_likelihood.m`, `densities.m` | General tools: they take a function handle or draws and know nothing about models |
+| `+estimation/sample.m` | The quarters of the filter and the first one of the likelihood; `problem` and `at_estimates` both ask it |
+| `at_estimates.m`, `compare_estimates.m`, `plot_estimates.m` | What uses the results |
+| `+engine/kalman_history.m` | The likelihood. `'prepare'` collects names, dates and data once; with `ctx.likelihood` set the recursion skips the record and the databanks; `'constant'` is the filter with one law of motion |
+| `+engine/fast_solver.m` | The ALM of a quarter without IRIS |
+| `load_model.m` with `'base'`, `+util/read_model.m` | A new parameter vector for a model that is already loaded |
+| `+util/save_mat.m` | Writes a piece under another name and renames it; a file that a synchronized folder holds for a moment is tried again for half a minute |
+
+**One likelihood.** The likelihood is the recursion of `history.mode = 'kalman'` (technical
+appendix, "The Kalman history"), not a copy of it: the learning step, the shares and the
+projection facility are the functions every other run calls. At any parameter vector the log
+likelihood equals `res.kalman.loglik` of a fresh `hetlearn.run` with the same sample (test
+E9, E13, E20: below 1e-7; found: 1e-12). `at_estimates` gives a run that sample through
+`history.start` and `beliefs.init.date`. An estimation therefore needs no code of its own for a new
+gain rule, PLM, agent type or transform.
+
+**A new parameter vector.** `hetlearn.load_model(spec, opts, 'base', info)` repeats what
+depends on numbers: assign, anchored coefficients, solve. It leaves out what does not:
+generating and checking the model file, reading it (`read_model` keeps parsed models by file,
+switches and MD5), and the comparisons between model versions. `opts` may differ from the
+options of `info` in numbers only: `param_values`, transform values, gains, shares, switching.
+
+**The ALM of a quarter.** `fast_solver('setup')` finds which entries of IRIS's first-order
+system change with the beliefs and shares and their polynomials (degree 2 or less), and
+compares them with the system at three other points. `'values'` compares every entry of the
+system at another point at every parameter vector. An estimated transform changes the
+polynomials; `likelihood` then calls `'setup'` again. A model that does not pass at the start
+values is solved by IRIS in every quarter, and `estimate`
+prints why. Without a unique stable solution from the fast solver, `facility` calls IRIS and
+follows its verdict. The state space is the one of `sspace(m, 'triangular', false)` to
+rounding (test E10: below 1e-9; found: 1e-13).
+
+**Signature.** `likelihood` returns the quarters in which the projection facility acted, as
+text. The likelihood is smooth in the parameters only while this text stays the same.
+`maximize` and `hessian` compare it between points and treat a change as a jump: no
+difference quotient is taken across one if it can be avoided, and `est.hessian.jumps` names
+the parameters where it could not.
+
+**Mode at a jump.** With learning the mode is often at the edge of a jump, because the density
+still rises toward the point where the facility starts or stops acting. Both learning
+estimations of ijcb3 end at such a point. Central differences across the edge measure the drop,
+and steps small enough to stay on one side do not exist. `hessian` therefore moves away from the
+edge by a quarter of a step in every parameter along which the density jumps (`.center`, `.at_jump`)
+and takes the differences there with quarter steps. If the edge is close to a plane, all points
+are then on the side of the mode. The matrix is good enough for the first proposals of the
+sampler. `estimate` gives no Laplace approximation, because a density that is cut off at its
+maximum is far from normal.
+
+**Keys.** `E.key` is the MD5 hash of the options that enter the likelihood, the model file's
+hash, the values of the parameter function, the data and quarters, the names, bounds and
+priors, and a version number of the likelihood ("likelihood 1"), to be raised when a change
+of the code changes its value. `E.data_key` covers data, quarters and presample only;
+`compare_estimates` requires it to be equal. Each file of `estimation/` holds a key, and is ignored
+when it differs: `E.key` with the start values for a search, with the mode for the Hessian, and with
+the mode and the settings of the sampler for a chain. A search also keeps its tolerance, and goes on
+when it is called with a smaller one.
+
+**Not positive definite.** `hessian` returns the matrix as it is. `estimate` then gives no
+Laplace approximation and refuses to start chains. There is no option that changes the matrix.
+
+**Search method.** The quasi-Newton search is written for this toolbox. A published routine
+(Sims's `csminwel`) stops at the jumps of the projection facility: next to a jump the gradient
+points into it, and every step is cut. `maximize` measures the tangent plane of the jump and
+moves within it. On quadratics cut by a plane or a sphere, with 4 to 16 parameters, it ends
+within 0.011 of the known maximum.
+
+Tests: `tests/test_estimation.m` (parts `'tools'`, `'toy'`, `'estimate'`, `'packages'`; list in
+its help text). E18 and E19 compare with published results: the log posterior density of the An
+and Schorfheide (2007) model at the 250 draws stored by Herbst and Schorfheide (2016), and
+their posterior mode.
