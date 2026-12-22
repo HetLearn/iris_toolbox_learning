@@ -1,8 +1,10 @@
 """Write the data behind the charts of the documentation site.
 
-Reads the saved results of the Smets and Wouters (2007) applications (results/, not versioned; rebuilt by
-run_applications, run_br_app1, run_br_portfolio and results/summary_v3/build_summary_v3.m) and writes one JSON
-file per chart to docs_site/assets/data/. javascripts/charts.js draws them. Only the standard library is used.
+Reads the saved results (results/, not versioned) and writes one JSON file per chart to docs_site/assets/data/.
+javascripts/charts.js draws them. The results are rebuilt by run_applications, run_br_app1, run_br_portfolio and
+results/summary_v3/build_summary_v3.m for the Smets and Wouters (2007) applications, and by hetlearn.estimate and
+hetlearn.run on the scenarios of scenarios/ijcb3/estimation/ and scenarios/as07/estimation/ for the estimations.
+Only the standard library is used.
 
     python docs_site/build_chart_data.py            write every chart
     python docs_site/build_chart_data.py --check    compare with the files on disk, write nothing
@@ -419,14 +421,164 @@ def evaluation():
             "ref": [{"x": 1, "label": RE, "key": "re"}], "from_ref": 0, "digits": 2, "facet": True, "items": items}
 
 
+# -------------------------------------------------------------------------------------------- estimations
+SWITCH = "Switching"
+EST = [("re", RE, "est_ijcb3_re", "i1_re_estimated"), ("alt", "Learners only", "est_ijcb3_learners", "i1_learners_estimated"),
+       ("learn", SWITCH, "est_ijcb3_learn", "i1_learn_estimated")]
+LEGEND_EST = [{"key": k, "label": lab} for k, lab, _, _ in EST]
+
+
+def curve(key, label, sid, name, x, what="posterior", style=None, n=101):
+    """The density of one parameter on n even points of the axis range x, with its mean and 90% interval."""
+    t = [r for r in table(RES / sid / "estimation_densities.csv") if r["name"] == name]
+    par = [r for r in table(RES / sid / "estimates.csv") if r["name"] == name]
+    if not t or not par:
+        raise SystemExit(f"{sid}: no parameter {name}")
+    g, v = [num(r["x"]) for r in t], [num(r[what]) for r in t]
+    pairs = [(a, b) for a, b in zip(g, v) if b is not None]
+    out, k = [], 0
+    for i in range(n):
+        z = x[0] + i * (x[1] - x[0]) / (n - 1)
+        while k + 2 < len(pairs) and pairs[k + 1][0] < z:
+            k += 1
+        (a, u), (b, w) = pairs[k], pairs[k + 1]
+        out.append(max(0.0, u + (w - u) * (z - a) / (b - a)) if a <= z <= b else 0.0)
+    cols = ("prior_mean", "prior_q05", "prior_q95") if what == "prior" else ("mean", "q05", "q95")
+    m, lo, hi = (num(par[0][c]) for c in cols)
+    d = {"key": key, "label": label, "a": x[0], "b": x[1], "v": [float(f"{y:.4g}") for y in out],
+         "mean": float(f"{m:.4g}"), "lo": float(f"{lo:.4g}"), "hi": float(f"{hi:.4g}")}
+    if what == "prior":
+        d["mark"] = "band"
+    if style:
+        d["style"] = style
+    return d
+
+
+PRIOR = {"key": "ink", "label": "Prior", "mark": "band"}
+
+
+def densities(rows_, sources):
+    """One panel per row (id, title, unit, name in the estimation, axis) with the prior and a curve per source."""
+    panels = []
+    for pid, title, unit, name, x in rows_:
+        have = [s for s in sources if any(r["name"] == name for r in table(RES / s[2] / "estimates.csv"))]
+        panels.append({"id": pid, "title": title, "unit": unit, "x": x, "lines":
+                       [curve("ink", "Prior", have[0][2], name, x, "prior")] + [curve(k, lab, sid, name, x) for k, lab, sid, *_ in have]})
+    return panels
+
+
+def est_parameters():
+    rows_ = [("kappa", "Slope of the Phillips curve", "kappa", "kappa", [0, 0.1, 0.02]),
+             ("iota_p", "Price indexation", "iota_p", "iota_p", [0, 0.8, 0.2]),
+             ("rho_pi", "Persistence of cost-push shocks", "rho_pi", "rho_pi", [0, 1, 0.2]),
+             ("std_eps_pinf", "Size of cost-push shocks", "std_eps_pinf", "std_eps_pinf", [0, 0.6, 0.2]),
+             ("tau", "Risk aversion", "tau", "tau", [0, 5, 1]),
+             ("phi_pi", "Policy response to inflation", "phi_pi", "phi_pi", [1, 2.5, 0.5])]
+    return {"kind": "curves", "columns": 3, "legend": [PRIOR] + LEGEND_EST, "panels": densities(rows_, EST)}
+
+
+def est_learning():
+    rows_ = [("gain", "Gain", "gain.value", "gain.value", [0, 0.1, 0.02]),
+             ("memory", "Memory", "switching.memory", "switching.memory", [0, 1, 0.2]),
+             ("intensity", "Intensity of choice", "switching.intensity", "switching.intensity", [0, 20, 5])]
+    return {"kind": "curves", "columns": 3, "legend": [PRIOR] + LEGEND_EST[1:], "panels": densities(rows_, EST[1:])}
+
+
+def est_fit():
+    """Log likelihood by quarter at the posterior mode, summed up, minus the one with rational expectations."""
+    ll = {sid: {r["date"]: num(r["llt"]) for r in table(RES / sid / "estimation_loglik.csv")} for _, _, sid, _ in EST}
+    base = ll[EST[0][2]]
+    # the file also has the presample, which is no part of the likelihood
+    first = (RES / EST[0][2] / "estimation.txt").read_text(encoding="utf-8").split("likelihood from ")[1][:6]
+    qs = [q for q in sorted(base, key=q2i) if q2i(q) >= q2i(first)]
+    lines = []
+    for key, label, sid, _ in EST[1:]:
+        if sorted(ll[sid], key=q2i) != sorted(base, key=q2i):
+            raise SystemExit(f"{sid}: other quarters than {EST[0][2]}")
+        s, cum = 0.0, {}
+        for q in qs:
+            s += ll[sid][q] - base[q]
+            cum[q] = s
+        lines.append(line(key, label, cum, qs[0], qs[-1], digits=2))
+    return {"kind": "lines", "x": [qs[0], qs[-1]], "columns": 1, "legend": LEGEND_EST[1:], "panels": [
+        {"id": "fit", "title": "Cumulative gain in log likelihood over rational expectations", "unit": "log points",
+         "y": [-5, 20, 5], "ref": [{"y": 0, "label": RE}], "lines": lines}]}
+
+
+def est_history():
+    a = "1965Q1"
+
+    def get(sid, field):
+        return series(RES / sid / "learning.csv", {"variable": "pinf", "field": field})
+    share = [line("learn", SWITCH, get("i1_learn_estimated", "n2"), a, END)]
+    beta = [line(k, lab, get(run, "beta_pinf"), a, END) for k, lab, _, run in EST[1:]]
+    return {"kind": "lines", "x": [a, END], "columns": 1, "mark": {"at": ORIGIN, "label": f"{ORIGIN} origin"}, "legend": LEGEND_EST[1:],
+            "panels": [{"id": "beta", "title": "Learners' perceived persistence of inflation", "unit": "AR(1) coefficient",
+                        "y": [-0.6, 1.2, 0.3], "ref": [{"y": 1, "label": "Unit root"}], "lines": beta},
+                       {"id": "share", "title": "Learners' share of inflation expectations", "unit": "share, end of quarter",
+                        "y": [0, 1, 0.25], "ref": [{"y": 0.5, "label": "Equal shares"}], "lines": share}]}
+
+
+def est_forecast():
+    def path(run, var):
+        return {r["date"]: None if num(r[var]) is None else 4 * num(r[var]) for r in table(RES / run / "observables.csv")}
+
+    def data(var):                                  # an IRIS databank file: rows of names and comments, then quarters
+        t = table(HERE.parent / "models" / "ijcb3" / "data" / "ijcb3_database.csv")
+        d = next(iter(t[0]))
+        return {r[d]: None if num(r[var]) is None else 4 * num(r[var]) for r in t if r[d][4:5] == "Q"}
+    a = "2018Q1"
+    panels = []
+    for i, var, dvar, title, unit, y in (("inflation", "pinfobs", "pinfobs", "CPI inflation", "%, annualized", [-4, 10, 2]),
+                                         ("rate", "robs", "ffr", "Policy rate", "% a year", [0, 10, 2])):
+        panels.append({"id": i, "title": title, "unit": unit, "y": y, "lines": [line("data", "Data", data(dvar), a, END)] + [
+            line(k, lab, path(run, var), ORIGIN, END) for k, lab, _, run in EST]})
+    return {"kind": "lines", "x": [a, END], "shade": FORECAST, "legend": [{"key": "data", "label": "Data"}] + LEGEND_EST, "panels": panels}
+
+
+# Herbst and Schorfheide (2016), table "Posterior Estimates of DSGE Model Parameters": mean, 5%, 95%
+PUBLISHED = [("tau", "Risk aversion", "tau", [0, 5, 1], (2.83, 1.95, 3.82)),
+             ("kappa", "Slope of the Phillips curve", "kappa", [0, 1, 0.2], (0.78, 0.51, 0.98)),
+             ("psi1", "Policy response to inflation", "psi1", [1, 3, 0.5], (1.80, 1.43, 2.20)),
+             ("psi2", "Policy response to the output gap", "psi2", [0, 2, 0.5], (0.63, 0.23, 1.21)),
+             ("rA", "Real interest rate, % a year", "rA", [0, 2, 0.5], (0.42, 0.04, 0.95)),
+             ("piA", "Inflation target, % a year", "piA", [0, 12, 4], (3.30, 2.78, 3.80)),
+             ("gammaQ", "Trend growth, % a quarter", "gammaQ", [0, 1.2, 0.4], (0.52, 0.28, 0.74)),
+             ("rho_r", "Interest-rate smoothing", "rho_r", [0.5, 1, 0.1], (0.77, 0.71, 0.82)),
+             ("rho_g", "Persistence of spending shocks", "rho_g", [0.85, 1, 0.05], (0.98, 0.96, 1.00)),
+             ("rho_z", "Persistence of technology shocks", "rho_z", [0.8, 1, 0.05], (0.88, 0.84, 0.92)),
+             ("std_eps_r", "Size of policy shocks", "std_eps_r", [0.1, 0.4, 0.1], (0.22, 0.18, 0.26)),
+             ("std_eps_g", "Size of spending shocks", "std_eps_g", [0.4, 1, 0.2], (0.71, 0.61, 0.84)),
+             ("std_eps_z", "Size of technology shocks", "std_eps_z", [0.1, 0.4, 0.1], (0.31, 0.26, 0.36))]
+
+
+def published():
+    sid = "est_as07_re"
+    panels = []
+    for name, title, unit, x, (m, lo, hi) in PUBLISHED:
+        panels.append({"id": name, "title": title, "unit": unit, "x": x, "lines": [
+            curve("ink", "Prior", sid, name, x, "prior"), curve("re", "Posterior", sid, name, x, style="solid"),
+            {"key": "alt", "label": "Published table", "mark": "interval", "mean": m, "lo": lo, "hi": hi}]})
+    return {"kind": "curves", "columns": 3, "legend": [PRIOR, {"key": "re", "label": "Posterior", "style": "solid"},
+                                                       {"key": "alt", "label": "Published table: mean and 90% interval", "mark": "interval"}],
+            "panels": panels}
+
+
 CHARTS = {"app1": app1, "history": history, "variants": variants, "plm": plm, "replay": replay, "policy": policy,
           "ramsey": ramsey, "losses": losses, "density": density, "inversion": inversion, "decomposition": decomposition,
           "rules": rules, "rules_rmse": rules_rmse, "re_agents": re_agents, "gain": gain, "switching": switching,
-          "facility": facility, "evaluation": evaluation}
+          "facility": facility, "evaluation": evaluation, "est_parameters": est_parameters, "est_learning": est_learning,
+          "est_fit": est_fit, "est_history": est_history, "est_forecast": est_forecast, "published": published}
 
 
 def limits(name, chart):
     """Every value of a panel lies inside its axis range; an axis that cuts data is an error."""
+    if chart["kind"] == "curves":
+        for p in chart["panels"]:
+            for d in p["lines"]:                   # a wide prior may be cut off by the axis
+                if d["label"] != "Prior" and (d["lo"] < p["x"][0] - 1e-9 or d["hi"] > p["x"][1] + 1e-9):
+                    raise SystemExit(f"{name}/{p['id']}: {d['label']}, 90% interval {d['lo']} to {d['hi']} outside the axis")
+        return
     for p in chart.get("panels", []):
         v = [x for s in p["lines"] for x in s["v"] if x is not None]
         v += [x for b in p.get("bands", []) for x in b["lo"] + b["hi"]]
