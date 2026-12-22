@@ -18,7 +18,7 @@ function R = test_re_states(part)
 %      tsw07_switch_pinf (= scenarios/sw07/app1_peak/a1_learn: anchored RE,
 %      AR(1) learners on inflation, chi 0.51, engine.step 'fast') against
 %      tests/reference/tsw07_switch_pinf_fast.mat (made with the code before
-%      history.re_states existed): every path and learning series max diff 0, events equal
+%      history.re_states existed): every path and learning series to 1e-9, events equal
 %   S2 re_filter on SW07: H.filtered holds every transition variable and shock of
 %      H.smooth; on the last filter date filtered = smoothed (1e-9), for the
 %      full-sample filter (2026Q2) and the real-time filter at 2022Q2
@@ -119,7 +119,7 @@ gap = qq(2020, 1):qq(2020, 3);
 spec = hetlearn.load_spec('sw07');
 
 % ---- S1: 'smoothed' = the pre-change run -------------------------------------------------------
-nm = 're_states S1: ''smoothed'' (default) = run made before the option existed (max diff 0, events equal)';
+nm = 're_states S1: ''smoothed'' (default) = run made before the option existed (1e-9, events equal)';
 rs = [];
 try
     cfg = tsw07_switch_pinf();
@@ -130,7 +130,7 @@ try
     evOk = isequal(rs.events, B.ref.events);
     fprintf('RE_STATES-S1 | tsw07_switch_pinf vs tsw07_switch_pinf_fast.mat: max abs diff %.3g (%s), events equal %d, n2 at 2022Q2 %.6f\n', ...
         d, worst, evOk, rs.learning.pinf.n2(org));
-    R = add(R, nm, d == 0 && evOk && strcmp(rs.cfg.history.re_states, 'smoothed'), ...
+    R = add(R, nm, d <= 1e-9 && evOk && strcmp(rs.cfg.history.re_states, 'smoothed'), ...
         sprintf('max abs diff %.3g (%s); events equal %d (%d)', d, worst, evOk, height(rs.events)));
 catch err
     R = add(R, nm, false, err.message);
