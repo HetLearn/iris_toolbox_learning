@@ -1,96 +1,184 @@
+---
+hide:
+  - navigation
+  - toc
+title: HetLearn
+---
+
+<div class="hl-hero" markdown>
+<div markdown>
+
 # HetLearn
 
-> **Disclaimer.** This is a Claude-assisted project. The code, tests and documentation were
-> developed with Anthropic's Claude, in particular Claude Opus 5.5, under the author's direction
-> and review.
+Forecasts and policy scenarios when not everyone has rational expectations.
+{ .lead }
 
-HetLearn is a MATLAB toolbox, built on the IRIS Toolbox for macroeconomic modeling (release
-20230622), for forecasts and policy scenarios in dynamic stochastic general equilibrium (DSGE)
-models where not everyone has rational expectations. Expectations of selected forward-looking
-variables are a mix of two groups of agents:
+HetLearn is a MATLAB toolbox built on the IRIS Toolbox. It takes a linear macroeconomic model with
+rational expectations, lets part of the population learn from past data instead, and runs the
+model forward with expectations updating every quarter.
 
-- **rational expectations (RE) agents**, who forecast with the RE solution of the model, and
-- **learners**, who forecast from a simple perceived law of motion (PLM), such as an AR(1) for
-  inflation, and update its coefficients by recursive least squares each quarter. The code
-  labels them BR, for bounded rationality.
+[Quick start](getting-started/quick-start.md){ .md-button .md-button--primary }
+[Main tutorial](applications/app1-peak.md){ .md-button }
 
-The population shares of the two groups switch each quarter according to their recent
-forecast errors, following Özden (2025, *International Journal of Central Banking* 21(1)).
-The toolbox takes a linear IRIS model file and a database, writes the
-heterogeneous-expectations version of the model, learns beliefs and shares over the history,
-and runs a scenario forward one quarter at a time with the beliefs and shares updating as it
-goes. Its functions are in the MATLAB package `hetlearn` (for example `hetlearn.run`).
+</div>
+<figure class="hl-figure" markdown>
+<figcaption><strong>US inflation from the 2022Q2 peak, if no further shocks had hit</strong></figcaption>
+<div class="hl-chart" data-chart="app1" data-panels="inflation" data-columns="1" data-table="no"></div>
+</figure>
+</div>
 
-![Application 1: forecast from the 2022Q2 inflation peak](assets/figures/fig_app1.png){ .figure }
+**Disclaimer.** This is a Claude-assisted project. The code, tests and documentation were
+developed with Anthropic's Claude, in particular Claude Opus 5.5, under the author's direction
+and review.
+{ .hl-notice }
 
-*Application 1, the main example of these pages: a forecast from the 2022Q2 inflation peak in
-the Smets and Wouters (2007) model. Average inflation over 2022Q3-2026Q2 is 3.45% with learners
-and 2.59% under RE. [Application 1](applications/app1-peak.md).*
+<div class="hl-part" markdown>
+<div markdown>
 
-## Scope
+## What it shows
 
-- **Linear IRIS models only.** Any linear model with forward-looking terms (`x{+1}`) works; no
-  model-specific code is needed.
-- **Published parameter values.** The model packages use the parameters published by their
-  authors; the toolbox does not estimate them.
+</div>
+<div markdown>
+
+The chart above is the main example of these pages: the Smets and Wouters (2007) model of the US
+economy, started at the inflation peak of 2022Q2. When every agent has rational expectations,
+inflation drops quickly. When part of the population forecasts inflation from its own recent past,
+the surge is expected to last, and that expectation keeps inflation high for longer. Average
+inflation over the next four years is 3.45% with learners and 2.59% without them.
+[Application 1](applications/app1-peak.md) takes this example from the scenario files to the
+results.
+
+</div>
+</div>
+
+<div class="hl-part" markdown>
+<div markdown>
+
+## How one quarter works
+
+</div>
+<div markdown>
+
+Two groups of agents forecast the same variable. **Rational expectations (RE) agents** use the
+solution of the model. **Learners** use a simple perceived law of motion (PLM), such as an AR(1)
+for inflation. In each quarter:
+
+1. Both groups forecast. The expectation in the model is the average of the two forecasts, weighted
+   by the population shares.
+2. The model is solved with these expectations and gives the outcome of the quarter.
+3. Learners compare the outcome with their forecast and update the coefficients of their rule by
+   recursive least squares.
+4. The shares move toward the group with the smaller recent forecast errors.
+
+The new beliefs and shares enter the next quarter. The switching between groups follows Özden (2025,
+*International Journal of Central Banking* 21(1)); the [technical appendix](reference/technical-appendix.md)
+has every equation and timing convention.
+
+</div>
+</div>
+
+<div class="hl-part" markdown>
+<div markdown>
+
+## Applications
+
+Seven worked examples on the Smets and Wouters model, each with its scenario files, results and
+variations to try.
+{ .hl-side }
+
+</div>
+<div class="hl-cards">
+<a class="hl-card" href="applications/app1-peak/"><span class="hl-spark" data-chart="app1" data-panel="inflation"></span><strong>Peak forecast</strong><span>How fast does inflation fall from the 2022Q2 peak without new shocks?</span></a>
+<a class="hl-card" href="applications/app2-replay/"><span class="hl-spark" data-chart="replay" data-panel="inflation"></span><strong>Shock replay</strong><span>What do the shocks of 2022-2026 do in an economy with learners?</span></a>
+<a class="hl-card" href="applications/app3-policy/"><span class="hl-spark" data-chart="policy" data-panel="inflation"></span><strong>Policy deviations</strong><span>What if the policy rate had been one percentage point lower or higher?</span></a>
+<a class="hl-card" href="applications/app4-ramsey/"><span class="hl-spark" data-chart="ramsey" data-panel="learn_gap"></span><strong>Ramsey policy</strong><span>What would optimal policy have done from the peak?</span></a>
+<a class="hl-card" href="applications/app5-density/"><span class="hl-spark" data-chart="density" data-panel="markup_inflation"></span><strong>Density forecasts</strong><span>How much wider is the range of outcomes with learners?</span></a>
+<a class="hl-card" href="applications/app6-history/"><span class="hl-spark" data-chart="inversion" data-panel="share"></span><strong>History and decompositions</strong><span>Which shocks drove inflation according to the learning model?</span></a>
+<a class="hl-card" href="applications/app7-rules/"><span class="hl-spark" data-chart="rules" data-panel="br10_diagnostic"></span><strong>Further expectation rules</strong><span>How do seven other rules change the forecast?</span></a>
+</div>
+</div>
+
+<div class="hl-part" markdown>
+<div markdown>
+
+## What can be set
+
+Every topic has its own page with working code. The [options overview](options/index.md) explains how
+settings reach a run.
+{ .hl-side }
+
+</div>
+<div class="hl-topics" markdown>
+<div markdown>
+
+### Expectations
+
+- [Who has which expectations](options/expectations.md), for any set of forward-looking variables
+- [RE agents](options/re-agents.md), anchored or model-consistent
+- [Timing and information](options/timing.md) of each group
+- [Further expectation rules](options/further-expectation-rules.md), from cognitive discounting to
+  diagnostic expectations
+
+</div>
+<div markdown>
+
+### Learning
+
+- [Perceived laws of motion](options/plm.md): AR(1), AR(2), regressions, vector autoregressions
+- [Gains](options/gains.md): constant, decreasing or endogenous
+- [Initial beliefs](options/initial-beliefs.md) from the model, the data or the user
+- [Shares and switching](options/switching.md) between the groups
+- [Projection facility](options/projection-facility.md), which keeps the model stable
+
+</div>
+<div markdown>
+
+### Simulation
+
+- [Shocks and conditions](options/forecasts-conditions.md) on the forecast path
+- [Monetary policy](options/policy.md): the model's rule or Ramsey policy
+- [Density forecasts](options/densities.md) with learning in every draw
+- [History modes](options/history-modes.md), including a Kalman filter for the learning model
+
+</div>
+<div markdown>
+
+### Diagnostics
+
+- [Shock decompositions](options/decompositions.md) with moving beliefs
+- [Forecast evaluation](options/evaluation.md) in real time
+- [Output files](reference/functions-outputs.md) of a run
+
+</div>
+</div>
+</div>
+
+<div class="hl-part" markdown>
+<div markdown>
+
+## Requirements and scope
+
+</div>
+<div markdown>
+
 - **MATLAB R2025a and IRIS release 20230622.** The toolbox is developed and tested on these two
-  versions and patches one IRIS file for R2025a ([Installation](getting-started/installation.md)).
+  versions ([Installation](getting-started/installation.md)).
+- **Linear IRIS models** with forward-looking terms (`x{+1}`). No model-specific code is needed: a
+  model file, its parameters, a database and a short specification are enough
+  ([Adding a model](adding-a-model.md)).
+- **Published parameter values.** The model packages use the parameters published by their authors.
+  The toolbox does not estimate models.
 
-## Who it is for
+</div>
+</div>
 
-- Central-bank and policy economists who run DSGE forecasts and want a version of the same
-  forecast in which expectations can drift away from rational expectations, without rewriting
-  the model by hand.
-- Researchers working on adaptive learning and heterogeneous expectations who want the
-  standard machinery (recursive least-squares learning, discrete-choice switching, projection
-  facilities, endogenous gains) in one place, tested against reference implementations.
-
-## What it does
-
-| Area | What it does | Page |
-|---|---|---|
-| Expectations | Heterogeneous expectations for any subset of forward-looking variables; all-RE, all-learner, fixed-share and switching modes | [Expectations](options/expectations.md) |
-| RE agents | Anchored RE agents (pure-RE forecast) or model-consistent ones; information up to t or t-1 | [RE agents](options/re-agents.md) |
-| Timing | What each agent sees when it forecasts; filtered or smoothed history; real-time filtering | [Timing and information](options/timing.md) |
-| Learners | AR(1), AR(2), AR(1) without constant, regressions on other variables, VAR(1) PLMs (vector autoregressions); derived regressors | [Perceived laws of motion](options/plm.md) |
-| Gains | Constant gain or the endogenous gain of Kostyshyna, Özden and Zhang (2024) | [Gains](options/gains.md) |
-| Initial beliefs | From the RE model's moments, from ordinary least squares on a training sample, or given values | [Initial beliefs](options/initial-beliefs.md) |
-| Switching | Discrete-choice shares per variable or one share for several variables; intensity of choice and memory | [Shares and switching](options/switching.md) |
-| Stability | A projection facility on the PLMs and the actual law of motion, on the actual law of motion only, or none | [Projection facility](options/projection-facility.md) |
-| History | Learning on the RE-smoothed or RE-filtered history; the history backed out with the learning model (inversion); a time-varying Kalman filter with a likelihood | [History modes](options/history-modes.md) |
-| Scenarios | Zero or smoothed shocks, added shocks, conditions that put a variable on a path with a shock adjusting | [Forecasts, shocks and conditions](options/forecasts-conditions.md) |
-| Policy | The model's own rule or Ramsey policy under commitment, with a policy loss for every run | [Monetary policy](options/policy.md) |
-| Uncertainty | Density forecasts from normal or bootstrapped shock draws, with learning re-run in every draw | [Density forecasts](options/densities.md) |
-| Diagnostics | Shock decompositions with time-varying beliefs; recursive real-time forecast evaluation with Diebold-Mariano tests | [Decompositions](options/decompositions.md), [Evaluation](options/evaluation.md) |
-| Further rules | Seven bounded-rationality rules: cognitive discounting, myopia and anchoring, diagnostic expectations, target believers, intercept-only learners, mean-only learners, experience-based gain | [Further expectation rules](options/further-expectation-rules.md), [Application 7](applications/app7-rules.md) |
-
-## How it is organized
-
-A project consists of three kinds of files; the toolbox writes everything else.
-
-| File | What it is |
-|---|---|
-| A **model package** `models/<name>/` | The IRIS model file, a parameter function, a database and a short `model_spec.m` contract. [Adding a model](adding-a-model.md) |
-| **Scenario files** `scenarios/<name>/<folder>/<id>.m` | One MATLAB function per scenario. Each returns a partial option tree; a child scenario calls its parent and changes only what differs |
-| **Project options** `config/master_options.m` | Values that every scenario of the project inherits |
-
-The options are merged in a fixed order ([How options reach a run](options/index.md#how-options-reach-a-run)),
-checked by name, and stored with every result. A run writes `results/<id>/` with the paths, the
-learning series (beliefs, gains, shares, forecast errors), events and comparison tables.
-
-## Where to start
-
-1. [Installation](getting-started/installation.md): MATLAB R2025a, IRIS 20230622, `setup_paths`.
-2. [Quick start](getting-started/quick-start.md): a first scenario in five minutes.
-3. [Application 1](applications/app1-peak.md): the main tutorial, from the scenario files to
-   the figures and numbers.
-4. [Options](options/index.md): one page per option group, each with working code.
-5. [Adding a model](adding-a-model.md): any IRIS model with forward-looking terms.
-
-The methods, with every equation and timing convention, are in the
-[technical appendix](reference/technical-appendix.md).
+<div class="hl-part" markdown>
+<div markdown>
 
 ## License and citation
+
+</div>
+<div markdown>
 
 The code is released under the MIT License
 ([`LICENSE`](https://github.com/HetLearn/iris_toolbox_learning/blob/main/LICENSE)). To cite
@@ -114,7 +202,7 @@ the method and the toolbox:
 }
 ```
 
-## References
+### References
 
 - Özden, T. (2025). Heterogeneous expectations and the business cycle. *International Journal
   of Central Banking* 21(1).
@@ -123,3 +211,6 @@ the method and the toolbox:
 - Smets, F. and R. Wouters (2007). Shocks and frictions in US business cycles: a Bayesian DSGE
   approach. *American Economic Review* 97(3), 586-606.
 - IRIS Toolbox, release 20230622: <https://github.com/IRIS-Solutions-Team/IRIS-Toolbox>.
+
+</div>
+</div>
