@@ -20,7 +20,8 @@ function [phi0, R0] = user(sys, values, fallbackPhi, fallbackR)
 %     phi0, R0     structs by target for every equation in sys
 %
 %   Entries of values for variables that have no PLM equation raise a
-%   warning (likely a typo) and are ignored.
+%   warning (likely a typo) and are ignored; an unknown field of an entry is
+%   an error (hetlearn:init:field).
 
 if isempty(values)
     values = struct();
@@ -40,6 +41,11 @@ for i = 1:numel(sys.eq)
     R = fallbackR.(v);
     if isfield(values, v)
         u = values.(v);
+        bad = setdiff(fieldnames(u), {'phi', 'alpha', 'beta', 'R'});
+        if ~isempty(bad)
+            error('hetlearn:init:field', 'beliefs.init.values.%s: unknown field(s) %s (fields: phi, alpha, beta, R).', ...
+                v, strjoin(bad', ', '));
+        end
         if isfield(u, 'phi') && ~isempty(u.phi)
             p = u.phi(:);
         else
