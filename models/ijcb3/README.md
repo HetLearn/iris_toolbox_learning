@@ -17,6 +17,7 @@ the model of application 1: a forecast from the 2022Q2 inflation peak, RE agains
 | `ijcb3.model` | IRIS model file, linear; leads as `x{+1}`; every equation labelled |
 | `ijcb3_params.m` | HE posterior means from IJCB Table 1; 90% bands and the HE learning parameters in comments |
 | `data/` | `build_database.m` -> `ijcb3_database.csv/.mat`; FRED raw file in `raw/`; `README.md` |
+| `estimates/` | output tables of the three estimations in `scenarios/ijcb3/estimation/`: priors, mode, means, 90% intervals, convergence |
 | `validation/` | `check_model.m` (IRIS only) -> `RESULTS.txt`, `irfs.csv` (model units), `smoothed_history.csv` |
 
 ## Model
@@ -173,6 +174,33 @@ depend on the data.
   `hetlearn.find_peak` gives the same quarter. Smoothed state there: y 1.00, pinf 1.74
   (7.0 annualised, as a deviation from π̄), r -0.07 (0.77% a year), u_y 0.014, u_pinf 1.19;
   smoothed shocks eps_y 0.06, eps_pinf 1.15 (3.0 sd), eps_r -0.22.
+
+## Estimation
+
+`scenarios/ijcb3/estimation/` estimates the model with `hetlearn.estimate` under three kinds of inflation
+expectations: rational (`est_ijcb3_re`), learners only (`est_ijcb3_learners`), and switching between
+rational agents and learners (`est_ijcb3_learn`). Expectations of the output gap are rational in all three.
+The results are on the website, Application 8, and the output tables in `estimates/`.
+
+- **Data.** The package's observables, 1957Q1-2019Q4. The first 12 quarters start the filter; likelihood and
+  learning start in 1960Q1, as in IJCB.
+- **Priors.** IJCB Table C.1. For ρ_r the table has Beta(0.5, 0.2) and the text of the appendix
+  Beta(0.75, 0.1); the scenarios take the table. β is fixed at 0.99.
+- **Trends.** π̄ and r̄_T are not estimated. They are set to the sample means, 0.905 and 1.409 % per quarter.
+  IJCB estimates them with uniform priors and has survey expectations among its data. Without the
+  surveys, trend and learners' intercept can stand in for each other: with uniform priors between 0 and 2
+  a search ended at trend inflation above 7% a year.
+- **Not IJCB's estimation.** There are no survey expectations among the observables and no second policy
+  regime at the lower bound, so parameters and marginal likelihoods are not comparable with IJCB's.
+- **Results.** Log marginal likelihood (modified harmonic mean): -562.7 with learners only, -567.8 with switching,
+  -570.9 with rational expectations. With learning there is no Laplace approximation, because the mode lies next to a
+  jump of the likelihood, where the projection facility starts to act in another quarter.
+- **Several maxima.** Under rational expectations and with switching the posterior has more than one maximum. The
+  search from the published values under rational expectations ends about seven log points below the best one, so
+  the scenarios start ten, four and eight searches.
+
+The package keeps IJCB's HE means. `i1_re_estimated`, `i1_learners_estimated` and `i1_learn_estimated`
+repeat the application-1 forecast at the posterior modes, from the csv files in `estimates/`.
 
 ## Open issues
 
