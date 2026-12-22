@@ -30,7 +30,7 @@ the seven applications and the [technical appendix](docs_site/assets/technical_a
 | Expectations | Heterogeneous expectations for any subset of forward-looking variables; all-RE, all-learner, fixed-share and switching modes |
 | RE agents | Anchored (pure-RE forecast) or model-consistent; information up to t or t-1 |
 | Learners | AR(1), AR(2), AR(1) without constant, regressions on other variables, vector autoregressive PLMs; derived regressors; data up to t or t-1 |
-| Gains | Constant gain or the endogenous gain of Kostyshyna, Özden and Zhang (2024) |
+| Gains | Constant gain, decreasing gain or the endogenous gain of Kostyshyna, Özden and Zhang (2024) |
 | Initial beliefs | From the RE model's moments, ordinary least squares on a training sample, or given values |
 | Switching | Discrete choice on discounted squared forecast errors, per variable or one share for several variables |
 | Stability | Projection facility on the PLMs and the actual law of motion, on the actual law of motion only, or none |
@@ -104,10 +104,10 @@ SW07 parameters, AR(1) learners on inflation with the endogenous gain from 0.05,
 choice 2, memory 0.8, RE agents (anchored) and learners on t-1 information, the RE-filtered
 history, projection facility on the actual law of motion.
 
-![Application 1: forecast from the 2022Q2 inflation peak](docs_site/assets/figures/fig_app1.png)
-
-*Data (black), RE benchmark (blue, dashed) and learning economy (orange), annualized; panel e:
-the learners' share of inflation expectations.*
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs_site/assets/figures/app1_dark.png">
+  <img alt="Inflation from the 2022Q2 peak without further shocks: data, rational expectations and learning" src="docs_site/assets/figures/app1_light.png">
+</picture>
 
 | Average 2022Q3-2026Q2 (%) | Data | RE | Learning | Learning − RE |
 |---|---:|---:|---:|---:|
@@ -156,14 +156,14 @@ Step by step: [Adding a model](https://hetlearn.github.io/iris_toolbox_learning/
 ```matlab
 addpath(fullfile(pwd, 'tests'))
 run_tests({'test_options', 'test_rls', 'test_switching'})   % a subset, seconds
-run_tests()                                                  % every suite, more than 9 minutes
+run_tests()                                                  % every suite, up to an hour
 ```
 
-The 24 suites (listed in `tests/run_tests.m`; 371 checks) cover the options, the learning and
+The 25 suites (listed in `tests/run_tests.m`; 398 checks) cover the options, the learning and
 switching code, the model generator, the engine, every history mode, Ramsey policy and the
 further expectation rules; several compare against references made with Dynare or
 hand-written models. The tests use their own option file (the toolbox defaults) and run in a
-separate MATLAB session at the default thread count
+separate MATLAB session
 ([FAQ: tests](https://hetlearn.github.io/iris_toolbox_learning/help/faq/#tests)).
 
 ## 9. Documentation
