@@ -286,7 +286,12 @@ if ~(lrv > 0)
 end
 st = md / sqrt(lrv / n);
 if hln
-    st = st * sqrt(max(n + 1 - 2 * h + h * (h - 1) / n, 0) / n);
+    c = n + 1 - 2 * h + h * (h - 1) / n;
+    if ~(c > 1e-12)
+        st = NaN;            % too few forecasts for this horizon (n = h or h - 1): not defined
+        return
+    end
+    st = st * sqrt(c / n);
     pv = t_pvalue(st, n - 1);
 else
     pv = erfc(abs(st) / sqrt(2));
