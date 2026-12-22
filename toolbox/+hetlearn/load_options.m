@@ -19,8 +19,9 @@ function opts = load_options(cfg, master)
 %       defaults raises an error naming the full path, e.g.
 %       'Unknown option "beliefs.plm.defualt"'.
 %     - Free-form subtrees are merged without checking names:
-%       beliefs.init.values, beliefs.plm.by_var, beliefs.plm.derived,
-%       gain.by_var, shares.fixed_n2 (when a struct), shocks.add, report.
+%       param_values, beliefs.init.values, beliefs.plm.by_var,
+%       beliefs.plm.derived, gain.by_var, shares.fixed_n2 (when a struct),
+%       shocks.add, report.
 %       Replaced as a whole, not merged: conditions (struct array),
 %       policy.loss, expectations.types, expectations.transforms,
 %       shares.init, shares.fixed.
@@ -40,7 +41,9 @@ function opts = load_options(cfg, master)
 %     switching.intensity >= 0, shares.init_n2 in [0,1],
 %     forecast.horizon positive integer); model_params '' or a valid
 %     function name (that the package folder has it is checked by
-%     hetlearn.load_model);
+%     hetlearn.load_model); param_values a struct of finite numbers (the names
+%     are checked by hetlearn.load_model); estimation.* types and ranges (the
+%     parameter table is checked by hetlearn.estimation.problem);
 %     cross-field: 'fixed_shares' needs shares.fixed_n2, 'universal'
 %     needs shares.master, 'training_ols' needs beliefs.init.training_range,
 %     history.re_states = 'filtered' needs history.mode = 're_smoother'
@@ -192,7 +195,7 @@ end
 % -------------------------------------------------------------------------
 function base = merge(base, over, path)
 % Recursive merge with name checking.
-FREE = {'beliefs.init.values', 'beliefs.plm.by_var', 'beliefs.plm.derived', 'gain.by_var', ...
+FREE = {'param_values', 'beliefs.init.values', 'beliefs.plm.by_var', 'beliefs.plm.derived', 'gain.by_var', ...
     'shares.fixed_n2', 'shocks.add', 'report'};
 REPLACE = {'conditions', 'policy.loss', ...
     'expectations.types', 'expectations.transforms', 'shares.init', 'shares.fixed'};   % BR options
@@ -322,6 +325,7 @@ o.density.method = tochar(o.density.method, 'density.method');
 o.policy.mode = tochar(o.policy.mode, 'policy.mode');
 o.policy.type = tochar(o.policy.type, 'policy.type');
 o.compare_with = tocell(o.compare_with, 'compare_with');
+o.estimation.database = tochar(o.estimation.database, 'estimation.database');
 if isfield(o.report, 'variables')
     o.report.variables = tocell(o.report.variables, 'report.variables');
 end
@@ -537,6 +541,7 @@ if ~isempty(o.model_params) && ~isvarname(o.model_params)
     error('hetlearn:options:value', ['Option "model_params" = ''%s'' must be '''' (the package''s ' ...
         'spec.params) or the name of a parameter function in the model package.'], o.model_params);
 end
+validate_param_values(o.param_values);
 enum(o.expectations.mode, {'rational', 'learning', 'fixed_shares', 'switching'}, 'expectations.mode');
 enum(o.expectations.re_variant, {'model_consistent', 'anchored'}, 'expectations.re_variant');
 enum(o.expectations.re_info, {'current', 'lagged'}, 'expectations.re_info');
@@ -678,6 +683,7 @@ enum(o.engine.conditions_weighting, {'std', 'none'}, 'engine.conditions_weightin
 enum(o.shocks.source, {'none', 'smoothed'}, 'shocks.source');
 validate_density(o);
 validate_policy(o);
+validate_estimation(o.estimation);
 flag(o.density.demean, 'density.demean');
 if ~iscell(o.shocks.add)
     error('hetlearn:options:type', 'Option "shocks.add" must be a cell array {{name, dates, values}, ...}.');
@@ -1033,6 +1039,46 @@ if strcmp(o.gain.rule, 'koz')
             src, mat2str(g0(:)', 4), b(1), b(2));
     end
 end
+end
+
+
+function validate_param_values(v)
+if ~(isstruct(v) && isscalar(v))
+    error('hetlearn:options:type', 'Option "param_values" must be a struct of numbers by parameter name.');
+end
+f = fieldnames(v);
+for i = 1:numel(f)
+    num(v.(f{i}), @isfinite, ['param_values.' f{i}], '(finite)');
+end
+end
+
+
+function validate_estimation(e)
+% estimation.*; the rows of the parameter table are checked by hetlearn.estimation.problem, which knows the model
+if ~(iscell(e.params) && (isempty(e.params) || size(e.params, 2) >= 4 && size(e.params, 2) <= 7))
+    error('hetlearn:options:type', ['Option "estimation.params" must be a cell array with one row per ' ...
+        'parameter and the columns name, prior, p1, p2, lower, upper, start (the last three may be left out).']);
+end
+if ~isempty(e.sample)
+    s = [];
+    if ~(ischar(e.sample) || iscell(e.sample) || isstruct(e.sample))
+        s = double(e.sample);             % IRIS dates
+    end
+    if ~(numel(s) == 2 && all(isfinite(s)) && s(1) < s(2))
+        error('hetlearn:options:value', 'Option "estimation.sample" must be [first, last], two dates in order, or [].');
+    end
+end
+whole = @(x) x == round(x);
+num(e.presample, @(x) x >= 0 && whole(x), 'estimation.presample', 'a non-negative integer');
+num(e.mode.starts, @(x) x >= 1 && whole(x), 'estimation.mode.starts', 'a positive integer');
+num(e.mode.max_iter, @(x) x >= 1 && whole(x), 'estimation.mode.max_iter', 'a positive integer');
+num(e.mode.tol, @(x) x > 0 && isfinite(x), 'estimation.mode.tol', '> 0');
+num(e.mode.seed, @(x) x >= 0 && whole(x), 'estimation.mode.seed', 'a non-negative integer');
+num(e.sampler.draws, @(x) x >= 0 && whole(x), 'estimation.sampler.draws', 'a non-negative integer');
+num(e.sampler.chains, @(x) x >= 1 && whole(x), 'estimation.sampler.chains', 'a positive integer');
+num(e.sampler.burn, @(x) x > 0 && x < 1, 'estimation.sampler.burn', 'in (0, 1)');
+num(e.sampler.acceptance, @(x) x > 0 && x < 1, 'estimation.sampler.acceptance', 'in (0, 1)');
+num(e.sampler.seed, @(x) x >= 0 && whole(x), 'estimation.sampler.seed', 'a non-negative integer');
 end
 
 
