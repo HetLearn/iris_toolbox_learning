@@ -15,7 +15,7 @@ bounded-rationality literature, with the code and results of each.
 Two of the seven rules (mean-only learners and the experience-based gain) need none of these
 options: they use the [perceived law of motion](plm.md) and [gain](gains.md) options. A
 scenario that sets none of the three groups runs the two-type code unchanged; the test
-`tests/test_br_regression.m` checks that its results are bit-identical.
+`tests/test_br_regression.m` checks that its results do not change (to 1e-9).
 
 ## Agent types: `expectations.types`
 
@@ -119,6 +119,6 @@ The generated model of a run with types or transforms is
 
 ## Further reading
 
-- `docs/USER_GUIDE.md`, section 9: every option of this page with its checks.
+- `docs/USER_GUIDE.md`, section 7: every option of this page with its checks.
 - [Technical appendix](../reference/technical-appendix.md): the formulas and timing of each
   rule.
