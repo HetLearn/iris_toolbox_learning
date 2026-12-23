@@ -601,7 +601,7 @@ if strcmp(d, 'var1') && ~isempty(pv.variables)
     error('hetlearn:options:value', ['Options "beliefs.plm.default" = ''var1'' and ' ...
         '"beliefs.plm.var.variables" are both set; use one of them.']);
 end
-enum(o.beliefs.init.method, {'re_moments', 'training_ols', 'user'}, 'beliefs.init.method');
+enum(o.beliefs.init.method, {'re_moments', 'equilibrium', 'training_ols', 'presample', 'user'}, 'beliefs.init.method');
 if strcmp(o.beliefs.init.method, 'training_ols') && isempty(o.beliefs.init.training_range)
     error('hetlearn:options:missing', ...
         'beliefs.init.method = ''training_ols'' needs beliefs.init.training_range.');
