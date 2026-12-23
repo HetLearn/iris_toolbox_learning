@@ -86,6 +86,8 @@ function s = reason_of(err)
 switch err.identifier
     case {'hetlearn:load_model:solveFailed', 'hetlearn:anchor:solve'}
         s = 'no unique stable rational-expectations solution';
+    case 'hetlearn:init:equilibrium'
+        s = 'no learning equilibrium found for the initial beliefs';
     case 'hetlearn:engine:almUnstable'
         s = 'no stable law of motion with the initial beliefs and shares';
     case 'hetlearn:engine:noSolution'
