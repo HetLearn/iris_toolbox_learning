@@ -24,10 +24,14 @@ function [phi, R, info] = equilibrium(ctx, S, m)
 %
 %   Method. The iteration starts at the RE moments and moves phi toward T(phi), as
 %   learning would; the step becomes shorter when the direction turns around and longer
-%   when it does not. Close to the equilibrium the last iterates are combined
-%   (Anderson acceleration). With several equilibria the result is the one that this
-%   path leads to. An error (hetlearn:init:equilibrium) says that there is none: the path
-%   leads to beliefs for which the model has no unique stable solution, or does not settle.
+%   when it does not. Close to the equilibrium, or after 30 steps, the last steps are
+%   combined (Anderson acceleration). PLMs with many nearly collinear variables need very
+%   many of these; after 20 of them the derivatives of T are computed at the best point,
+%   and Newton steps follow, in which every step corrects the derivatives (Broyden). If
+%   that does not end at an equilibrium, the path of learning goes on from where the first
+%   combined step left it. With several equilibria the result is the one that this leads to.
+%   An error (hetlearn:init:equilibrium) says that there is none: the path leads to beliefs
+%   for which the model has no unique stable solution, or does not settle.
 %
 %   See also hetlearn.init.re_moments, hetlearn.engine.state_init.
 
@@ -36,13 +40,16 @@ n = cellfun(@(t) numel(S.phi.(t)), tg);
 n1m = hetlearn.engine.shares_for_mode(ctx, S);
 ws = warning('off', 'all');                % trial solves outside the stable region
 back = onCleanup(@() warning(ws));
-C = struct('ctx', ctx, 'm', m, 'n1m', n1m, 'tg', {tg}, 'n', n, 'n_solve', 0);
+n_solve = 0;
+x = []; y = []; Rx = [];                   % the last beliefs, T(x) and the moments of their economy
+xb = []; Rb = []; yb = [];                 % those with the smallest distance between x and T(x)
+[err, low, half] = deal(Inf);              % the last distance, the smallest one, the one that counts as progress when halved
+still = 0;                                 % steps without such progress
 
 x0 = pack(S.phi, tg);
-ok = false;
 for k = 0:20                               % no stable solution with these beliefs: closer to forecasts of the mean
-    x = x0*(1 - k/20);
-    [y, R, ok, C] = map(C, x);
+    z = x0*(1 - k/20);
+    [t, Rt, ok] = map(z);
     if ok
         break
     end
@@ -50,58 +57,74 @@ end
 if ~ok
     fail('the model has no unique stable solution with the beliefs from which the iteration starts');
 end
+arrived(z, t, Rt);
+still = 0;
 
-err = distance(x, y);
-best = err;
-still = 0;                                 % iterations without progress, at the level of rounding
 step = 1;
 H = zeros(numel(x), 0);                    % last changes of x and of y - x
 D = H;
+combine = false;                           % the last steps are combined
+[plain, combined, first, more] = deal(0, 0, 0, 40);
+path = {};
 it = 0;
-while ~(err <= 1e-13 || err <= 1e-10 && still >= 3)
-    if it == 600
-        if err <= 1e-10
+while ~(low <= 1e-13 || low <= 1e-10 && still >= 3)      % the second: down to rounding
+    if it == 1000
+        if low <= 1e-10
             break
         end
-        fail(sprintf('the iteration does not settle (distance %.2g after %d iterations)', err, it));
+        fail(sprintf('the iteration does not settle (distance %.2g after %d iterations)', low, it));
     end
     it = it + 1;
+    if ~combine && plain >= first && (err < 1e-2 || plain >= 30)
+        combine = true;
+        combined = 0;
+        path = {x, y, Rx};
+    end
+    combined = combined + combine;
+    if combined > 20
+        if newton()
+            break
+        end
+        to_path();
+        continue
+    end
     r = y - x;
-    [xl, rl] = deal(x, r);
-    ok = false;
     mixed = false;
-    if ~isempty(D) && err < 1e-2
+    if combine && ~isempty(D)
         g = (D'*D + 1e-14*max(sum(D.^2, 1))*eye(size(D, 2))) \ (D'*r);
         z = y - (H + D)*g;
-        if all(isfinite(z))
-            [yz, Rz, ok, C] = map(C, z);
-            mixed = ok && distance(z, yz) < 2*err;
-        end
-        if ~mixed                          % the combination was no good: a plain step
-            H = H(:, []);
-            D = D(:, []);
-        end
+        mixed = all(isfinite(z));
     end
     if ~mixed
+        z = x + step*r;
+    end
+    [xl, rl] = deal(x, r);
+    [t, Rt, ok] = map(z);
+    if mixed && ~(ok && distance(z, t) < 2*err)          % the combination was no good: a plain step
+        H = H(:, []);
+        D = D(:, []);
         z = xl + step*rl;
-        [yz, Rz, ok, C] = map(C, z);
-        for k = 1:12
-            if ok
-                break
-            end
-            z = (z + xl)/2;                % no stable solution there: a shorter step
-            [yz, Rz, ok, C] = map(C, z);
-            if ok
-                step = max(step/2, 0.02);
-            end
+        [t, Rt, ok] = map(z);
+    end
+    for k = 1:12
+        if ok
+            break
         end
-        if ~ok
-            fail('the iteration leads to beliefs for which the model has no unique stable solution');
+        z = (z + xl)/2;                    % no stable solution there: a shorter step
+        [t, Rt, ok] = map(z);
+        if ok
+            step = max(step/2, 0.02);
         end
     end
-    x = z;
-    y = yz;
-    R = Rz;
+    if ~ok
+        if ~combine
+            fail('the iteration leads to beliefs for which the model has no unique stable solution');
+        end
+        to_path();
+        continue
+    end
+    arrived(z, t, Rt);
+    plain = plain + ~combine;
     r = y - x;
     turn = r'*rl/max(norm(r)*norm(rl), realmin);
     if turn < -0.2
@@ -109,43 +132,121 @@ while ~(err <= 1e-13 || err <= 1e-10 && still >= 3)
     elseif turn > 0.5
         step = min(step*1.5, 1);
     end
-    H = [H(:, max(1, end-3):end), x - xl];
-    D = [D(:, max(1, end-3):end), r - rl];
-    err = distance(x, y);
-    if err < 0.5*best
-        still = 0;
-    else
-        still = still + 1;
-    end
-    best = min(best, err);
+    H = [H(:, max(1, end-6):end), x - xl];
+    D = [D(:, max(1, end-6):end), r - rl];
 end
-phi = unpack(x, tg, n);
-info = struct('iterations', it, 'distance', err, 'n_solve', C.n_solve);
+phi = unpack(xb, tg, n);
+R = Rb;
+info = struct('iterations', it, 'distance', low, 'n_solve', n_solve);
+
+    function arrived(a, e, Ra)
+        % a new point: beliefs a with T(a) = e
+        x = a;
+        y = e;
+        Rx = Ra;
+        err = distance(x, y);
+        if err < 0.5*half
+            still = 0;
+        else
+            still = still + 1;
+        end
+        half = min(half, err);
+        if err < low
+            low = err;
+            xb = x;
+            yb = y;
+            Rb = Rx;
+        end
+    end
+
+    function to_path()
+        % back to the path of learning; combined steps again after some more plain ones
+        combine = false;
+        combined = 0;
+        first = plain + more;
+        more = 2*more;
+        H = H(:, []);
+        D = D(:, []);
+        [low, half] = deal(Inf);
+        arrived(path{:});
+        still = 0;
+    end
+
+    function found = newton()
+        % Newton steps from the best point; B: the inverse of the derivative of x - T(x)
+        found = false;
+        N = numel(xb);
+        J = eye(N);
+        for q = 1:N
+            h = 1e-6*(1 + abs(xb(q)));
+            for sgn = [1 -1]
+                a = xb;
+                a(q) = a(q) + sgn*h;
+                [e, ~, good] = map(a);
+                if good
+                    break
+                end
+            end
+            if ~good
+                return
+            end
+            J(:, q) = J(:, q) - (e - yb)/(sgn*h);
+        end
+        if rcond(J) < 1e-15
+            return
+        end
+        B = inv(J);
+        [x, y, Rx, err, still] = deal(xb, yb, Rb, low, 0);
+        for q = 1:40
+            d = B*(y - x);
+            for h = 1:6                    % a step that goes too far is halved
+                [e, Re, good] = map(x + d);
+                good = good && (distance(x + d, e) < 2*err || err < 1e-7);
+                if good
+                    break
+                end
+                d = d/2;
+            end
+            if ~good
+                return
+            end
+            a = x + d;
+            u = B*((a - e) - (x - y));
+            c = d'*u;
+            if abs(c) > realmin
+                B = B + (d - u)*(d'*B)/c;
+            end
+            arrived(a, e, Re);
+            if low <= 1e-13 || low <= 1e-10 && still >= 3 || low <= 1e-8 && still >= 4
+                found = true;
+                return
+            end
+        end
+    end
+
+    function [e, Re, good] = map(a)
+        % the projection coefficients e = T(a) and the moments of the regressors in the economy with beliefs a
+        e = [];
+        Re = [];
+        good = false;
+        n_solve = n_solve + 1;
+        P = hetlearn.engine.facility('params', ctx.sys, unpack(a, tg, n), ctx.learnVars, n1m);
+        try
+            [ma, solved, ~, si] = hetlearn.engine.solve_model(assign(m, P), ctx.spec);
+            if ~solved || si.backward
+                return
+            end
+            [p, Re] = projections(ctx, ma);
+        catch
+            return
+        end
+        e = pack(p, tg);
+        good = all(isfinite(e));
+    end
 end
 
 
 % =========================================================================
-function [y, R, ok, C] = map(C, x)
-% the projection coefficients y = T(x) and the moments of the regressors in the economy with beliefs x
-y = [];
-R = [];
-C.n_solve = C.n_solve + 1;
-P = hetlearn.engine.facility('params', C.ctx.sys, unpack(x, C.tg, C.n), C.ctx.learnVars, C.n1m);
-ok = false;
-try
-    [m, solved, ~, si] = hetlearn.engine.solve_model(assign(C.m, P), C.ctx.spec);
-    if ~solved || si.backward
-        return
-    end
-    [p, R] = projections(C.ctx, m);
-catch
-    return
-end
-y = pack(p, C.tg);
-ok = all(isfinite(y));
-end
-
-
 function [phi, R] = projections(ctx, m)
 % The regressions of every PLM equation at the moments of the solved model m. The means are those of the model as
 % it was loaded: beliefs that agree with these means in one iterate do so in the next.
