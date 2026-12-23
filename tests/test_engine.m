@@ -1,5 +1,5 @@
 function R = test_engine()
-%TEST_ENGINE  Engine tests on the toy NK model (DESIGN 8): E1-E4, E6-E9, E11-E12 and outputs.
+%TEST_ENGINE  Engine tests on the toy NK model (DESIGN 8): E1-E4, E6-E9, E11-E12, E15-E16 and outputs.
 %
 %   R = test_engine()   returns a struct array of checks (name, pass, msg).
 %
@@ -15,6 +15,13 @@ function R = test_engine()
 %   E8 universal shares (summed errors); beliefs.update = 'fixed'
 %   E9 toy switching run (re_variant pinned 'model_consistent', the old default)
 %      = tests/toy_nk/reference/e2_switch_v1.mat to 1e-10 (iris step reference)
+%   E15 beliefs.init.method = 'equilibrium': AR(1) beliefs = the autocorrelations of the model
+%      solved with these beliefs and the initial shares (IRIS acf), for learners only and both RE
+%      variants; a VAR in the states of the model = the RE solution; without an equilibrium the
+%      error is hetlearn:init:equilibrium
+%   E16 beliefs.init.method = 'presample': the first beliefs of the record = one RLS step from the
+%      OLS coefficients on the filtered values before beliefs.init.date, computed here; an error
+%      without the Kalman history and with too few quarters
 %   Results go to tests/output/results/ (not the project results/).
 
 R = struct('name', {}, 'pass', {}, 'msg', {});
@@ -299,6 +306,111 @@ catch err
     R = add(R, 'engine E8: beliefs.update = fixed: phi constant at the initial beliefs, no events', false, err.message);
 end
 
+% ---- E15: initial beliefs that reproduce themselves ---------------------------------------------------
+L = {'learning', 'model_consistent', 1, {'pie'}, 'learners only'; ...
+    'switching', 'model_consistent', 0.5, {'pie'}, 'model-consistent RE agents'; ...
+    'switching', 'anchored', 0.5, {'y', 'pie'}, 'anchored RE agents, two variables'};
+for c = 1:size(L, 1)
+    nm = ['engine E15: beliefs.init.method = equilibrium: beta = autocorrelation of the model with these beliefs, ' L{c, 5}];
+    try
+        cfg = base;
+        cfg.id = sprintf('toy_e15_%d', c);
+        cfg.expectations.mode = L{c, 1};
+        cfg.expectations.re_variant = L{c, 2};
+        cfg.expectations.variables = L{c, 4};
+        cfg.history.learn = false;             % the initial beliefs apply at the origin
+        cfg.beliefs.init.method = 'equilibrium';
+        cfg.shares.init_n2 = 0.5;
+        res = run(cfg);
+        mE = hetlearn.load_model(spec, hetlearn.load_options(cfg, struct()));
+        P = struct();
+        q = zeros(2, 0);
+        for v = L{c, 4}
+            q(:, end+1) = [res.learning.(v{1}).(['alpha_' v{1}])(qq(2020, 4)); res.learning.(v{1}).(['beta_' v{1}])(qq(2020, 4))]; %#ok<AGROW>
+            P.(['alpha_' v{1}]) = q(1, end);
+            P.(['beta_' v{1}]) = q(2, end);
+            P.(['n1_' v{1}]) = 1 - L{c, 3};
+            P.(['n2_' v{1}]) = L{c, 3};
+        end
+        mE = solve(assign(mE, P));
+        C = acf(mE, 'order', 1);
+        k = cellfun(@(x) find(strcmp(cellstr(C.RowNames), x)), L{c, 4});
+        C = double(C);
+        b = arrayfun(@(i) C(i, i, 2)/C(i, i, 1), k);
+        d = max(abs([b - q(2, :), q(1, :)]));
+        phi0 = hetlearn.init.re_moments(m0, info0.sys);
+        R = add(R, nm, d < 1e-9 && abs(P.beta_pie - phi0.pie(2)) > 1e-3, ...
+            sprintf('largest difference %.2g; beta_pie %.4f, in the RE model %.4f', d, P.beta_pie, phi0.pie(2)));
+    catch err
+        R = add(R, nm, false, err.message);
+    end
+end
+% When everybody learns about both variables, the coefficients that the data give are above the beliefs all the way up
+% to beliefs without a stable solution: there is no equilibrium.
+cfg = base;
+cfg.id = 'toy_e15_none';
+cfg.expectations.mode = 'learning';
+cfg.history.learn = false;
+cfg.beliefs.init.method = 'equilibrium';
+R = expect_id(R, 'engine E15: a model without a learning equilibrium is an error', 'hetlearn:init:equilibrium', @() run(cfg));
+nm = 'engine E15: beliefs.init.method = equilibrium: a VAR in the states of the model gives the RE solution';
+try
+    cfg = base;
+    cfg.id = 'toy_e15_var';
+    cfg.expectations.mode = 'switching';
+    cfg.history.learn = false;
+    cfg.beliefs.plm.var = struct('variables', {{'y', 'pie', 'r', 'g', 'u'}}, 'lags', 1, 'constant', true);
+    d = 0;
+    r1 = run(cfg);
+    cfg.beliefs.init.method = 'equilibrium';
+    r2 = run(cfg);
+    for v = {'y', 'pie'}
+        for f = reshape(fieldnames(r1.learning.(v{1})), 1, [])
+            if startsWith(f{1}, {'alpha_', 'beta_'})
+                d = max(d, abs(r1.learning.(v{1}).(f{1})(qq(2020, 4)) - r2.learning.(v{1}).(f{1})(qq(2020, 4))));
+            end
+        end
+    end
+    R = add(R, nm, d < 1e-8, sprintf('largest difference to the RE moments %.2g', d));
+catch err
+    R = add(R, nm, false, err.message);
+end
+
+% ---- E16: initial beliefs from the quarters before learning starts --------------------------------------
+nm = 'engine E16: beliefs.init.method = presample: OLS on the filtered values before beliefs.init.date';
+try
+    cfg = base;
+    cfg.id = 'toy_e16';
+    cfg.expectations.mode = 'switching';
+    cfg.history.mode = 'kalman';
+    cfg.beliefs.init.method = 'presample';
+    cfg.beliefs.init.date = qq(2010, 1);
+    cfg.gain.value = 0.03;
+    res = run(cfg);
+    x = res.kalman.filtered.pie;
+    q = H.range(1)+1:qq(2009, 4);              % H.range(1) is the first quarter of the filter
+    Z = [ones(numel(q), 1), x(q - 1)];
+    y = x(q);
+    b0 = Z \ y;
+    R0 = Z'*Z/numel(q);
+    z = [1; x(qq(2009, 4))];
+    R1 = R0 + 0.03*(z*z' - R0);
+    b1 = b0 + 0.03*(R1 \ (z*(x(qq(2010, 1)) - z'*b0)));
+    q = res.learning.pie;
+    d = max(abs([q.alpha_pie(qq(2010, 1)); q.beta_pie(qq(2010, 1))] - b1));
+    R = add(R, nm, d < 1e-10, sprintf('largest difference %.2g; OLS: %.4f %.4f', d, b0));
+catch err
+    R = add(R, nm, false, err.message);
+end
+cfg = base;
+cfg.id = 'toy_e16_error';
+cfg.expectations.mode = 'switching';
+cfg.beliefs.init.method = 'presample';
+R = expect_id(R, 'engine E16: presample without the Kalman history is an error', 'hetlearn:options:unsupported', @() run(cfg));
+cfg.history.mode = 'kalman';
+cfg.beliefs.init.date = H.range(1) + 2;
+R = expect_id(R, 'engine E16: presample with too few quarters is an error', 'hetlearn:init:shortSample', @() run(cfg));
+
 % ---- outputs ------------------------------------------------------------------------------------------
 try
     cfg = base;
@@ -507,6 +619,16 @@ for i = 1:numel(names)
     v = abs(a.(names{i})(hz) - b.(names{i})(hz));
     v(isnan(v)) = Inf;
     dmax = max([dmax; v(:)]);
+end
+end
+
+
+function R = expect_id(R, name, id, f)
+try
+    f();
+    R = add(R, name, false, 'no error raised');
+catch err
+    R = add(R, name, strcmp(err.identifier, id), [err.identifier ': ' err.message]);
 end
 end
 
