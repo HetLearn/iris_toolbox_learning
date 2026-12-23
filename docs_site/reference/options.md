@@ -50,7 +50,7 @@ of motion.
 | `beliefs.plm.var.variables` | `{}` | cellstr or `'learning'` | VAR members | [PLMs](../options/plm.md) |
 | `beliefs.plm.var.lags` | `1` | positive integer | VAR lags | |
 | `beliefs.plm.var.constant` | `true` | logical | VAR constant | |
-| `beliefs.init.method` | `'re_moments'` | `'re_moments'`, `'training_ols'`, `'user'` | Initial beliefs | [Initial beliefs](../options/initial-beliefs.md) |
+| `beliefs.init.method` | `'re_moments'` | `'re_moments'`, `'equilibrium'`, `'training_ols'`, `'presample'`, `'user'` | Initial beliefs | [Initial beliefs](../options/initial-beliefs.md) |
 | `beliefs.init.date` | `[]` | a date | `[]` = first filter date + 4 quarters | |
 | `beliefs.init.values.<x>` | none | `.alpha`, `.beta` or `.phi`, `.R` | Given values (free-form) | |
 | `beliefs.init.training_range` | `[]` | `[start, end]` | Required for `'training_ols'` | |
