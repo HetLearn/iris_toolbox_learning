@@ -20,6 +20,8 @@ RE stands for rational expectations, SW07 for the Smets and Wouters (2007) model
 | `hetlearn:load_model:anchored` | Anchored RE agents need a linear model with plain state names | See [Adding a model](../adding-a-model.md#limits) |
 | `hetlearn:engine:noSolution` | Facility `'none'` and a quarter without a stable model solution | Use facility `'alm'` or `'plm_alm'`, or accept the stop as the result |
 | `hetlearn:engine:almUnstable` | The initial beliefs and shares are already unstable, so there is no earlier solved model to fall back on | Change the initial beliefs or shares (often with `history.learn = false`) |
+| `hetlearn:init:equilibrium` | `beliefs.init.method = 'equilibrium'` and no equilibrium found: the iteration leads to beliefs without a stable solution, or does not settle | Other initial shares, a smaller learning set or another perceived law of motion; or `'re_moments'` |
+| `hetlearn:init:shortSample` | `'training_ols'` or `'presample'` with fewer quarters than coefficients | A longer training range, or a later `beliefs.init.date` (`estimation.presample` in an estimation) |
 | `hetlearn:engine:master` | A `shares.master` variable that does not learn | Add it to `expectations.variables` |
 | `hetlearn:estimation:params`, `hetlearn:estimation:problem` | A row of `estimation.params` with an unknown name, a prior that does not exist or a bound outside it; a scenario or a sample that cannot be estimated | The message names the parameter or the option; see [Estimation](../options/estimation.md) |
 | `hetlearn:compare_estimates:data` | Two estimations with different data, quarters or presample | Estimate both on the same sample |
