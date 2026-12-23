@@ -5,7 +5,8 @@ function [S, ctx] = state_init(ctx, m, H)
 %
 %   Inputs
 %     ctx  engine context (hetlearn.engine.core): .opts, .sys, .learnVars
-%     m    the loaded RE model (hetlearn.load_model), for 're_moments'
+%     m    the loaded RE model (hetlearn.load_model), for 're_moments' and
+%          'equilibrium'
 %     H    RE filter output (hetlearn.re_filter), for 'training_ols'
 %
 %   Outputs
@@ -23,11 +24,15 @@ function [S, ctx] = state_init(ctx, m, H)
 %            .groupOf.<x>        group index of learning variable x
 %
 %   Initial beliefs: beliefs.init.method 're_moments' (hetlearn.init.re_moments
-%   on m), 'training_ols' (hetlearn.init.training_ols on H.smooth, or on
+%   on m), 'equilibrium' (hetlearn.init.equilibrium at the initial shares),
+%   'training_ols' (hetlearn.init.training_ols on H.smooth, or on
 %   H.filtered under history.re_states = 'filtered', over
-%   beliefs.init.training_range) or 'user' (hetlearn.init.user with
-%   re_moments as fallback). Initial fitness: hetlearn.switching.init_fitness
-%   (shares.init_n2, switching.intensity); initial n1 = 1 - shares.init_n2.
+%   beliefs.init.training_range), 'presample' (OLS on the filtered values of the
+%   quarters before beliefs.init.date; hetlearn.engine.kalman_history puts them
+%   in when learning starts, and S holds the RE moments until then) or 'user'
+%   (hetlearn.init.user with re_moments as fallback). Initial fitness:
+%   hetlearn.switching.init_fitness (shares.init_n2, switching.intensity);
+%   initial n1 = 1 - shares.init_n2.
 %
 %   N agent types (ctx.info.nt from hetlearn.load_model): the state and
 %   share groups of
@@ -43,8 +48,16 @@ if isfield(ctx, 'info') && isfield(ctx.info, 'policy') && ~isempty(ctx.info.poli
         && ~isempty(ctx.info.policy.rule_model)
     mInit = ctx.info.policy.rule_model;
 end
+if strcmp(o.beliefs.init.method, 'presample') && ~(strcmp(o.history.mode, 'kalman') && strcmp(o.history.kalman.init, 'stochastic'))
+    error('hetlearn:options:unsupported', ['beliefs.init.method = ''presample'' takes the initial beliefs from the filtered ' ...
+        'values of the quarters before beliefs.init.date: it needs history.mode = ''kalman'' and history.kalman.init = ' ...
+        '''stochastic''. With the other histories use ''training_ols''.']);
+end
 if isfield(ctx, 'info') && isfield(ctx.info, 'nt') && ~isempty(ctx.info.nt)
     [S, ctx] = hetlearn.engine.ntypes('init', ctx, mInit, H);     % N agent types
+    if strcmp(o.beliefs.init.method, 'equilibrium') && ~isempty(sys.eq)
+        [S.phi, S.R] = hetlearn.init.equilibrium(ctx, S, mInit);
+    end
     return
 end
 
@@ -54,7 +67,7 @@ if isempty(sys.eq)
     R = struct();
 else
     switch o.beliefs.init.method
-        case 're_moments'
+        case {'re_moments', 'equilibrium', 'presample'}
             [phi, R] = hetlearn.init.re_moments(mInit, sys);
         case 'training_ols'      % on the history the learners watch (history.re_states)
             [phi, R] = hetlearn.init.training_ols(sys, hetlearn.engine.history_db(o, H), ...
@@ -117,4 +130,7 @@ for i = 1:numel(sys.eq)
     S.phi_hist.(tg) = zeros(numel(sys.eq(i).param_names), 0);
 end
 S.gain = feval(['hetlearn.gain.' o.gain.rule], 'init', sys, learnVars, o.gain);   % DESIGN 18
+if strcmp(o.beliefs.init.method, 'equilibrium') && ~isempty(sys.eq)
+    [S.phi, S.R] = hetlearn.init.equilibrium(ctx, S, mInit);
+end
 end
