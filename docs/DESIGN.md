@@ -320,8 +320,13 @@ learning scenarios it is compared with (the collapse test in 3.4 makes this exac
   Zhu 2014); R_0 from the same moments. Iteration from the RE moments: phi moves by a step times
   T(phi) - phi; the step is halved when the direction turns around (cosine < -0.2) or the model
   has no stable solution at the new point, and grows by half when it keeps its direction
-  (cosine > 0.5; at most 1); once the largest relative distance is below 1e-2 the last five iterates are combined
-  (Anderson acceleration). It ends at 1e-13, or at 1e-10 when rounding allows no more. No
+  (cosine > 0.5; at most 1). Once the largest relative distance is below 1e-2, or after 30 such
+  steps, the last eight are combined (Anderson acceleration). After 20 combined steps: the
+  derivatives of T by differences at the best point, then Newton steps with Broyden corrections
+  (at most 40). If these end nowhere, or a combined step meets a model without a stable solution,
+  the plain steps go on from where the first combined step left them. It ends at 1e-13, or at
+  1e-10 (Newton steps: 1e-8) when rounding allows no more. PLMs with many nearly collinear
+  variables need the Newton steps: T is then very steep. No
   equilibrium: `hetlearn:init:equilibrium`; the likelihood treats it as a parameter value
   without a solution.
 - `method = 'presample'`: the regressions of `training_ols` on the filtered values x_{t|t} of the
@@ -579,7 +584,7 @@ simulate, conditions = IRIS Plan, inversion = smoother.
 | `test_options` | merge order, unknown names, enumerations, cross-field rules |
 | `test_rls`, `test_switching`, `test_plm` | RLS against a hand-coded loop and OLS; eqs. 14-15; PLM systems and forecasts |
 | `test_generator` | notations, comments, `x{+2}` recursion, `!if` branches with `spec.assign`, collapse tests |
-| `test_engine` | period-by-period RE = IRIS simulate; conditions = IRIS Plan; fully-BR forecasts = PLM formula; non-circular timing (FE from the paths, E11); weighted shocks (E12); toy switching run = stored toy reference with `re_variant` pinned `'model_consistent'` (E9); initial beliefs `'equilibrium'` = autocorrelations of the model solved with them (E15), `'presample'` = OLS on the filtered values (E16) |
+| `test_engine` | period-by-period RE = IRIS simulate; conditions = IRIS Plan; fully-BR forecasts = PLM formula; non-circular timing (FE from the paths, E11); weighted shocks (E12); toy switching run = stored toy reference with `re_variant` pinned `'model_consistent'` (E9); initial beliefs `'equilibrium'` = autocorrelations of the model solved with them, also for a VAR in nearly collinear variables of SW07 (E15), `'presample'` = OLS on the filtered values (E16) |
 | `test_sw07` | SW07 collapse test, smoothed-shock replay = data, template scenarios |
 | `test_density`, `test_evaluate` | draws, seeds, fast path = general path, quantiles; DM kernels, real-time filters |
 | `test_anchored`, `test_plm2` | anchored RE, backward simulator; VAR learning, derived regressors, AR(2) |
