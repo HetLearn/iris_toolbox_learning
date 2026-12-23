@@ -140,7 +140,7 @@ for j = 1:numel(nt.types)
         continue
     end
     switch o.beliefs.init.method
-        case 're_moments'
+        case {'re_moments', 'equilibrium', 'presample'}      % the last two go on from here (hetlearn.engine.state_init)
             [p, r] = hetlearn.init.re_moments(m, t.sys);
         case 'training_ols'
             [p, r] = hetlearn.init.training_ols(t.sys, hetlearn.engine.history_db(o, H), ...
