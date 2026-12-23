@@ -108,7 +108,7 @@ from 2020 on. swX1 was estimated with those quarters in the data.
 | `+rls/update.m` | One RLS step (IJCB eq. 13) |
 | `+gain/` | Gain rules `constant`, `koz` (the endogenous gain) and `decreasing` (4.4); `gain.rule` names the function |
 | `+switching/` | `discrete_choice` (IJCB eqs. 14-15), `init_fitness` and their N-type versions; `switching.rule` names the function |
-| `+init/` | Initial beliefs: `re_moments`, `training_ols`, `user` (`beliefs.init.method`) |
+| `+init/` | Initial beliefs (`beliefs.init.method`): `re_moments`, `equilibrium`, `training_ols` (also for `'presample'`), `user` |
 | `+policy/` | Ramsey setup, policy loss, `loss.csv` |
 | `+density/` | Draws, the RE fast path, quantiles, density outputs |
 | `+estimation/` | Priors, bounds, likelihood and posterior, the search for the mode, the Hessian, the chains, the marginal likelihood (section 8; DESIGN 20) |
@@ -458,6 +458,10 @@ the website's Functions and outputs page and in `help hetlearn.<name>`.
 - Regressors that do not learn get an auxiliary AR(1) PLM, learned the same way; VAR members
   that do not learn are auxiliary VAR equations.
 - `beliefs.init.method`: `'re_moments'` (the RE model's moments, IJCB sec. 3.1),
+  `'equilibrium'` (beliefs that reproduce themselves at the initial shares, phi = T(phi), with T
+  the regression coefficients at the moments of the economy that phi creates; Hommes and Zhu 2014;
+  `hetlearn:init:equilibrium` if none is found), `'presample'` (OLS on the filtered values of the
+  quarters before `beliefs.init.date`; with `history.mode = 'kalman'` and in estimations),
   `'training_ols'` (ordinary least squares (OLS) over `beliefs.init.training_range` on the RE
   history the learners watch, `history.re_states`; the range is required), or `'user'`
   (`beliefs.init.values.<x>` with `.alpha`, `.beta` or `.phi`, optional `.R`; anything missing
@@ -1242,6 +1246,9 @@ usual filter with constant coefficients.
 - **Against `hetlearn.run`.** A run with `history.mode = 'kalman'` at the estimates and on the same
   data file gives the same log likelihood in every quarter of the sample: `hetlearn.at_estimates` lets
   its filter and its learning start where those of the estimation did (8.6).
+- **Initial beliefs.** `'re_moments'` and `'equilibrium'` are computed again for every parameter
+  value; `'presample'` runs its regressions on the filtered values of the presample, which has to be
+  longer than the number of coefficients, and should be much longer.
 - **Not supported:** nonlinear models, Ramsey policy, `beliefs.init.method = 'training_ols'`,
   `history.kalman.init = 'smoothed'`, `history.learn = false`.
 
