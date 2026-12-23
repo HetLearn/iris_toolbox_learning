@@ -101,7 +101,7 @@ o.beliefs.plm = struct( ...
     'var', struct('variables', {{}}, ...   % VAR members: cellstr or 'learning'; {} = no VAR
         'lags', 1, 'constant', true));
 o.beliefs.init = struct( ...
-    'method', 're_moments', ...    % 're_moments' | 'training_ols' | 'user'
+    'method', 're_moments', ...    % 're_moments' | 'equilibrium' | 'training_ols' | 'presample' | 'user'
     'date', [], ...                % [] = first filter date + 4 quarters
     'values', struct(), ...        % free-form: values.<x>.alpha/.beta/.phi/.R
     'training_range', []);
