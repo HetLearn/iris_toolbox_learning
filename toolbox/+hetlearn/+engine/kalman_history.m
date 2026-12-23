@@ -26,6 +26,9 @@ function varargout = kalman_history(varargin)
 %
 %   Quarter t = start .. origin (start = H.range(1); beliefs.init.date under
 %   history.kalman.init = 'smoothed'):
+%   (0) beliefs.init.method = 'presample': in the first quarter with learning the
+%       initial beliefs, by OLS (hetlearn.init.training_ols) on the agents' data of
+%       the quarters before it, the filtered values x_{s|s}
 %   (1) the ALM in force in t: belief parameters phi_{t-1} and the model
 %       shares of hetlearn.engine.shares_for_mode (before beliefs.init.date
 %       the variant's RE limit, n1_<x> = 1), assigned and solved through
@@ -269,6 +272,13 @@ for k = 1:nT
     kc = L + k;
     learn = k > nPre;
     kRec = k - nPre;                      % record index, 1 = beliefs.init.date
+    if kRec == 1 && strcmp(o.beliefs.init.method, 'presample')
+        if isNT
+            S = presample_beliefs(ctx, S, XA, rowOf, L, dates(1:nPre));
+        else
+            S = presample_beliefs(ctx, S, XF, rowOf, L, dates(1:nPre));
+        end
+    end
     % (1) the ALM in force in t
     if learn
         n1m = hetlearn.engine.shares_for_mode(ctx, S);
@@ -838,6 +848,30 @@ for i = 1:numel(ctx.learnVars)
         if strcmp(ty.kind, 'plm')
             dP = max(dP, g);
         end
+    end
+end
+end
+
+
+function S = presample_beliefs(ctx, S, X, rowOf, L, pre)
+% Initial beliefs by OLS on the agents' data (columns L+1, L+2, ... = the quarters pre before learning starts).
+if hetlearn.engine.ntypes('on', ctx)
+    T = ctx.nt.types;
+    sy = {T.sys};
+    tag = strcat('__', {T.name});
+else
+    sy = {ctx.sys};
+    tag = {''};
+end
+for j = find(~cellfun(@isempty, sy))
+    db = struct();
+    for v = unique([sy{j}.targets, sy{j}.eq.reg_names])
+        db.(v{1}) = Series(pre, X(xrow(rowOf, v{1}), L + (1:numel(pre)))');
+    end
+    [p, r] = hetlearn.init.training_ols(sy{j}, db, pre);
+    for t = reshape(sy{j}.targets, 1, [])
+        S.phi.([t{1} tag{j}]) = p.(t{1});
+        S.R.([t{1} tag{j}]) = r.(t{1});
     end
 end
 end
