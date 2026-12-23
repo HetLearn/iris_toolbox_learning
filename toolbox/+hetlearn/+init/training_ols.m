@@ -6,7 +6,9 @@ function [phi0, R0] = training_ols(sys, db, range)
 %   Inputs
 %     sys    closed PLM system from hetlearn.plm.build_system
 %     db     databank (struct of IRIS Series) holding histories of every
-%            variable in the system, e.g. the RE-smoothed history
+%            variable in the system, e.g. the RE-smoothed history; under
+%            beliefs.init.method = 'presample' the filtered values of the
+%            quarters before learning starts (hetlearn.engine.kalman_history)
 %     range  training range of the target: [start, end] dates or a full
 %            date vector; regressors are taken at t - l
 %
@@ -50,7 +52,7 @@ for i = 1:numel(sys.eq)
         error('hetlearn:init:shortSample', ...
             'Training sample for %s has %d usable observations, %d needed.', v, T, size(Z, 2));
     end
-    phi0.(v) = (Z' * Z) \ (Z' * y);
+    phi0.(v) = Z \ y;
     R0.(v) = (Z' * Z) / T;
 end
 end
