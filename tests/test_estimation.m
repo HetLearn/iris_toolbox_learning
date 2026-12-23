@@ -29,8 +29,9 @@ function R = test_estimation(part)
 %   Likelihoods, toy NK model
 %   E8  rational expectations: log likelihood = IRIS loglik = the general Kalman history, at random parameter values
 %   E9  learning: log likelihood at random parameter values and gains = a fresh hetlearn.run with
-%       history.mode = 'kalman', for two agent types, three agent types, an estimated forecast multiplier, and a
-%       weight on past values that is zero at the start values
+%       history.mode = 'kalman', for two agent types, three agent types, an estimated forecast multiplier, a
+%       weight on past values that is zero at the start values, and initial beliefs from a learning equilibrium
+%       and from the presample
 %   E10 fast solver: the same ALM as IRIS at random beliefs, stable or not; new places of the beliefs are noticed
 %   E11 a parameter vector without a stable solution, or outside the bounds, has log likelihood -Inf and a reason
 %   E12 mistakes in the options are errors that name the parameter or option
@@ -516,7 +517,8 @@ end
 
 % ---- E9: learning ----------------------------------------------------------------------------------------
 V = {'switching', 'two agent types', []; 'learning', 'learners only', []; 'types', 'three agent types', []; ...
-    'multiplier', 'a forecast multiplier that is estimated', []; 'backward', 'a weight on past values, zero at the start', []};
+    'multiplier', 'a forecast multiplier that is estimated', []; 'backward', 'a weight on past values, zero at the start', []; ...
+    'equilibrium', 'initial beliefs that reproduce themselves', []; 'presample', 'initial beliefs from the presample', []};
 for q = 1:size(V, 1)
     nm = sprintf('estimation E9: %s: log likelihood = hetlearn.run with the Kalman history at 3 random vectors (< 1e-7)', V{q, 2});
     try
@@ -626,6 +628,7 @@ L = {
     'no parameters',                   O, 'Nothing to estimate', @() B('rows', 0)
     'presample without a likelihood',  O, 'leaves no quarter',   @() B('presample', 200)
     'presample too short',             O, 'shorter than',        @() B('presample', 0)
+    'presample too short for its regressions', O, 'too short for', @() B('init', 'presample', 'presample', 2)
     'learning without the history',    O, 'history.learn',       @() B('learn', false)
     'initial beliefs from a smoothed history', O, 'training_ols', @() B('init', 'training_ols')
     'another start of learning',       O, 'beliefs.init.date',   @() B('date', qq(2010, 1))
@@ -1027,6 +1030,15 @@ switch what
         c.expectations.mode = 'switching';
         c.expectations.transforms = struct('kind', 'multiplier', 'types', {{'RE'}}, 'value', 0.9);
         c.estimation.params(end+1, :) = {'expectations.transforms(1).value', 'beta', 0.8, 0.1, [], [], []};
+    case 'equilibrium'
+        c.expectations.mode = 'switching';
+        c.beliefs.init.method = 'equilibrium';
+        c.estimation.params(end+1, :) = {'gain.value', 'gamma', 0.03, 0.01, 0, 1, []};
+    case 'presample'
+        c.expectations.mode = 'switching';
+        c.beliefs.init.method = 'presample';
+        c.estimation.presample = 40;
+        c.estimation.params(end+1, :) = {'gain.value', 'gamma', 0.03, 0.01, 0, 1, []};
     case 'backward'
         c.expectations.mode = 'switching';
         c.expectations.transforms = struct('kind', 'myopia_anchoring', 'types', {{'RE'}}, 'value', [0.9 0]);
