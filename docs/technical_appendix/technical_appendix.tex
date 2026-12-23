@@ -1541,8 +1541,12 @@ RLS update uses that quarter's data.
         moments and moves $\phi$ by $\lambda\,(T(\phi)-\phi)$. The step $\lambda\le 1$ is halved
         when the direction turns around, or when the model has no unique stable solution at the new
         point, and grows by half while the direction stays. Once the largest change of a coefficient,
-        relative to one plus its size, is below $10^{-2}$, the last iterates are combined (Anderson
-        acceleration); the iteration ends at $10^{-13}$, or at $10^{-10}$ when rounding allows no
+        relative to one plus its size, is below $10^{-2}$, or after 30 steps, the last iterates are
+        combined (Anderson acceleration). With many nearly collinear regressors $T$ is very steep, and
+        this can stall. After 20 combined steps the derivatives of $T$ are computed by differences at
+        the best point, and Newton steps follow, with Broyden corrections of the derivatives. If they
+        fail, the plain steps go on from where the first combined step left them. The iteration ends
+        at $10^{-13}$, or at $10^{-10}$ ($10^{-8}$ in the Newton steps) when rounding allows no
         further progress.
         \code{'training_ols'} (\code{+init/training_ols.m}): OLS over the training range,
         $\phi_{v,0} = (Z\transp Z)^{-1}Z\transp y$, $R_{v,0} = Z\transp Z / T$, with rows $z_{v,t-1}\transp$ and
