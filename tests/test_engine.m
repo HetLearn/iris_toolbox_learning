@@ -17,8 +17,9 @@ function R = test_engine()
 %      = tests/toy_nk/reference/e2_switch_v1.mat to 1e-10 (iris step reference)
 %   E15 beliefs.init.method = 'equilibrium': AR(1) beliefs = the autocorrelations of the model
 %      solved with these beliefs and the initial shares (IRIS acf), for learners only and both RE
-%      variants; a VAR in the states of the model = the RE solution; without an equilibrium the
-%      error is hetlearn:init:equilibrium
+%      variants; a VAR in the states of the model = the RE solution; a VAR in seven nearly
+%      collinear variables of SW07 = the regressions at the moments of the model solved with it;
+%      without an equilibrium the error is hetlearn:init:equilibrium
 %   E16 beliefs.init.method = 'presample': the first beliefs of the record = one RLS step from the
 %      OLS coefficients on the filtered values before beliefs.init.date, computed here; an error
 %      without the Kalman history and with too few quarters
@@ -376,6 +377,15 @@ catch err
     R = add(R, nm, false, err.message);
 end
 
+nm = 'engine E15: beliefs.init.method = equilibrium: SW07, a VAR in seven nearly collinear variables, t-1 information';
+try
+    [d, b] = collinear_var(outDir);
+    R = add(R, nm, d < 1e-9 && b > 0.1, sprintf(['largest covariance of forecast errors and regressors %.2g, relative to the standard ' ...
+        'deviations; largest distance of a coefficient to the RE moments %.3g'], d, b));
+catch err
+    R = add(R, nm, false, err.message);
+end
+
 % ---- E16: initial beliefs from the quarters before learning starts --------------------------------------
 nm = 'engine E16: beliefs.init.method = presample: OLS on the filtered values before beliefs.init.date';
 try
@@ -572,6 +582,51 @@ catch err
     R = add(R, nm, false, err.message);
 end
 
+end
+
+
+function [d, b] = collinear_var(outDir)
+% The learning equilibrium of SW07 when agents use a VAR in y, c, inve, lab, pinf, w and r with t-1 information. The
+% regressors are nearly collinear, so that the map from beliefs to regression coefficients is very steep.
+%   d   largest covariance of the forecast errors with the regressors, relative to the standard deviations, in the model
+%       solved with the initial beliefs: zero when the beliefs are the regressions on data of that model
+%   b   largest difference of a coefficient to the RE moments
+S = {'y', 'c', 'inve', 'lab', 'pinf', 'w', 'r'};
+cfg = struct('id', 'sw07_e15_var', 'model', 'sw07', 'model_params', '');
+cfg.forecast = struct('origin', qq(2019, 4), 'horizon', 4);
+cfg.expectations = struct('mode', 'learning', 'variables', {{'c', 'inve', 'lab', 'pinf', 'w', 'pk', 'rk'}}, 're_info', 'lagged');
+cfg.beliefs.info = 'lagged';
+cfg.beliefs.plm.var = struct('variables', {S}, 'lags', 1, 'constant', true);
+for x = {'pk', 'rk'}
+    cfg.beliefs.plm.by_var.(x{1}) = struct('regressors', {strcat(S, '{-1}')}, 'constant', true);
+end
+cfg.history.learn = false;                 % the initial beliefs apply at the origin
+[m, info] = hetlearn.load_model(hetlearn.load_spec('sw07'), hetlearn.load_options(cfg, struct()));
+phi0 = hetlearn.init.re_moments(m, info.sys);
+cfg.beliefs.init.method = 'equilibrium';
+res = hetlearn.run(cfg, 'results_dir', outDir, 'quiet', true, 'save', false);
+phi = struct();
+b = 0;
+for e = info.sys.eq
+    q = res.learning.(e.target);
+    phi.(e.target) = cellfun(@(p) q.(p)(qq(2019, 4)), e.param_names(:));
+    b = max([b; abs(phi.(e.target) - phi0.(e.target))]);
+end
+P = hetlearn.plm.param_values(info.sys, phi);
+for v = info.learnVars(:)'
+    P.(['n1_' v{1}]) = 0;
+    P.(['n2_' v{1}]) = 1;
+end
+C = acf(solve(assign(m, P)), 'order', 1);
+n = cellstr(C.RowNames);
+C = double(C);
+k = cellfun(@(x) find(strcmp(n, x)), S);
+d = 0;
+for e = info.sys.eq                        % all means are zero, and so must be the constants
+    j = find(strcmp(n, e.target));
+    r = (C(j, k, 2) - phi.(e.target)(2:end)'*C(k, k, 1))./sqrt(C(j, j, 1)*diag(C(k, k, 1))');
+    d = max([d, abs(r), abs(phi.(e.target)(1))]);
+end
 end
 
 
