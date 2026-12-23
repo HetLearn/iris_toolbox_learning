@@ -55,7 +55,9 @@ updated with them, and the agents learn from the result. This is the filter of t
 rational expectations nothing changes from quarter to quarter and the filter is the usual one.
 
 Learning starts after the presample, from the beliefs that the rational expectations (RE) model implies
-at the parameter values being tried. Missing data are allowed, except that the first and the last
+at the parameter values being tried. [Two other starts](initial-beliefs.md#the-methods) can be used:
+`beliefs.init.method = 'equilibrium'`, beliefs that reproduce themselves, and `'presample'`, regressions
+on the filtered values of the presample, which then has to be long. Missing data are allowed, except that the first and the last
 quarter need at least one observation.
 
 Two features come from learning:
@@ -66,7 +68,7 @@ Two features come from learning:
 - **Speed.** The model is solved once per quarter of the sample for every parameter value. A solver of
   its own replaces IRIS for these solutions and gives the same result to rounding error.
 
-Nonlinear models, Ramsey policy and initial beliefs from a training sample are not supported.
+Nonlinear models, Ramsey policy and `beliefs.init.method = 'training_ols'` are not supported.
 
 ## The three steps
 
