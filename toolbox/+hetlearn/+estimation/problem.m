@@ -40,7 +40,8 @@ function E = problem(cfg)
 %
 %   Not supported: nonlinear models, policy.mode = 'ramsey', beliefs.init.method =
 %   'training_ols' and history.kalman.init = 'smoothed' (both need a smoothed
-%   history, which changes with the parameters and uses later data).
+%   history, which changes with the parameters and uses later data). To estimate the
+%   initial beliefs on the quarters before learning starts use 'presample'.
 %
 %   See also hetlearn.estimate, hetlearn.estimation.posterior.
 
@@ -61,7 +62,8 @@ rational = strcmp(opts.expectations.mode, 'rational') || isempty(opts.expectatio
 if ~rational
     if strcmp(opts.beliefs.init.method, 'training_ols')
         error(ID, ['beliefs.init.method = ''training_ols'' takes the initial beliefs from a smoothed history. Use ' ...
-            '''re_moments'' or ''user''.']);
+            '''presample'', which takes them from the filtered values of the quarters before learning starts, ' ...
+            '''re_moments'', ''equilibrium'' or ''user''.']);
     elseif strcmp(opts.history.kalman.init, 'smoothed')
         error(ID, 'history.kalman.init = ''smoothed'' starts from a smoothed state; the likelihood needs ''stochastic''.');
     elseif ~logical(opts.history.learn)
@@ -108,6 +110,13 @@ end
 if ~rational && e.presample < info.sys.maxlag
     error(ID, ['estimation.presample = %d is shorter than the %d lag(s) of the perceived law of motion; the first ' ...
         'update of the beliefs needs them.'], e.presample, info.sys.maxlag);
+end
+if ~rational && strcmp(opts.beliefs.init.method, 'presample')
+    k = info.sys.maxlag + max(arrayfun(@(q) numel(q.param_names), info.sys.eq));
+    if e.presample < k
+        error(ID, ['estimation.presample = %d is too short for beliefs.init.method = ''presample'': the regressions of the ' ...
+            'perceived laws of motion need at least %d quarters, and many more for reasonable beliefs.'], e.presample, k);
+    end
 end
 par = read_rows(e.params, opts, info, rational);
 if rational
