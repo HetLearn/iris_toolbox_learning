@@ -314,6 +314,19 @@ learning scenarios it is compared with (the collapse test in 3.4 makes this exac
 - `method = 're_moments'` (default, as in IJCB sec. 3.1): phi_0 = E[z z']^{-1} E[z v] and
   R_0 = E[z z'], from the unconditional moments of the RE model (`acf`, with the steady
   state supplying the means).
+- `method = 'equilibrium'` (`hetlearn.init.equilibrium`): phi_0 = T(phi_0) at the initial shares.
+  T(phi) = the projection coefficients (as in `re_moments`) at the moments of the model solved with
+  beliefs phi and shares `init_n2`, both constant: a behavioral learning equilibrium (Hommes and
+  Zhu 2014); R_0 from the same moments. Iteration from the RE moments: phi moves by a step times
+  T(phi) - phi; the step is halved when the direction turns around (cosine < -0.2) or the model
+  has no stable solution at the new point, and grows by half when it keeps its direction
+  (cosine > 0.5; at most 1); once the largest relative distance is below 1e-2 the last five iterates are combined
+  (Anderson acceleration). It ends at 1e-13, or at 1e-10 when rounding allows no more. No
+  equilibrium: `hetlearn:init:equilibrium`; the likelihood treats it as a parameter value
+  without a solution.
+- `method = 'presample'`: the regressions of `training_ols` on the filtered values x_{t|t} of the
+  quarters before `init.date`, inside `hetlearn.engine.kalman_history` (step 0 of its loop, in the
+  first quarter with learning). Needs `history.mode = 'kalman'` with the stochastic start.
 - `method = 'training_ols'`: OLS over `init.training_range` on the RE history the learners
   watch (`history.re_states`, sec. 5.2); R_0 = sample second-moment matrix.
 - `method = 'user'`: `init.values.<x>.alpha`, `.beta` (or `.phi` vector), optional `.R`;
@@ -469,7 +482,7 @@ beliefs.info               ['lagged'] | 'current'  (BR information set, sec. 4.2
 beliefs.plm.default        ['ar1'] | 'ar2' | 'ar1_noconst' | 'var1';  beliefs.plm.by_var.<x>  (sec. 12)
 beliefs.plm.derived.<name> linear expression in model variables  (sec. 12)
 beliefs.plm.var            variables [{}] (cellstr | 'learning'), lags [1], constant [true]  (sec. 12)
-beliefs.init.method        ['re_moments'] | 'training_ols' | 'user'
+beliefs.init.method        ['re_moments'] | 'equilibrium' | 'training_ols' | 'presample' | 'user'
 beliefs.init.date          [first filter date + 4]
 beliefs.init.values        struct
 beliefs.init.training_range
@@ -566,7 +579,7 @@ simulate, conditions = IRIS Plan, inversion = smoother.
 | `test_options` | merge order, unknown names, enumerations, cross-field rules |
 | `test_rls`, `test_switching`, `test_plm` | RLS against a hand-coded loop and OLS; eqs. 14-15; PLM systems and forecasts |
 | `test_generator` | notations, comments, `x{+2}` recursion, `!if` branches with `spec.assign`, collapse tests |
-| `test_engine` | period-by-period RE = IRIS simulate; conditions = IRIS Plan; fully-BR forecasts = PLM formula; non-circular timing (FE from the paths, E11); weighted shocks (E12); toy switching run = stored toy reference with `re_variant` pinned `'model_consistent'` (E9) |
+| `test_engine` | period-by-period RE = IRIS simulate; conditions = IRIS Plan; fully-BR forecasts = PLM formula; non-circular timing (FE from the paths, E11); weighted shocks (E12); toy switching run = stored toy reference with `re_variant` pinned `'model_consistent'` (E9); initial beliefs `'equilibrium'` = autocorrelations of the model solved with them (E15), `'presample'` = OLS on the filtered values (E16) |
 | `test_sw07` | SW07 collapse test, smoothed-shock replay = data, template scenarios |
 | `test_density`, `test_evaluate` | draws, seeds, fast path = general path, quantiles; DM kernels, real-time filters |
 | `test_anchored`, `test_plm2` | anchored RE, backward simulator; VAR learning, derived regressors, AR(2) |
