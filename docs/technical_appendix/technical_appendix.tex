@@ -1517,7 +1517,8 @@ RLS update uses that quarter's data.
 \subsubsection{\texorpdfstring{\codem{beliefs.init.method}}{beliefs.init.method}}\label{opt:beliefs-init-method}
 \begin{optspec}
   \item[Default] \code{'re_moments'} \citep[sec.~3.1]{ozden2025}.
-  \item[Values] \code{'re_moments'}, \code{'training_ols'}, \code{'user'}.
+  \item[Values] \code{'re_moments'}, \code{'equilibrium'}, \code{'training_ols'}, \code{'presample'},
+        \code{'user'}.
   \item[Math] \code{'re_moments'} (\code{+init/re_moments.m}): for each equation,
         \begin{equation}\label{eq:remoments}
           R_{v,0} = E\bigl[z_{v} z_{v}\transp\bigr], \qquad \phi_{v,0} = E\bigl[z_v z_v\transp\bigr]^{-1} E\bigl[z_v v\bigr],
@@ -1529,23 +1530,49 @@ RLS update uses that quarter's data.
         For a zero-mean AR(1) PLM this gives $\alpha_0 = 0$, $\beta_0 = \rho_1(x)$ and
         $R_0 = \mathrm{diag}(1, \mathrm{var}\,x)$. A near-singular $E[zz\transp]$ (reciprocal
         condition below $10^{-14}$) uses the pseudo-inverse with a warning.
+        \code{'equilibrium'} (\code{+init/equilibrium.m}): beliefs $\phi$ and the initial shares, both
+        held constant, give a law of motion with constant coefficients. Let $T(\phi)$ stack the
+        projections of (\ref{eq:remoments}) at the unconditional moments of that economy. The
+        initial beliefs are a fixed point,
+        \begin{equation}\label{eq:equilibrium}
+          \phi_0 = T(\phi_0), \qquad R_{v,0} = E_{\phi_0}\bigl[z_v z_v\transp\bigr],
+        \end{equation}
+        a behavioral learning equilibrium \citep{hommeszhu2014}. The iteration starts at the RE
+        moments and moves $\phi$ by $\lambda\,(T(\phi)-\phi)$. The step $\lambda\le 1$ is halved
+        when the direction turns around, or when the model has no unique stable solution at the new
+        point, and grows by half while the direction stays. Once the largest change of a coefficient,
+        relative to one plus its size, is below $10^{-2}$, the last iterates are combined (Anderson
+        acceleration); the iteration ends at $10^{-13}$, or at $10^{-10}$ when rounding allows no
+        further progress.
         \code{'training_ols'} (\code{+init/training_ols.m}): OLS over the training range,
         $\phi_{v,0} = (Z\transp Z)^{-1}Z\transp y$, $R_{v,0} = Z\transp Z / T$, with rows $z_{v,t-1}\transp$ and
         targets $v_t$ for $t$ in the range; rows with a missing value are dropped.
+        \code{'presample'} (\code{+engine/kalman_history.m}): the same regressions over the quarters
+        before \code{beliefs.init.date}, with the filtered values $x_{s|s}$ of each quarter $s$.
         \code{'user'} (\code{+init/user.m}): the values given, the RE moments for anything not
         given.
   \item[Assumptions] \code{'re_moments'}: learners start at the least-squares projection that the
         moments of the RE economy imply. The model is the loaded model of
         the run at $n_1=1$: the RE model of the scenario, the RE(t-1) model under
         \code{re_info = 'lagged'}, and the rule model under Ramsey policy.
-        \code{'training_ols'}: learners start from a regression on the history they watch.
+        \code{'equilibrium'}: the PLM may leave out variables that matter, but its coefficients
+        agree with the data that the beliefs create. For a PLM with the form of the RE solution,
+        the fixed point is the RE solution.
+        \code{'training_ols'} and \code{'presample'}: learners start from a regression on the history
+        they watch.
   \item[Interactions] \code{'training_ols'} needs \code{beliefs.init.training_range}
         (\code{hetlearn:options:missing}) and reads the history databank of
         \code{history.re_states} (smoothed or filtered); fewer usable rows than coefficients is
-        \code{hetlearn:init:shortSample}. \code{'user'} reads \code{beliefs.init.values}. With
+        \code{hetlearn:init:shortSample}. \code{'equilibrium'} depends on the initial shares. There
+        can be several fixed points, and the result is the one that the iteration reaches; if it
+        reaches none, the error is \code{hetlearn:init:equilibrium}, and in an estimation the
+        likelihood of these parameter values is zero. \code{'presample'} needs
+        \code{history.mode = 'kalman'} with \code{history.kalman.init = 'stochastic'}
+        (\code{hetlearn:options:unsupported} otherwise); in an estimation its quarters are those of
+        \code{estimation.presample}. \code{'user'} reads \code{beliefs.init.values}. With
         \code{history.learn = false} the initial beliefs apply at the origin.
   \item[Code] \code{+engine/state_init.m} and, in \code{+init/}, \code{re_moments.m},
-        \code{training_ols.m}, \code{user.m}.
+        \code{equilibrium.m}, \code{training_ols.m}, \code{user.m}.
   \item[Example]
 \begin{lstlisting}
 cfg.beliefs.init.method = 'training_ols';
