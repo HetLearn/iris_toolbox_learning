@@ -35,14 +35,18 @@ of motion.
 | `expectations.variables` | `{}` | cellstr or `'all'` | Variables with heterogeneous expectations | [Expectations](../options/expectations.md) |
 | `expectations.re_variant` | `'anchored'` | `'anchored'`, `'model_consistent'` | RE agents' forecast | [RE agents](../options/re-agents.md) |
 | `expectations.re_info` | `'current'` | `'current'`, `'lagged'` | RE agents' information. Baseline `'lagged'` | [RE agents](../options/re-agents.md) |
-| `expectations.types` | empty | struct array or cell of structs with `name`, `kind` (`'re'`, `'plm'`, `'rule'`, `'re_mean'`), `rule` | Population of forecasting types; replaced as a whole | [Further rules](../options/further-expectation-rules.md) |
+| `expectations.types` | empty | struct array or cell of structs with `name`, `kind` (`'re'`, `'plm'`, `'rule'`, `'re_mean'`, `'level'`), `rule`, `plm`, `update`, `gain`, `base`, `k` | Population of forecasting types; replaced as a whole | [Further rules](../options/further-expectation-rules.md) |
 | `expectations.transforms` | empty | structs with `kind` (`'multiplier'`, `'diagnostic'`, `'myopia_anchoring'`), `types`, `scope`, `exclude`, `value` | Transforms of the expectations; replaced as a whole | [Further rules](../options/further-expectation-rules.md) |
 
 ## Beliefs
 
 | Option | Default | Values | Meaning | Page |
 |---|---|---|---|---|
-| `beliefs.update` | `'rls'` | `'rls'`, `'fixed'` | Learn, or hold the initial beliefs | [Initial beliefs](../options/initial-beliefs.md) |
+| `beliefs.update` | `'rls'` | `'rls'`, `'sac'`, `'kf'`, `'fixed'` | Least squares, sample autocorrelation or Kalman-filter learning, or hold the initial beliefs | [Gains](../options/gains.md#other-ways-to-update-beliefs) |
+| `beliefs.kf.rho` | `0.97` | [0, 1] | `'kf'`: persistence of the coefficients around their initial values | [Gains](../options/gains.md#kalman-filter-learning) |
+| `beliefs.kf.sigma_v` | `0.003` | >= 0 | `'kf'`: size of the shocks to the coefficients | |
+| `beliefs.kf.sigma_0` | `0.03` | > 0 | `'kf'`: uncertainty about the initial beliefs | |
+| `beliefs.kf.errors` | `'joint'` | `'joint'`, `'separate'` | `'kf'`: one filter for all equations, or one per equation | |
 | `beliefs.info` | `'lagged'` | `'lagged'`, `'current'` | Learners' information | [Timing](../options/timing.md) |
 | `beliefs.plm.default` | `'ar1'` | `'ar1'`, `'ar2'`, `'ar1_noconst'`, `'var1'` | Default PLM | [PLMs](../options/plm.md) |
 | `beliefs.plm.by_var.<x>` | none | shorthand or `struct('regressors', {...}, 'constant', true)` | PLM of one variable (free-form) | [PLMs](../options/plm.md) |
@@ -82,9 +86,13 @@ of motion.
 | `shares.fixed_n2` | `[]` | number or struct by variable | Learners' share in `'fixed_shares'` | |
 | `shares.init` | `[]` | struct by type name | Initial shares over N types; replaced as a whole | [Further rules](../options/further-expectation-rules.md) |
 | `shares.fixed` | `[]` | struct by type name | Fixed shares over N types; replaced as a whole | [Further rules](../options/further-expectation-rules.md) |
-| `switching.rule` | `'discrete_choice'` | function name | Switching rule | [Switching](../options/switching.md) |
+| `switching.rule` | `'discrete_choice'` | `'discrete_choice'`, `'bayes'`, or a function name | Switching rule | [Switching](../options/switching.md) |
 | `switching.intensity` | `0.51` | >= 0 | Intensity of choice. Baseline 2 | |
 | `switching.memory` | `0.6` | [0, 1) | Memory of the fitness. Baseline 0.8 | |
+| `switching.inertia` | `0` | [0, 1) | Fraction of agents who keep their type in a quarter | [Further rules](../options/further-expectation-rules.md#shares-over-n-types) |
+| `switching.performance` | `'squared_error'` | `'squared_error'`, `'score'` | What fitness is made of | [Further rules](../options/further-expectation-rules.md#shares-over-n-types) |
+| `switching.bayes.forgetting` | `1` | (0, 1] | `'bayes'`: weight of old errors; 1 = Bayes' rule | [Further rules](../options/further-expectation-rules.md#bayesian-weights) |
+| `switching.bayes.prior_obs` | `10` | > 0 | `'bayes'`: quarters that the initial variance counts for | [Further rules](../options/further-expectation-rules.md#bayesian-weights) |
 
 ## Projection facility
 
@@ -184,6 +192,7 @@ Read by `hetlearn.estimate` only.
 | `hetlearn:options:type` | Wrong type, e.g. a struct where a value is expected |
 | `hetlearn:options:value` | A value outside its list or range |
 | `hetlearn:options:missing` | `'fixed_shares'` without fixed shares, `'universal'` without `shares.master`, `'training_ols'` without a training range, density without shocks |
-| `hetlearn:options:unsupported` | A combination that is not supported, e.g. Ramsey with `re_info = 'lagged'` |
+| `hetlearn:options:unsupported` | A combination that is not supported, e.g. Ramsey with `re_info = 'lagged'`, or level-k agents with transforms |
 | `hetlearn:options:removed` | An option name that the toolbox no longer has; the message names the replacement |
 | `hetlearn:options:types`, `hetlearn:options:transforms` | An invalid `expectations.types` or `expectations.transforms` entry |
+| `hetlearn:options:noEffect` (a warning) | A setting that the other options leave unread, e.g. `beliefs.kf` without `'kf'`, or `switching.inertia` with `'bayes'` |
