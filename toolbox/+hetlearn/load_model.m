@@ -133,10 +133,15 @@ function [m, info] = load_model(spec, opts, varargin)
 %   terms (the memory states of diagnostic expectations, the anchored
 %   diagnostic reference) the RE type's coefficients come from
 %   hetlearn.anchor_coefficients in the anchor economy (anchor_general);
-%   're_mean' types get a mean-only PLM of x_feRE. The level types, the rule
+%   're_mean' types get a mean-only PLM of x_feRE. The rule
 %   term re1(...), the wedge and partial-adjustment transforms, the multiplier
 %   profiles other than m^h and the model values model:bma, model:sd_ygap_half,
 %   model:projection and model:acd51 are not supported.
+%
+%   Level-k types: info.nt.levels(c) describes the levels on one level 0 (.base,
+%   .types, .k, .slot, .states, .lag, .names), info.sys.nt.level_names the names of
+%   their coefficients. Those are 0 in the model returned here;
+%   hetlearn.engine.levels computes them from the initial beliefs.
 %
 %   See also hetlearn.extend_model, hetlearn.re_filter, hetlearn.run,
 %   hetlearn.re_anchor_coefficients, hetlearn.anchor_coefficients.
@@ -435,6 +440,13 @@ if ~isempty(info.sys.eq)
     end
 end
 warn(opts.gain.by_var, 'gain.by_var', [tg, info.learnVars]);
+T = opts.expectations.types;
+for i = 1:numel(T)
+    if isstruct(T(i).gain) && isfield(T(i).gain, 'by_var')
+        own = strcmp({info.sys.eq.type}, T(i).name);
+        warn(T(i).gain.by_var, ['gain.by_var of type ' T(i).name], [tg(own), info.learnVars]);
+    end
+end
 if strcmp(opts.expectations.mode, 'fixed_shares')
     warn(opts.shares.fixed_n2, 'shares.fixed_n2', info.learnVars);
 end
@@ -1072,12 +1084,12 @@ nt.names = AT.names;
 nt.re = 1;
 nt.default_pair = AT.default_pair;
 T = struct('name', {}, 'kind', {}, 'variant', {}, 'info', {}, 'inpop', {}, 'update', {}, 'gain', {}, ...
-    'gain_vars', {}, 'vars', {}, 'sys', {}, 'rule', {}, 'data_maxlag', {}, 'zvar', {});
+    'gain_vars', {}, 'vars', {}, 'sys', {}, 'rule', {}, 'data_maxlag', {}, 'self_maxlag', {}, 'zvar', {}, 'k', {});
 for j = 1:numel(AT.types)
     a = AT.types(j);
     t = struct('name', a.name, 'kind', a.kind, 'variant', a.variant_resolved, 'info', a.info_resolved, ...
         'inpop', a.inpop, 'update', a.update, 'gain', a.gain, 'gain_vars', {{}}, 'vars', {learnVars}, ...
-        'sys', [], 'rule', struct(), 'data_maxlag', 0, 'zvar', struct());
+        'sys', [], 'rule', struct(), 'data_maxlag', 0, 'self_maxlag', 0, 'zvar', struct(), 'k', a.k);
     switch a.kind
         case 'plm'
             if legacy
@@ -1093,20 +1105,25 @@ for j = 1:numel(AT.types)
                 R = meta.rules.(a.name).(x);
                 t.rule.(x) = R;
                 t.data_maxlag = max(t.data_maxlag, R.maxlag);
+                t.self_maxlag = max(t.self_maxlag, R.self_maxlag);
+            end
+            if ~isempty(t.vars) && ~isempty(t.rule.(t.vars{1}).mean_param)
+                % the learned mean of x: a PLM with a constant only (hetlearn.extend_model)
+                t.sys = hetlearn.plm.build_system(mean_plm(t.vars), t.vars, xList, 'lagged', a.name);
+                t.gain_vars = t.vars;
             end
         case 're_mean'
             % RE forecast plus a learned mean of its error (the intercept-only type): a mean-only PLM of the
             % generated target <x>_feRE = x - x_exp1_RE{-1}
             zv = strcat(t.vars, '_feRE');
-            bv = struct();
             for i = 1:numel(zv)
-                bv.(zv{i}) = struct('regressors', {{}}, 'constant', true);
                 t.zvar.(t.vars{i}) = zv{i};
             end
-            pl = struct('default', 'ar1', 'by_var', bv, 'derived', struct(), ...
-                'var', struct('variables', {{}}, 'lags', 1, 'constant', true));
-            t.sys = hetlearn.plm.build_system(pl, zv, xList, 'lagged', a.name);
+            t.sys = hetlearn.plm.build_system(mean_plm(zv), zv, xList, 'lagged', a.name);
             [t.gain, t.gain_vars] = mean_gain(a.gain, t.vars, zv);
+        case 'level'
+            [~, ~, sl] = hetlearn.plm.anchor_names('x', meta.levels.(a.name).states);
+            t.data_maxlag = max([0, sl]) + strcmp(t.info, 'lagged');
     end
     T(j) = t;
 end
@@ -1133,9 +1150,48 @@ for i = 1:numel(learnVars)
     nt.byvar.(x) = b;
 end
 nt.model_values = struct();      % transform factors added by load_ntype (.transforms)
+nt.levels = level_chains(T, meta);
 if legacy
     nt.sys_two = sysTwo;
 end
+end
+
+
+function C = level_chains(T, meta)
+% The level-k types by their level 0 (hetlearn.engine.levels): .base, .types (indices into the types), .k their
+% levels, .slot the type of the highest level, whose equations carry the lower levels in their economies,
+% .states the states of the forecasts and .lag their date (1: information up to t-1), .names.<type>.<x> the
+% parameters (constant, then states)
+C = struct('base', {}, 'types', {}, 'k', {}, 'slot', {}, 'states', {}, 'lag', {}, 'names', {});
+if ~isfield(meta, 'levels')
+    return
+end
+names = {T.name};
+for j = find(strcmp({T.kind}, 'level'))
+    L = meta.levels.(names{j});
+    b = find(strcmp(names, L.base), 1);
+    c = find([C.base] == b, 1);
+    if isempty(c)
+        c = numel(C) + 1;
+        C(c) = struct('base', b, 'types', [], 'k', [], 'slot', 0, 'states', {L.states}, ...
+            'lag', double(strcmp(L.info, 'lagged')), 'names', struct());
+    end
+    C(c).types(end+1) = j;
+    C(c).k(end+1) = L.k;
+    C(c).names.(names{j}) = L.names;
+    [~, i] = max(C(c).k);
+    C(c).slot = C(c).types(i);
+end
+end
+
+
+function p = mean_plm(vars)
+% a PLM with a constant only for every variable in vars
+bv = struct();
+for i = 1:numel(vars)
+    bv.(vars{i}) = struct('regressors', {{}}, 'constant', true);
+end
+p = struct('default', 'ar1', 'by_var', bv, 'derived', struct(), 'var', struct('variables', {{}}, 'lags', 1, 'constant', true));
 end
 
 
@@ -1191,6 +1247,12 @@ sysN.nt = struct('share_names', struct());
 f = fieldnames(nt.byvar);
 for i = 1:numel(f)
     sysN.nt.share_names.(f{i}) = nt.byvar.(f{i}).share_names;
+end
+sysN.nt.level_names = struct();           % by level type and variable: names of the coefficients
+for c = 1:numel(nt.levels)
+    for k = fieldnames(nt.levels(c).names)'
+        sysN.nt.level_names.(k{1}) = nt.levels(c).names.(k{1});
+    end
 end
 end
 
