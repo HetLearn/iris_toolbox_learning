@@ -217,10 +217,10 @@ end
 base = cell(1, nx);
 lag = zeros(1, nx);
 for i = 1:nx
-    tok = regexp(xv{i}, '^([A-Za-z]\w*)\{-(\d+)\}$', 'tokens', 'once');
+    tok = regexp(xv{i}, '^([A-Za-z]\w*)\{([+-]?\d+)\}$', 'tokens', 'once');
     if ~isempty(tok)
         base{i} = tok{1};
-        lag(i) = str2double(tok{2});
+        lag(i) = -str2double(tok{2});   % a lead (multipliers of a Ramsey plan with two lags) has a negative lag
     elseif ~isempty(regexp(xv{i}, '^[A-Za-z]\w*$', 'once'))
         base{i} = xv{i};
     else
