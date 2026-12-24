@@ -81,6 +81,30 @@ for i = 1:size(S, 1)
 end
 R = add(R, 'inputs N4: warning for a name in gain.by_var that does not learn', ...
     @() warns(id, @() load_toy(D, set_field(base, 'gain.by_var', struct('pi', 0.1)))));
+W = {'the gain of a type that learns with the Kalman filter', struct('update', 'kf', 'gain', struct('value', 0.1))
+    'the gain of a type with fixed beliefs', struct('update', 'fixed', 'gain', struct('rule', 'decreasing'))
+    'the gain value of a type with a decreasing gain', struct('gain', struct('rule', 'decreasing', 'value', 0.1))
+    'a name in the gain.by_var of a type that does not learn', struct('gain', struct('by_var', struct('pi', 0.1)))};
+for i = 1:size(W, 1) + 1
+    t = struct('name', 'BR', 'kind', 'plm');
+    c = base;
+    if i > size(W, 1)                              % own options that are read, and a start value for three types
+        t.gain = struct('by_var', struct('pie', 0.1));
+        c.expectations.types = {struct('name', 'RE', 'kind', 're'), t};
+        c.shares.init_n2 = 0.4;
+        R = add(R, 'inputs N4: no warning for the gain.by_var of a type and shares.init_n2 with the types RE and BR', ...
+            @() quiet_load(id, @() load_toy(D, c)));
+        c.expectations.types{end+1} = struct('name', 'TB', 'kind', 'rule', 'rule', '0');
+        R = add(R, 'inputs N4: warning for shares.init_n2 with other types than RE and BR', ...
+            @() warns(id, @() load_toy(D, c)));
+        break
+    end
+    for q = fieldnames(W{i, 2})'
+        t.(q{1}) = W{i, 2}.(q{1});
+    end
+    c.expectations.types = {struct('name', 'RE', 'kind', 're'), t};
+    R = add(R, ['inputs N4: warning for ' W{i, 1}], @() warns(id, @() load_toy(D, c)));
+end
 c = base;
 c.expectations.mode = 'fixed_shares';
 c.shares.fixed_n2 = struct('y', 0.5, 'pie', 0.5, 'r', 0.5);
@@ -95,6 +119,7 @@ R = add(R, 'inputs N4: policy targets with other names than the default loss', @
 T = {struct('name', 'RE', 'kind', 're'), struct('name', 'BR', 'kind', 'plm'), struct('name', 'IO', 'kind', 're_mean')};
 c = set_field(base, 'expectations.types', T);
 R = add(R, 'inputs N5: gain.by_var.<x> holds for the intercept-only type too', @() mean_by_var(run, c));
+R = add(R, 'inputs N5: a type''s own gain value goes before an inherited gain.by_var', @() own_value(run, c));
 R = add(R, 'inputs N5: gain.koz.master names a learning variable for every type', @() mean_master(run, c));
 c.beliefs.init = struct('method', 'user', 'values', struct('pie', struct('beta', 0.3)));
 R = add(R, 'inputs N5: user beliefs of one type give no warning for another', ...
@@ -214,6 +239,17 @@ t = r.dates.record(5);
 g = [r.learning.pie__BR.gain(t), r.learning.pie_feRE__IO.gain(t), r.learning.y__BR.gain(t), ...
     r.learning.y_feRE__IO.gain(t)];
 ok = isequal(g, [0.2, 0.2, 0.05, 0.05]);
+msg = mat2str(g);
+end
+
+
+function [ok, msg] = own_value(run, c)
+c.gain = struct('rule', 'constant', 'value', 0.05, 'by_var', struct('pie', 0.2));
+c.expectations.types{2}.gain = struct('value', 0.1);
+r = run(c);
+t = r.dates.record(5);
+g = [r.learning.pie__BR.gain(t), r.learning.y__BR.gain(t), r.learning.pie_feRE__IO.gain(t), r.learning.y_feRE__IO.gain(t)];
+ok = isequal(g, [0.1, 0.1, 0.2, 0.05]);
 msg = mat2str(g);
 end
 
