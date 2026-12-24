@@ -1,22 +1,24 @@
 function out = run_br_app1(cmd, varargin)
 %RUN_BR_APP1  Application 1 for the bounded-rationality portfolio: runs and the CSV tables of its report.
 %
-%   run_br_app1('check')          load the options of the 9 scenarios (no run): syntax and validation
-%   run_br_app1('run')            run the references a1_re, a1_learn, then the 7 variants of
+%   run_br_app1('check')          load the options of the 14 scenarios (no run): syntax and validation
+%   run_br_app1('run')            run the references a1_re, a1_learn, then the 12 variants of
 %                                 scenarios/sw07/br_portfolio/, in this session
 %   run_br_app1('run', ids)       only these scenario ids (cellstr), in the order given
 %   run_br_app1('csv')            write results/br_portfolio/app1_*.csv from the saved runs
-%   ids = run_br_app1('ids')      the 9 ids in report order (references first)
+%   ids = run_br_app1('ids')      the 14 ids in report order (references first)
 %
-%   The seven variants (docs/USER_GUIDE.md section 7.7): 5b cognitive
+%   The twelve variants (docs/USER_GUIDE.md section 7.7): 1 level-k agents, 5b cognitive
 %   discounting on the learning set, 7 myopia and anchoring, 10 diagnostic expectations,
-%   19 target believers, 23 intercept learning on the RE forecast error, 24 mean-only
-%   learners, 26 constant gain 0.018.
+%   17 four heuristics, 19 target believers, 20 sample autocorrelation learning,
+%   23 intercept learning on the RE forecast error, 24 mean-only learners, 25 AR(2) learners
+%   with the Kalman filter, 26 constant gain 0.018, 27 Bayesian averaging of the RE and the AR(1) forecast.
 %
 %   Run from the project root (it calls setup_paths if IRIS is not started). Each run is
 %   hetlearn.run(feval(id)) and saves results/<id>/ like any scenario (the references
 %   overwrite results/a1_re/ and results/a1_learn/ with the same runs). Every run inherits
-%   the baseline's projection facility (config/master_options.m: 'alm');
+%   the baseline's projection facility (config/master_options.m: 'alm'), except 27, which also keeps
+%   the learned PLM stationary ('plm_alm');
 %   its events (projection_alm, projection_alm_shares) are recorded.
 %   A run that still has no model solution stops with hetlearn:engine:noSolution or
 %   :almUnstable and saves nothing: that stop is the result, and the status file records the
@@ -28,7 +30,7 @@ function out = run_br_app1(cmd, varargin)
 %   with the beliefs and shares in force, so that run has the same path and shares up to
 %   the last quarter that solves; the tables use it for the shares at the origin and the
 %   path up to the stop, flagged complete = 0.
-%   Sessions: the 9 runs take about two minutes in total, so one session is
+%   Sessions: the 14 runs take about 3 minutes in total, so one session is
 %   enough. To split them, run the references first (the variants compare with them), then
 %   give each session its own variants.
 %
@@ -114,7 +116,7 @@ end
 
 
 function V = variant_table()
-% Report order: the references, then the seven variants grouped by family (docs/USER_GUIDE.md
+% Report order: the references, then the twelve variants grouped by family (docs/USER_GUIDE.md
 % section 7.7); the name of 26 is set from its gain in describe.
 F = {'ref', 'References'; 'disc', 'Discounting and horizons'; 'info', 'Information frictions'; ...
     'learn', 'Learning variants'; 'dist', 'Belief distortions'};
@@ -128,7 +130,12 @@ C = {
 'br23_intercept_only',     '23',  'learn', 'Intercept learning on the RE forecast error (KOZ gain), close to RE'
 'br24_mean_only',          '24',  'learn', 'Mean-only learners'
 'br26_experience',         '26',  'learn', 'Constant gain (MN-calibrated)'
+'br20_sample_autocorrelation', '20', 'learn', 'Sample autocorrelation learning'
+'br25_kalman_filter',      '25',  'learn', 'AR(2) learners with the Kalman filter'
+'br27_model_averaging',    '27',  'learn', 'Bayesian averaging of the RE and the AR(1) forecast'
 'br19_target_believers',   '19',  'dist',  'Target believers'
+'br17_heuristics',         '17',  'dist',  'Four heuristics'
+'br01_level_k',            '1',   'dist',  'Level-k agents'
 };
 V = struct('id', C(:, 1), 'no', C(:, 2), 'family', C(:, 3), 'name', C(:, 4));
 for i = 1:numel(V)
@@ -557,6 +564,39 @@ switch id
         par = sprintf('constant gain %s per quarter', g(o.gain.value));
         src = 'Malmendier and Nagel (2016); Nagel and Xu (2022)';
         pop = 'RE, BR';
+    case 'br20_sample_autocorrelation'
+        mech = 'AR(1) learners use the sample mean and the first-order sample autocorrelation of inflation in place of least squares';
+        par = sprintf('KOZ gain from %s (baseline)', g(o.gain.value));
+        src = 'Hommes and Zhu (2014); Hommes, Mavromatis, Ozden and Zhu (2023)';
+        pop = 'RE, BR';
+    case 'br25_kalman_filter'
+        mech = ['AR(2) learners who believe that the coefficients move around their initial values ' ...
+            'and update them with the Kalman filter'];
+        par = sprintf('persistence of the coefficients %s; scale of their shocks %s and of the initial uncertainty %s', ...
+            g(o.beliefs.kf.rho), g(o.beliefs.kf.sigma_v), g(o.beliefs.kf.sigma_0));
+        src = 'Slobodyan and Wouters (2012)';
+        pop = 'RE, BR';
+    case 'br27_model_averaging'
+        mech = ['The expectation is an average of the RE forecast and the learned AR(1) forecast, weighted with the ' ...
+            'probabilities that Bayes'' rule gives them after every quarter''s forecast errors'];
+        par = sprintf('initial weights one half; forgetting %s (1 = every past quarter counts equally)', ...
+            g(o.switching.bayes.forgetting));
+        src = 'Evans, Honkapohja, Sargent and Williams (2013)';
+        pop = 'RE, BR';
+    case 'br17_heuristics'
+        mech = ['Four rules in place of RE agents and learners: adaptive expectations, weak and strong trend following, ' ...
+            'anchoring and adjustment'];
+        par = sprintf(['fitness 100/(1 + |error|); intensity %s (0.4 on fitness that is not normalized), memory %s, ' ...
+            '%s of the agents keep their rule in a quarter'], g(o.switching.intensity), g(o.switching.memory), g(o.switching.inertia));
+        src = 'Anufriev and Hommes (2012); Assenza, Heemeijer, Hommes and Massaro (2021)';
+        pop = 'ADA, WTR, STR, LAA';
+    case 'br01_level_k'
+        mech = ['Level 0 forecasts a learned mean of inflation; level k forecasts with the law of motion of the economy ' ...
+            'in which everybody is of level k - 1; all switch among each other and the RE agents'];
+        par = sprintf('levels 0 to 3, equal initial shares; KOZ gain from %s; intensity %s, memory %s', ...
+            g(o.gain.value), g(o.switching.intensity), g(o.switching.memory));
+        src = 'Evans, Gibbs and McGough (2025)';
+        pop = 'RE, L0, L1, L2, L3';
     otherwise
         mech = '';
         par = '';
