@@ -12,6 +12,8 @@ function R = test_ramsey(parts)
 %   rule pie_t + (lam/kap)(y_t - y_{t-1}) = 0 holds from the second forecast
 %   period (first period: pie + (lam/kap) y = 0, the multipliers are zero at
 %   the origin) and discretion gives pie_t + (lam/kap) y_t = 0.
+%   With learners whose equations have two lags (R8) the state vector holds
+%   multipliers of the next quarter.
 %   SW07 output goes to tests/output/results/ (never results/), plus
 %   tests/output/results/sw07_ramsey_paths.csv and sw07_ramsey_losses.csv.
 
@@ -245,6 +247,43 @@ try
     R = add(R, 'ramsey R7: policy.discount = bet reproduces the spec discount; 0.9 changes the plan', ...
         d < 1e-12 && d3 > 1e-6 && strcmp(r2.loss.discount_source, 'option') && r3.loss.discount == 0.9, ...
         sprintf('diff at 0.99 %.2e, at 0.9 %.3g', d, d3));
+catch err
+    R = add(R, nm, false, err.message);
+end
+
+% ---- R8: PLMs with two lags -------------------------------------------------------------------
+nm = 'ramsey R8: AR(2) learners: fast step = IRIS step; with a second lag of zero = AR(1) learners';
+try
+    c = struct('model', toyDir, 'id', 'toy_ramsey_ar2');
+    c.forecast = struct('origin', origin, 'horizon', 12);
+    c.expectations = struct('mode', 'switching', 'variables', {{'y', 'pie'}});
+    c.switching.intensity = 0.25;
+    c.gain = struct('rule', 'constant', 'value', 0.05);
+    c.projection.facility = 'none';
+    c.shocks.add = {{'e_u', hz(1:4), [1 0.5 -0.5 0.2]}, {'e_g', hz(1:2), [0.5 1]}};
+    c.policy.mode = 'ramsey';
+    c.beliefs.plm.default = 'ar2';
+    r1 = run(c);
+    c.engine.step = 'iris';
+    r2 = run(c);
+    c.engine.step = 'fast';
+    c.gain.value = 1e-15;                                  % the beliefs stay where they start
+    b = struct('alpha', 0.1, 'beta', 0.6);
+    c.beliefs.init = struct('method', 'user', 'values', struct('y', b, 'pie', b));
+    c.beliefs.plm.default = 'ar1';
+    r3 = run(c);
+    q = c;
+    q.beliefs.plm.default = 'ar2';
+    b = struct('phi', [0.1; 0.6; 0]);
+    q.beliefs.init.values = struct('y', b, 'pie', b);
+    r4 = run(q);
+    d = [0 0];
+    for v = {'y', 'pie', 'r'}
+        d = max(d, [max(abs(r1.paths.(v{1})(hz) - r2.paths.(v{1})(hz))), max(abs(r3.paths.(v{1})(hz) - r4.paths.(v{1})(hz)))]);
+    end
+    moved = max(abs(r1.learning.pie.n2(hz) - r1.learning.pie.n2(origin)));
+    R = add(R, nm, all(d < 1e-10) && moved > 1e-3 && max(abs(r3.paths.r(hz))) > 0.01, sprintf( ...
+        'fast against IRIS %.2g, second lag zero against AR(1) %.2g; the share of learners moves by %.2g', d, moved));
 catch err
     R = add(R, nm, false, err.message);
 end
