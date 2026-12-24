@@ -3,11 +3,12 @@ function R = test_options()
 %
 %   R = test_options()   returns a struct array of checks (name, pass, msg).
 %
-%   28 checks: defaults, removed and unknown options, enumerations and ranges, merge
-%   order, free-form subtrees; BR1-BR4 the bounded-rationality options of the
-%   seven further expectation rules: defaults, the
-%   seven rules and their scenario files load, malformed and removed settings are
-%   rejected, Ramsey and the inversion refuse the N-type path.
+%   29 checks: defaults, removed and unknown options, enumerations and ranges, merge
+%   order, free-form subtrees; BR1-BR5 the bounded-rationality options of the
+%   twelve further expectation rules: defaults, the
+%   rules and their scenario files load, malformed and removed settings are
+%   rejected, Ramsey and the inversion refuse the N-type path, what a type sets
+%   itself goes before what it inherits.
 
 R = struct('name', {}, 'pass', {}, 'msg', {});
 
@@ -156,26 +157,31 @@ catch err
     R = add(R, 'opt: free-form subtrees merge unvalidated; strings converted', false, err.message);
 end
 
-% bounded-rationality extensions (the seven further expectation rules, docs/USER_GUIDE.md section 7)
+% bounded-rationality extensions (the twelve further expectation rules, docs/USER_GUIDE.md section 7)
 R = br_schema(R);
 end
 
 
 % -------------------------------------------------------------------------
 function R = br_schema(R)
-% BR1 defaults off and idempotent; BR2 the seven portfolio variants (written out here and read
-% from their scenario files) and the RE/BR pair spelled out pass validation and load; BR3 bad values,
-% and the options, kinds, fields and values that are no longer supported, are rejected by the
-% validation; BR4 Ramsey and the inversion with the N-type path stop with hetlearn:options:unsupported.
+% BR1 defaults off and idempotent; BR2 the settings of the portfolio variants written out here (with
+% other values for the learning rules, the heuristics, the averaging and the level-k agents than in the
+% scenario files), the RE/BR pair spelled out, and the twelve scenario files pass validation and load; BR3 bad values, and the options, kinds, fields and values that are no longer supported, are
+% rejected by the validation; BR4 Ramsey and the inversion with the N-type path stop with hetlearn:options:unsupported.
 nm = 'opt BR1: BR options present and off by default; load_options(struct()) passes and is idempotent';
 try
     d = hetlearn.defaults();
     ok = isempty(d.expectations.types) && isstruct(d.expectations.types) ...
-        && isequal(fieldnames(d.expectations.types)', {'name', 'kind', 'rule'}) && isempty(d.expectations.transforms) ...
+        && isequal(fieldnames(d.expectations.types)', {'name', 'kind', 'rule', 'plm', 'update', 'gain', 'base', 'k'}) ...
+        && isempty(d.expectations.transforms) ...
         && isequal(fieldnames(d.expectations.transforms)', {'kind', 'types', 'scope', 'exclude', 'value'}) ...
         && isempty(d.shares.init) && isempty(d.shares.fixed) ...
-        && isequal(sort(fieldnames(d.switching))', sort({'rule', 'intensity', 'memory'})) ...
-        && ~isfield(d.beliefs, 'kf') && isequal(d.gain.decreasing, struct('t0', 0)) ...
+        && isequal(sort(fieldnames(d.switching))', sort({'rule', 'intensity', 'memory', 'inertia', 'performance', 'bayes'})) ...
+        && strcmp(d.switching.rule, 'discrete_choice') && d.switching.inertia == 0 ...
+        && strcmp(d.switching.performance, 'squared_error') ...
+        && isequal(d.switching.bayes, struct('forgetting', 1, 'prior_obs', 10)) ...
+        && isequal(d.beliefs.kf, struct('rho', 0.97, 'sigma_v', 0.003, 'sigma_0', 0.03, 'errors', 'joint')) ...
+        && isequal(d.gain.decreasing, struct('t0', 0)) ...
         && strcmp(d.history.kalman.init, 'stochastic') && strcmp(d.beliefs.update, 'rls') ...
         && strcmp(d.gain.rule, 'constant') && strcmp(d.history.mode, 're_smoother');
     o = hetlearn.load_options(struct(), struct());
@@ -192,7 +198,7 @@ end
 FLEX = {'invef', 'pkf', 'rkf', 'cf', 'labf'};
 T = @(varargin) struct(varargin{:});
 c = struct('expectations', struct('mode', 'switching', 'variables', {{'pinf'}}));
-V = {};      % {name, cfg}: the settings of the seven rules (docs/USER_GUIDE.md section 7.7)
+V = {};      % {name, cfg}: the settings of the rules (docs/USER_GUIDE.md section 7.7)
 x = c; x.expectations.transforms = struct('kind', 'multiplier', 'types', 'all', 'value', 0.94, 'scope', 'learning', ...
     'exclude', {FLEX});
 V(end+1, :) = {'br05b', x};
@@ -212,6 +218,24 @@ x = c; x.beliefs.plm.by_var.pinf = struct('regressors', {{}}, 'constant', true);
 V(end+1, :) = {'br24', x};
 x = c; x.gain = struct('rule', 'constant', 'value', 0.018);
 V(end+1, :) = {'br26', x};
+nV = size(V, 1);
+x = c; x.beliefs.update = 'sac';
+V(end+1, :) = {'sample autocorrelation', x};
+x = c; x.beliefs.update = 'kf'; x.beliefs.kf = struct('rho', 1, 'sigma_v', 0.01, 'errors', 'separate');
+V(end+1, :) = {'Kalman filter', x};
+x = c; x.expectations.types = {T('name', 'ADA', 'kind', 'rule', 'rule', '0.65*x{-1} + 0.35*self{-1}'), ...
+    T('name', 'WTR', 'kind', 'rule', 'rule', 'x{-1} + 0.4*(x{-1} - x{-2})'), ...
+    T('name', 'STR', 'kind', 'rule', 'rule', 'x{-1} + 1.3*(x{-1} - x{-2})'), ...
+    T('name', 'LAA', 'kind', 'rule', 'rule', '0.5*(mean + x{-1}) + (x{-1} - x{-2})', 'gain', T('rule', 'decreasing'))};
+x.switching = struct('intensity', 0.4/(1 - 0.7), 'memory', 0.7, 'inertia', 0.9, 'performance', 'score');
+V(end+1, :) = {'four heuristics', x};
+x = c; x.expectations.types = {T('name', 'RE', 'kind', 're'), T('name', 'AR1', 'kind', 'plm'), ...
+    T('name', 'AR2', 'kind', 'plm', 'plm', 'ar2', 'update', 'kf')};
+x.switching = struct('rule', 'bayes', 'bayes', struct('forgetting', 0.95));
+V(end+1, :) = {'Bayesian averaging', x};
+x = c; x.expectations.types = {T('name', 'BR', 'kind', 'plm'), T('name', 'L1', 'kind', 'level', 'base', 'BR', 'k', 1), ...
+    T('name', 'L2', 'kind', 'level', 'base', 'BR', 'k', 2)};
+V(end+1, :) = {'level k', x};
 x = c; x.expectations.types = {T('name', 'RE', 'kind', 're'), T('name', 'BR', 'kind', 'plm')};
 x.history.kalman.init = 'smoothed';
 V(end+1, :) = {'RE/BR spelled out', x};
@@ -223,14 +247,15 @@ for i = 1:size(V, 1)
         bad{end+1} = sprintf('%s: %s %s', V{i, 1}, err.identifier, err.message); %#ok<AGROW>
     end
 end
-% the scenario files: scenarios/sw07/br_portfolio holds exactly the seven variants, and each loads
+% the scenario files: scenarios/sw07/br_portfolio holds exactly the twelve variants, and each loads
 keep = {'br05b_cd_learn', 'br07_myopia_anchoring', 'br10_diagnostic', 'br19_target_believers', ...
-    'br23_intercept_only', 'br24_mean_only', 'br26_experience'};
+    'br23_intercept_only', 'br24_mean_only', 'br26_experience', 'br20_sample_autocorrelation', ...
+    'br25_kalman_filter', 'br27_model_averaging', 'br17_heuristics', 'br01_level_k'};
 pf = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'scenarios', 'sw07', 'br_portfolio');
 f = dir(fullfile(pf, 'br*.m'));
 have = sort(regexprep({f.name}, '\.m$', ''));
 if ~isequal(have, sort(keep))
-    bad{end+1} = sprintf('scenarios/sw07/br_portfolio holds {%s}, not the seven variants', strjoin(have, ', '));
+    bad{end+1} = sprintf('scenarios/sw07/br_portfolio holds {%s}, not the twelve variants', strjoin(have, ', '));
 end
 for i = 1:numel(keep)
     if exist(fullfile(pf, [keep{i} '.m']), 'file') ~= 2
@@ -242,9 +267,9 @@ for i = 1:numel(keep)
         bad{end+1} = sprintf('%s.m: %s %s', keep{i}, err.identifier, err.message); %#ok<AGROW>
     end
 end
-R = add(R, sprintf(['opt BR2: %d configurations (the portfolio variants %s written out, RE/BR spelled out) ' ...
+R = add(R, sprintf(['opt BR2: %d configurations (the portfolio variants %s written out, %s, RE/BR spelled out) ' ...
     'and the %d scenario files of scenarios/sw07/br_portfolio pass validation and load'], size(V, 1), ...
-    strjoin(V(1:end-1, 1)', ', '), numel(keep)), isempty(bad), strjoin(bad, ' | '));
+    strjoin(V(1:nV, 1)', ', '), strjoin(V(nV+1:end-1, 1)', ', '), numel(keep)), isempty(bad), strjoin(bad, ' | '));
 
 E = {};      % {name, cfg, accepted identifiers}
 idT = {'hetlearn:options:types'};
@@ -269,16 +294,27 @@ E(end+1, :) = {'rule on a plm type', x, idT};
 x = c; x.expectations.types = T('name', 'A', 'kind', 'rule');
 E(end+1, :) = {'rule type without rule', x, idT};
 x = c; x.expectations.types = {T('name', 'RE', 'kind', 're'), T('name', 'L1', 'kind', 'level')};
-E(end+1, :) = {'kind level (removed)', x, [idT, {rm}]};
-% the per-type fields that are no longer supported (every type inherits the global settings)
-gone = {'variant', 'model_consistent'; 'info', 'current'; 'plm', 'ar2'; 'update', 'fixed'; ...
-    'gain', struct('value', 0.01); 'variables', {'pinf'}; 'cost', 0.1; 'base', 'RE'; 'k', 1};
-for i = 1:size(gone, 1)
+E(end+1, :) = {'kind level without base and k', x, idT};
+% the per-type fields that are no longer supported, fields of another kind and bad values of a type's own options
+own = {'variant', 'model_consistent'; 'info', 'current'; 'variables', {'pinf'}; 'cost', 0.1; 'base', 'RE'; 'k', 1; ...
+    'plm', 'ar9'; 'plm', struct('lags', 2); 'update', 'ewma'; 'gain', 0.01; 'gain', struct('value', 2); 'gain', struct('size', 0.1); ...
+    'plm', 3; 'plm', struct('default', 'ar9'); 'plm', struct('var', struct('variables', 'learning', 'lags', 0)); ...
+    'plm', struct('derived', struct('gap', 3)); 'plm', struct('default', 'var1', 'var', struct('variables', {{'pinf'}})); ...
+    'gain', struct('rule', 'koz', 'value', 0.9)};
+for i = 1:size(own, 1)
     t = T('name', 'BR', 'kind', 'plm');
-    t.(gone{i, 1}) = gone{i, 2};
+    t.(own{i, 1}) = own{i, 2};
     x = c; x.expectations.types = {T('name', 'RE', 'kind', 're'), t};
-    E(end+1, :) = {sprintf('type field %s (removed)', gone{i, 1}), x, [idT, {rm}]}; %#ok<AGROW>
+    if i <= 4
+        E(end+1, :) = {sprintf('type field %s (removed)', own{i, 1}), x, [idT, {rm}]}; %#ok<AGROW>
+    else
+        E(end+1, :) = {sprintf('type field %s, case %d', own{i, 1}, i), x, idT}; %#ok<AGROW>
+    end
 end
+x = c; x.expectations.types = T('name', 'A', 'kind', 'rule', 'rule', '0.5*mean + 0.5*x{-1}', 'update', 'sac');
+E(end+1, :) = {'sample autocorrelation for a mean', x, idT};
+x = c; x.expectations.types = T('name', 'A', 'kind', 'rule', 'rule', 'x{-1}', 'gain', T('value', 0.1));
+E(end+1, :) = {'gain of a rule that learns nothing', x, idT};
 x = c; x.expectations.transforms = struct('kind', 'multiplier', 'types', {{'XX'}}, 'value', 0.5);
 E(end+1, :) = {'transform on an unknown type', x, idX};
 x = c; x.expectations.transforms = struct('kind', 'wedge', 'value', []);
@@ -295,18 +331,28 @@ x = c; x.shares.init = struct('BR', 1);
 E(end+1, :) = {'shares.init without RE (default pair)', x, idV};
 x = c; x.switching.costs = struct('BR', 0.1);
 E(end+1, :) = {'switching.costs (removed)', x, idU};
-x = c; x.switching.inertia = 0.5;
-E(end+1, :) = {'switching.inertia (removed)', x, idU};
+x = c; x.switching.inertia = 1;
+E(end+1, :) = {'switching.inertia = 1', x, idV};
+x = c; x.switching.performance = 'absolute';
+E(end+1, :) = {'unknown performance measure', x, idV};
+x = c; x.switching.rule = 'bayes'; x.switching.bayes.forgetting = 0;
+E(end+1, :) = {'switching.bayes.forgetting = 0', x, idV};
+x = c; x.switching.rule = 'bayes'; x.switching.bayes.prior_obs = 0;
+E(end+1, :) = {'switching.bayes.prior_obs = 0', x, idV};
 x = c; x.switching.fitness = 'unnormalized';
 E(end+1, :) = {'switching.fitness (removed)', x, idU};
 x = c; x.switching.intensity = 'model:bma';
 E(end+1, :) = {'switching.intensity model:bma (removed)', x, [idV, {rm}]};
-x = c; x.beliefs.update = 'sac';
-E(end+1, :) = {'beliefs.update sac (removed)', x, [idV, {rm}]};
-x = c; x.beliefs.update = 'kf';
-E(end+1, :) = {'beliefs.update kf (removed)', x, [idV, {rm}]};
+x = c; x.beliefs.update = 'ewma';
+E(end+1, :) = {'unknown beliefs.update', x, idV};
+x = c; x.beliefs.update = 'kf'; x.beliefs.kf.rho = 1.1;
+E(end+1, :) = {'beliefs.kf.rho above 1', x, idV};
+x = c; x.beliefs.update = 'kf'; x.beliefs.kf.sigma_0 = 0;
+E(end+1, :) = {'beliefs.kf.sigma_0 = 0', x, idV};
+x = c; x.beliefs.update = 'kf'; x.beliefs.kf.errors = 'diagonal';
+E(end+1, :) = {'unknown beliefs.kf.errors', x, idV};
 x = c; x.beliefs.kf = struct('gamma', 0.031);
-E(end+1, :) = {'beliefs.kf (removed)', x, idU};
+E(end+1, :) = {'beliefs.kf.gamma (removed)', x, idU};
 x = c; x.gain.rule = 'decreasing'; x.gain.decreasing.t0 = -1;
 E(end+1, :) = {'gain.decreasing.t0 negative', x, idV};
 x = c; x.gain.decreasing = struct('n0', 5);
@@ -367,6 +413,35 @@ end
 R = add(R, sprintf(['opt BR4: Ramsey and the inversion with N types, transforms or shares.init stop with ' ...
     'hetlearn:options:unsupported naming them; %d cases (the two-type runs and the Kalman and density stages ' ...
     'with N types load)'], size(U, 1)), isempty(bad), strjoin(bad, ' | '));
+
+% BR5: what a type sets itself goes before everything it inherits; the rest is inherited
+nm = 'opt BR5: a value or default of a type''s own goes before inherited entries for single variables';
+try
+    x = c;
+    x.gain = struct('rule', 'koz', 'value', 0.03, 'by_var', struct('pinf', 0.01), 'koz', struct('gamma0', 0.04, 'mu', 0.002));
+    x.beliefs.plm = struct('default', 'ar1', 'by_var', struct('pinf', 'ar2'), 'derived', struct('gap', 'y - yf'), ...
+        'var', struct('variables', {{'r', 'w'}}, 'lags', 2));
+    x.expectations.types = {T('name', 'RE', 'kind', 're'), T('name', 'A', 'kind', 'plm'), ...
+        T('name', 'B', 'kind', 'plm', 'gain', struct('value', 0.1), 'plm', struct('default', 'ar1_noconst')), ...
+        T('name', 'C', 'kind', 'plm', 'gain', struct('value', 0.1, 'by_var', struct('w', 0.2), 'koz', struct('gamma0', 0.06)), ...
+        'plm', struct('by_var', struct('w', 'ar2'))), ...
+        T('name', 'D', 'kind', 'plm', 'gain', struct('rule', 'constant'), 'plm', 'ar2')};
+    P = hetlearn.agent_types(hetlearn.load_options(x, struct())).types;
+    q = {P.name};
+    [a, b, e, g] = deal(P(strcmp(q, 'A')), P(strcmp(q, 'B')), P(strcmp(q, 'C')), P(strcmp(q, 'D')));
+    ok = [isequal(a.gain.by_var, struct('pinf', 0.01)) && a.gain.koz.gamma0 == 0.04 && isequal(a.plm.by_var, struct('pinf', 'ar2'));
+        b.gain.value == 0.1 && isempty(fieldnames(b.gain.by_var)) && isempty(b.gain.koz.gamma0) && b.gain.koz.mu == 0.002;
+        strcmp(b.plm.default, 'ar1_noconst') && isempty(fieldnames(b.plm.by_var)) && isempty(b.plm.var.variables) && ...
+            isfield(b.plm.derived, 'gap');
+        isequal(e.gain.by_var, struct('w', 0.2)) && e.gain.koz.gamma0 == 0.06 && e.gain.value == 0.1;
+        strcmp(e.plm.default, 'ar1') && isequal(e.plm.by_var, struct('pinf', 'ar2', 'w', 'ar2')) && ...
+            isequal(e.plm.var.variables, {'r', 'w'}) && e.plm.var.lags == 2;
+        strcmp(g.gain.rule, 'constant') && g.gain.value == 0.03 && isequal(g.gain.by_var, struct('pinf', 0.01));
+        strcmp(g.plm.default, 'ar2') && isempty(fieldnames(g.plm.by_var)) && isempty(fieldnames(g.plm.derived))];
+    R = add(R, nm, all(ok), mat2str(ok'));
+catch err
+    R = add(R, nm, false, err.message);
+end
 end
 
 
