@@ -49,17 +49,22 @@ cfg.expectations.variables = {'pinf'};        % forward-looking variables in the
 % cfg.expectations.re_variant = 'anchored';   % master (= default): 'anchored' (RE agents use the pure-RE forecast) | 'model_consistent'
 % cfg.expectations.re_info = 'lagged';        % master (default 'current'): 'current' (E_t x_{t+1}) | 'lagged' (E_{t-1} x_{t+1}: RE agents see data up to t-1)
 
-% cfg.expectations.types = {};                % further types of agents, e.g. {struct('name', 'RE', 'kind', 're'), ...}
+% cfg.expectations.types = {};                % further types of agents, e.g. {struct('name', 'RE', 'kind', 're'), ...}; kinds
+%                                             %   're' | 'plm' | 'rule' | 're_mean' | 'level' (user guide 7.1)
 % cfg.expectations.transforms = [];           % transforms of the expectations: struct array kind, types, value, scope, exclude
 
 % ---- beliefs of the BR (adaptive learning) agents ------------------------------------------
-% cfg.beliefs.update = 'rls';                 % 'rls' (RLS with the gain below) | 'fixed'
+% cfg.beliefs.update = 'rls';                 % 'rls' (RLS with the gain below) | 'sac' (sample mean and autocorrelation) | 'kf' | 'fixed'
+% cfg.beliefs.kf.rho = 0.97;                  % 'kf': persistence of the coefficients around their initial values (1 = random walk)
+% cfg.beliefs.kf.sigma_v = 0.003;             % 'kf': size of the shocks to the coefficients
+% cfg.beliefs.kf.sigma_0 = 0.03;              % 'kf': uncertainty about the initial beliefs
+% cfg.beliefs.kf.errors = 'joint';            % 'kf': 'joint' (one filter for all equations) | 'separate'
 % cfg.beliefs.info = 'lagged';                % master (= default): 'lagged' (data up to t-1) | 'current' (period t, IJCB eq. 12)
 % cfg.beliefs.plm.default = 'ar1';            % master (= default): 'ar1' | 'ar2' | 'ar1_noconst' | 'var1' (VAR(1) over the learning set)
 % cfg.beliefs.plm.by_var.pinf = struct('regressors', {{'pinf{-1}', 'ygap{-1}', 'r{-1}'}}, 'constant', true);   % default: none
 % cfg.beliefs.plm.derived.ygap = 'y - yf';    % derived regressor (linear expression); default: none
 % cfg.beliefs.plm.var = struct('variables', {{}}, 'lags', 1, 'constant', true);   % VAR members (cellstr or 'learning'); {} = no VAR
-% cfg.beliefs.init.method = 're_moments';     % 're_moments' | 'training_ols' | 'user'
+% cfg.beliefs.init.method = 're_moments';     % 're_moments' | 'equilibrium' | 'training_ols' | 'presample' | 'user'
 % cfg.beliefs.init.date = [];                 % [] = first filter date + 4 quarters (1966Q1)
 % cfg.beliefs.init.values = struct();         % 'user': values.<x>.alpha/.beta (or .phi), optional .R
 % cfg.beliefs.init.training_range = [];       % 'training_ols': [start, end]
@@ -85,9 +90,13 @@ cfg.expectations.variables = {'pinf'};        % forward-looking variables in the
 % cfg.shares.fixed_n2 = [];                   % mode 'fixed_shares': scalar or struct by variable
 % cfg.shares.init = [];                       % with expectations.types: initial shares by type name; [] = init_n2 or equal shares
 % cfg.shares.fixed = [];                      % with expectations.types, mode 'fixed_shares': shares by type name
-% cfg.switching.rule = 'discrete_choice';
+% cfg.switching.rule = 'discrete_choice';     % 'discrete_choice' | 'bayes' (weights of Bayesian model averaging)
 % cfg.switching.intensity = 2;                % master (default 0.51, IJCB estimate on % per quarter data): chi
 % cfg.switching.memory = 0.8;                 % master (default 0.6): omega
+% cfg.switching.inertia = 0;                  % fraction of agents who keep their type in a quarter
+% cfg.switching.performance = 'squared_error';  % 'squared_error' | 'score' (100/(1 + |error|))
+% cfg.switching.bayes.forgetting = 1;         % 'bayes': 1 = Bayes' rule; below 1 old errors lose weight
+% cfg.switching.bayes.prior_obs = 10;         % 'bayes': quarters of data that the initial variance of the errors counts for
 
 % ---- projection facility (the only stabilizing device) ------------------------------------
 % cfg.projection.facility = 'alm';            % master (default 'plm_alm'): 'plm_alm' (PLM blocks, then the ALM) | 'alm' (ALM only) | 'none'
