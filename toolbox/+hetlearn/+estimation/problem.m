@@ -126,8 +126,14 @@ else
 end
 x0 = [par.start]';
 o1 = hetlearn.estimation.apply(opts, par, x0);
+A = hetlearn.agent_types(o1);
 try
-    [m, info] = hetlearn.load_model(spec, o1, 'base', info);
+    if ~rational && A.engine && (~isfield(info, 'nt') || isempty(info.nt))
+        % an estimated switching.inertia that is zero in the scenario puts RE and BR on the path for several types
+        [m, info] = hetlearn.load_model(spec, o1);
+    else
+        [m, info] = hetlearn.load_model(spec, o1, 'base', info);
+    end
 catch err
     error(ID, 'No model at the start values (%s): %s\nStart values: %s.', fixed, err.message, listed(par, x0));
 end
@@ -164,8 +170,10 @@ E.fast = [];
 E.fast_why = '';
 if ~rational
     ctx.blocks = hetlearn.plm.blocks(ctx.sys);
+    ctx.fast = [];                                         % no fast solver yet
     [S, ctx] = hetlearn.engine.state_init(ctx, m, H);      % share groups, agent types
-    P = hetlearn.engine.facility('params', ctx.sys, S.phi, ctx.learnVars, re_shares(ctx));
+    P = hetlearn.engine.facility('params', ctx.sys, S.phi, ctx.learnVars, re_shares(ctx), ...
+        hetlearn.engine.levels('of', S));
     [E.fast, E.fast_why] = hetlearn.engine.fast_solver('setup', m, fieldnames(P));
 end
 E.G = hetlearn.engine.kalman_history('prepare', ctx, H, m);
@@ -297,8 +305,9 @@ function [ref, x] = option_ref(opts, name, where)
 ID = 'hetlearn:estimation:params';
 ref = hetlearn.estimation.option_path(name);
 if isempty(ref)
-    error(ID, ['%san option that is estimated must be a number in gain, switching, shares or ' ...
-        'expectations.transforms, e.g. gain.value or expectations.transforms(1).value.'], where);
+    error(ID, ['%san option that is estimated must be a number in gain, switching, shares, beliefs.kf or ' ...
+        'expectations.transforms, e.g. gain.value or expectations.transforms(1).value. The fields of a single agent ' ...
+        'type (expectations.types) cannot be estimated.'], where);
 end
 try
     x = subsref(opts, ref);
