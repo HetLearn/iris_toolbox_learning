@@ -48,6 +48,9 @@ if fid < 0
 end
 c = onCleanup(@() fclose(fid));
 [~, cols] = hetlearn.density.run('event_types');
+if ismember('projection_level', E.Properties.VariableNames)      % level-k types
+    cols{end+1} = 'projection_level';
+end
 fprintf(fid, '%s\n', strjoin([{'draw', 'status'}, cols, {'max_abs', 'message'}], ','));
 for k = 1:height(E)
     cnt = zeros(1, numel(cols));
