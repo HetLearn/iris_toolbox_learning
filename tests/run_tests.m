@@ -9,6 +9,9 @@ function run_tests(only)
 %   evaluation; toy NK checks plus SW07 smoke tests) run after test_sw07,
 %   then test_anchored (anchored RE variant, backward simulator) and
 %   test_plm2 (VAR learning, derived regressors, AR(2); SW07 smoke runs).
+%   test_learning_rules, test_heuristics and test_level_types compare the five learning and expectation rules of
+%   user guide sections 4.3, 7.1 and 7.2 with published results and with solutions written out in the tests; each takes
+%   part names, so that the parts can run in sessions of their own.
 %   test_br_regression (last) compares against references frozen before the
 %   bounded-rationality extensions (tests/reference/br_freeze.mat).
 %   Comparisons with stored results allow 1e-9: the number of threads and the
@@ -44,11 +47,14 @@ suites = {'test_options', 'test_rls', 'test_switching', 'test_plm', 'test_genera
     'test_re_info', ...   % test_re_info: expectations.re_info (DESIGN 19; about 8 min, or one part: see below)
     'test_kalman', ...    % test_kalman: history.mode = 'kalman', K1-K8 (technical appendix, "The Kalman history"; SW07 runs, about 2 min)
     'test_ntypes', ...    % test_ntypes: N agent types and R3 (user guide 7.1-7.2; toy, SW07 runs, about 2 min)
+    'test_learning_rules', ...  % test_learning_rules: sample autocorrelation and Kalman-filter learning (user guide 4.3; about 1 min)
+    'test_heuristics', ...      % test_heuristics: rules with own forecasts and means, Bayesian weights (user guide 7.1-7.2; about 2 min)
+    'test_level_types', ...     % test_level_types: level-k agents (user guide 7.1; about 3 min)
     'test_transforms', ...  % test_transforms: forecast transforms and R4 (user guide 7.3; SW07 models and runs, about 3 min)
     'test_anchor', ...      % test_anchor: generalized anchor (user guide 7.5; SW07 models and runs, about 1 min)
     'test_estimation', ...  % test_estimation: hetlearn.estimate (user guide 8; toy, as07, ijcb3 and SW07, about 5 min, or one part: see below)
     'test_br_regression'}; % test_br_regression: frozen regression gate of the bounded-rationality extensions
-% The bounded-rationality suites cover the seven further expectation rules (user guide section 7).
+% The bounded-rationality suites cover the twelve further expectation rules (user guide section 7).
 % test_re_info: 'current' | 'lagged'; test_re_info('toy' | 'sw07_model' | 'sw07_runs' | 'sw07_stages') runs one
 %   part at a time; so does test_estimation('tools' | 'toy' | 'estimate' | 'packages').
 %   test_br_regression: R1 generated files, R2 30 runs to 1e-9,
