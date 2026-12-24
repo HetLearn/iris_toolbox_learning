@@ -131,8 +131,8 @@ catch err
     R = add(R, nm, false, err.message);
 end
 
-nm = ['nt U5: rule_terms: text, terms and timing of rules in x{-k}, other variables and constants; ' ...
-    'output fields; malformed rules and the terms self, mean, dn, re1(...) rejected'];
+nm = ['nt U5: rule_terms: text, terms and timing of rules in x{-k}, other variables, constants, self{-k} and mean; ' ...
+    'output fields; malformed rules and the terms dn, re1(...) rejected'];
 try
     tv = {'pinf', 'y', 'r'};
     a = hetlearn.plm.rule_terms('x{-1} + 0.4*(x{-1} - x{-2})', 'pinf', 'WTR', 'lagged', tv);
@@ -143,8 +143,13 @@ try
         && strcmp(b.text, '0') && isempty(b.terms) && b.maxlag == 0 ...
         && strcmp(c.text, 'c1__FN*pinf{-1} + c2__FN*r{-1}') && c.maxlag == 1 ...
         && strcmp(c.param_names.c1, 'c1__FN') && c.param_values.c2 == 2;
-    % the output fields and term kinds of the rule grammar (no own-forecast, mean or re1 terms)
-    fl = {'text', 'mexpr', 'terms', 'param_names', 'param_values', 'maxlag', 'expr'};
+    e = hetlearn.plm.rule_terms('0.65*x{-1} + 0.35*self{-2}', 'pinf', 'ADA', 'lagged', tv);
+    g = hetlearn.plm.rule_terms('0.5*(mean + x{-1}) + (x{-1} - x{-2})', 'pinf', 'LAA', 'lagged', tv);
+    ok = ok && strcmp(e.text, '0.65*pinf{-1} + 0.35*pinf_exp1_ADA{-2}') && e.self_maxlag == 2 && e.maxlag == 1 ...
+        && isempty(e.mean_param) && strcmp(g.text, '0.5*(alpha_pinf__LAA + pinf{-1}) + (pinf{-1} - pinf{-2})') ...
+        && strcmp(g.mean_param, 'alpha_pinf__LAA') && g.self_maxlag == 0 && a.self_maxlag == 0 && isempty(a.mean_param);
+    % the output fields and term kinds of the rule grammar
+    fl = {'text', 'mexpr', 'terms', 'param_names', 'param_values', 'maxlag', 'self_maxlag', 'mean_param', 'expr'};
     kinds = unique([{a.terms.kind}, {c.terms.kind}]);
     okf = isempty(setxor(fieldnames(a), fl)) && isempty(setxor(fieldnames(c), fl)) ...
         && all(ismember(kinds, {'var', 'param'}));
@@ -159,11 +164,10 @@ try
         end
     end
     ok = ok && okf && isfinite(f(v));
-    % malformed rules, and rules in the terms that are not supported (own forecast, learned mean,
-    % nominal growth, anchored RE forecast)
+    % malformed rules, own forecasts without a lag, a lagged mean, and the terms that are not supported (nominal growth,
+    % anchored RE forecast)
     bad = {'x', 'lagged'; 'x{-1}*x{-2}', 'lagged'; 'x{+1}', 'current'; 'q{-1}', 'lagged'; ...
-        '0.65*x{-1} + 0.35*self{-1}', 'lagged'; 'self + x{-1}', 'lagged'; ...
-        '0.5*(mean + x{-1}) + (x{-1} - x{-2})', 'lagged'; 'mean{-1}', 'lagged'; ...
+        'self + x{-1}', 'lagged'; 'self + x{-1}', 'current'; 'self{-1}*x{-1}', 'lagged'; 'mean{-1}', 'lagged'; ...
         'dn{-1}', 'lagged'; 'dn{-1} - re1(y{+1} - y)', 'lagged'; 're1(y{-1})', 'lagged'};
     nbad = 0;
     miss = {};
