@@ -100,7 +100,7 @@ log-likelihood contribution, and the error, prediction and variance of each obse
 
 In the project the learning model fits inflation better than the RE model one quarter ahead,
 with a higher likelihood ([Application 6](../applications/app6-history.md#the-kalman-history));
-the seven [further expectation rules](../applications/app7-rules.md#results) are compared the
+the twelve [further expectation rules](../applications/app7-rules.md#results) are compared the
 same way.
 
 The likelihood of this filter is the one that [`hetlearn.estimate`](estimation.md) works with. A forecast
