@@ -43,7 +43,8 @@ function [D, cols] = run(F, res, H)
 %                 draw in a fixed order (hetlearn.density.run('event_types')):
 %                 projection_plm, projection_alm, projection_alm_shares,
 %                 explosive_events,
-%                 rls_missing, shares_nan, gain_bound; then max_abs, message
+%                 rls_missing, shares_nan, gain_bound (with level-k types also
+%                 projection_level); then max_abs, message
 %                 (the error text of an 'error' draw, e.g. an
 %                 hetlearn:engine:almUnstable stop)
 %     .runtime_s, .s_per_draw
@@ -123,6 +124,10 @@ if fast
 end
 fopt = struct('warm', F.warm);
 [types, cols] = event_types();          % fixed order of the event counts
+if hetlearn.engine.levels('on', ctx)
+    types{end+1} = 'projection_level';
+    cols{end+1} = 'projection_level';
+end
 counts = zeros(N, numel(types));
 status = repmat({'ok'}, N, 1);
 msg = repmat({''}, N, 1);
