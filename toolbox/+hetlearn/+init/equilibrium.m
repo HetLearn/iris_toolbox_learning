@@ -29,7 +29,8 @@ function [phi, R, info] = equilibrium(ctx, S, m)
 %   many of these; after 20 of them the derivatives of T are computed at the best point,
 %   and Newton steps follow, in which every step corrects the derivatives (Broyden). If
 %   that does not end at an equilibrium, the path of learning goes on from where the first
-%   combined step left it. With several equilibria the result is the one that this leads to.
+%   combined step left it. With several equilibria the result is the one that this leads to;
+%   it can be one that learning would leave.
 %   An error (hetlearn:init:equilibrium) says that there is none: the path leads to beliefs
 %   for which the model has no unique stable solution, or does not settle.
 %
@@ -230,7 +231,15 @@ info = struct('iterations', it, 'distance', low, 'n_solve', n_solve);
         Re = [];
         good = false;
         n_solve = n_solve + 1;
-        P = hetlearn.engine.facility('params', ctx.sys, unpack(a, tg, n), ctx.learnVars, n1m);
+        b = unpack(a, tg, n);
+        lev = [];
+        if hetlearn.engine.levels('on', ctx)       % level-k agents forecast from the beliefs of level 0
+            [lev, why] = hetlearn.engine.levels('at', ctx, b);
+            if ~isempty(why)
+                return
+            end
+        end
+        P = hetlearn.engine.facility('params', ctx.sys, b, ctx.learnVars, n1m, lev);
         try
             [ma, solved, ~, si] = hetlearn.engine.solve_model(assign(m, P), ctx.spec);
             if ~solved || si.backward
