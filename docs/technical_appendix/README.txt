@@ -39,6 +39,7 @@ Editing notes
 Scope and status
   The appendix documents the core toolbox (two agent types: RE agents and learners) in
   toolbox/+hetlearn, estimation included. It leaves out the bounded-rationality extensions
-  (expectations.types, expectations.transforms, shares.init, shares.fixed).
+  (expectations.types, expectations.transforms, shares.init, shares.fixed, switching.inertia,
+  switching.performance, switching.rule = 'bayes' with switching.bayes).
   Compiles with pdflatex and bibtex (TinyTeX, TeX Live 2026) with no errors, no undefined
   references and no overfull lines.
