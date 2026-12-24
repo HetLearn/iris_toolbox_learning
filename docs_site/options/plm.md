@@ -2,7 +2,7 @@
 
 A perceived law of motion (PLM) is the learners' forecasting model: a linear regression of a
 variable on lags of itself or of other variables, whose coefficients they re-estimate each
-quarter by recursive least squares.
+quarter, by recursive least squares unless [`beliefs.update`](gains.md#other-ways-to-update-beliefs) says otherwise.
 
 | Option | Values (default first) | Meaning |
 |---|---|---|
@@ -72,7 +72,7 @@ Each of them runs with `hetlearn.run(cfg)`.
 
 - **Regressors are lags.** They are written as `name{-k}` with k >= 1.
 - **Auxiliary PLMs.** A regressor that is not itself a learning variable gets an auxiliary PLM
-  (an AR(1) with constant by default), learned by the same recursive least squares, so the
+  (an AR(1) with constant by default), learned in the same way, so the
   learners can iterate the system forward. In `v2_reg`, `ygap` and `r` get auxiliary AR(1)s.
   A `by_var` entry for that variable sets its auxiliary PLM.
 - **VARs.** VAR members that do not learn become auxiliary VAR equations; only the learning
@@ -84,6 +84,8 @@ Each of them runs with `hetlearn.run(cfg)`.
 - **Blocks.** PLM equations linked through their regressors form a block (a VAR is one block;
   separate AR(1)s are separate blocks). The projection facility `'plm_alm'` judges each block
   by its largest root.
+- **Sample autocorrelation learning** (`beliefs.update = 'sac'`) needs an AR(1) with a constant for every
+  PLM, auxiliary ones included (`hetlearn:rls:sacPlm`).
 - **Generated files.** The default AR(1) PLM uses `generated/<name>_ext_ar1.model`; any other
   PLM spec gets its own file, tagged with a hash of the spec (`<name>_ext_p<8 hex>.model`), and
   its own rational expectations (RE) filter cache.
