@@ -34,6 +34,16 @@ shares stay in force for this quarter, event `projection_alm_shares`. Switching 
 underneath, and the next quarter tries the new shares again
 ([share names](switching.md#share-names-in-the-outputs)).
 
+**Kalman-filter learners.** All equations of a group of
+[Kalman-filter learners](gains.md#kalman-filter-learning) share one covariance matrix. If one of their PLM blocks
+is refused, none of their equations updates; the detail of the event says so.
+
+**Level-k agents.** The forecast of [each level](further-expectation-rules.md#level-k-agents) comes from the
+solution of an economy of its own. If one of these economies has no unique stable solution with the new
+beliefs, every belief goes back to its value before this quarter's update, and the forecasts of the levels
+with it, event `projection_level`. At the start of a run, and under `'none'`, the run stops with
+`hetlearn:engine:levelNoSolution`.
+
 **When `'alm'` and `'plm_alm'` stop.** Only when there is no earlier solved model to fall back
 on: the initial beliefs and shares are already unstable at the first check. The error is
 `hetlearn:engine:almUnstable`.
@@ -76,6 +86,7 @@ sum(strcmp(res.events.type, 'projection_alm'))   % beliefs reverted
 | `projection_plm` | `'plm_alm'`: a PLM block kept its beliefs (detail: block and root) |
 | `projection_alm` | No stable model solution; every belief went back to its value before the update |
 | `projection_alm_shares` | Still unstable with the old beliefs; last quarter's model shares stayed in force |
+| `projection_level` | An economy of a level had no unique stable solution; every belief went back to its value before the update |
 | `explosive` | A model without leads was simulated without a stable solution |
 
 `events.csv` is worth checking before reading a run that leans on the facility: a run whose
@@ -83,8 +94,9 @@ shares are held for many quarters is mostly the facility's doing.
 
 ## In the project
 
-With learning on inflation only, the facility never acts in Applications 1 to 4, 6 and 7, nor with other
-gains or learners' models. It matters when all twelve forward-looking variables of the model are learned.
+With learning on inflation only, the facility never acts in Applications 1 to 4 and 6, nor with other
+gains or learners' models. In Application 7 it acts in one of the twelve rules,
+[Bayesian averaging](../applications/app7-rules.md#bayesian-averaging). It matters when all twelve forward-looking variables of the model are learned.
 The figure shows Application 1 in that case, under the two settings of the facility.
 
 <figure class="hl-figure" markdown>
