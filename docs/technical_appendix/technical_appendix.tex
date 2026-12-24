@@ -77,7 +77,7 @@
 \large Heterogeneous expectations with adaptive learning and switching\\ in IRIS models}
 \author{Tolga \"Ozden\thanks{Code and documentation:
   \url{https://github.com/HetLearn/iris_toolbox_learning}, released under the MIT License.}}
-\date{Version of 22 December 2026. Tested with IRIS 20230622 and MATLAB R2025a.}
+\date{Version of 24 December 2026. Tested with IRIS 20230622 and MATLAB R2025a.}
 
 \begin{document}
 \maketitle
@@ -118,7 +118,8 @@ IRIS-readable database, the observables and a filter range. The toolbox
         block that mixes an RE forecast and a learners' forecast (Section~\ref{sec:generator});
   \item runs an RE Kalman filter and smoother over the data (Section~\ref{sec:history});
   \item lets the learners form beliefs over the history, by recursive least squares (RLS) on
-        a perceived law of motion (PLM), the reduced-form forecasting rule they estimate, while the population shares follow a discrete-choice
+        a perceived law of motion (PLM), the reduced-form forecasting rule they estimate, or by sample
+        autocorrelations or a Kalman filter, while the population shares follow a discrete-choice
         rule on past squared forecast errors (Sections~\ref{sec:plm}--\ref{sec:switching});
   \item forecasts one quarter at a time from a forecast origin: in each quarter the model is
         solved with the beliefs and shares in force and simulated for that quarter only, and the
@@ -167,12 +168,17 @@ This appendix covers the core toolbox: two agent types (RE agents and learners),
 learning, switching and every stage built on them. It leaves out the bounded-rationality
 extensions, which Section~7 of the user guide describes as the further expectation rules: the
 options \code{expectations.types}, \code{expectations.transforms}, \code{shares.init},
-\code{shares.fixed}, the type kinds \code{'rule'} and \code{'re_mean'}, and the N-type paths of the
-engine (\code{+engine/ntypes.m}). Every one of these options is off by default, and a run that sets
+\code{shares.fixed}, \code{switching.inertia}, \code{switching.performance},
+\code{switching.rule = 'bayes'} with \code{switching.bayes}, the type kinds \code{'rule'},
+\code{'re_mean'} and \code{'level'}, and the N-type paths of the
+engine (\code{+engine/ntypes.m}, \code{+engine/levels.m}). Every one of these options is off by default, and a run that sets
 none of them takes the two-type code described here.
 
 The time-varying Kalman history (\code{history.mode = 'kalman'}) belongs to the
 extensions but works with two types, so Section~\ref{sec:kalman} documents its two-type form.
+Sample autocorrelation learning and Kalman-filter learning (\code{beliefs.update = 'sac'} and
+\code{'kf'}) are recursions of the learners and work with two types and in every stage; they are in
+Sections~\ref{sec:sac} and~\ref{sec:kf}.
 
 \subsection{How an option is documented}
 
@@ -216,8 +222,10 @@ the scenario's \code{cfg}, each layer overriding the previous one field by field
         \code{compare_with}, \code{shocks.exclude}, \code{density.shocks},
         \code{history.inversion.shocks}, \code{gain.koz.master}, \code{report.variables});
   \item the removed options \code{projection.max_root}, \code{.method}, \code{.scope},
-        \code{.on_failure}, \code{switching.error_scale}, \code{.error_scale_ref} and the removed
-        bounded-rationality options raise \code{hetlearn:options:removed}, which names the
+        \code{.on_failure}, \code{switching.error_scale}, \code{.error_scale_ref},
+        \code{switching.costs}, \code{switching.fitness}, \code{beliefs.kf.gamma},
+        \code{beliefs.kf.s2}, \code{gain.decreasing.n0} and the removed fields and kinds of agent
+        types and transforms (user guide, Section~4.12) raise \code{hetlearn:options:removed}, which names the
         replacement. A saved \code{res.cfg} that still holds a removed field at
         its old default value loads without error.
 \end{itemize}
@@ -267,7 +275,7 @@ $\fBR_t(x)$ & learners' forecast of $x_{t+1}$ made in $t$ & \code{x_exp1_BR} \\
 $n_{1,t}$, $n_{2,t}$ & discrete-choice RE and learner shares computed at the end of $t$ & \code{res.learning.<x>.n1}, \code{n2} \\
 $n^{m}_{1,t}$ & RE share in the model in quarter $t$ & parameter \code{n1_x}; \code{n1_model} \\
 $\phi_t$ & PLM coefficients at the end of $t$ (in force in $t+1$) & \code{S.phi.<target>} \\
-$R_t$ & RLS second-moment matrix & \code{S.R.<target>} \\
+$R_t$ & RLS second-moment matrix (with \code{'kf'} the covariance matrix of the coefficients) & \code{S.R.<target>} \\
 $z_{t-1}$ & regressor vector of a PLM equation, entries dated $t-1$ or earlier & \code{Z} in \code{update_learning.m} \\
 $g_t$ & gain of the RLS update at the end of $t$ & \code{res.learning.<target>.gain} \\
 $\gamma_0$ & constant gain & \code{gain.value} \\
@@ -1049,7 +1057,8 @@ it an auxiliary AR(1). Setting \code{beliefs.plm.by_var.<u>} makes the two agree
   \item[Assumptions] learners fit a univariate (or VAR) reduced form; they do not know the
         model's structure.
   \item[Interactions] auxiliary PLMs stay AR(1) with constant whatever the default (set them
-        with \code{by_var}); see the consistency check above. \code{'var1'} together with
+        with \code{by_var}); see the consistency check above. \code{beliefs.update = 'sac'} needs
+        \code{'ar1'}. \code{'var1'} together with
         \code{beliefs.plm.var.variables} is an error (\code{hetlearn:options:value});
         \code{'var1'} ignores \code{beliefs.plm.var.lags} and \code{.constant} (it is always lag
         1 with a constant) and is resolved to $\mathcal{L}$ before generation, so the generated
@@ -1177,7 +1186,7 @@ from the gain state before this quarter's update and is computed before the RLS 
 gain state itself is updated last, whatever the projection facility did.
 
 \paragraph{Missing data.} An equation whose target or any regressor is not finite at $t$ keeps
-its beliefs and logs an \code{rls_missing} event. This happens only where the databank the
+its beliefs and logs an \code{rls_missing} event (Section~\ref{sec:kf} for the Kalman filter). This happens only where the databank the
 stage reads holds a NaN; the smoothed and filtered RE histories, the inversion and the Kalman
 history fill quarters without data with model values.
 
@@ -1188,22 +1197,192 @@ RLS update uses the data of that quarter.
 \subsubsection{\texorpdfstring{\codem{beliefs.update}}{beliefs.update}}\label{opt:beliefs-update}
 \begin{optspec}
   \item[Default] \code{'rls'}.
-  \item[Values] \code{'rls'}, \code{'fixed'}. (The removed values \code{'sac'} and \code{'kf'}
-        raise \code{hetlearn:options:removed}.)
-  \item[Math] \code{'rls'}: \eqref{eq:rlsR}--\eqref{eq:rlsphi}. \code{'fixed'}:
-        $\phi_t = \phi_0$, $R_t = R_0$ for all $t$.
-  \item[Assumptions] \code{'fixed'}: learners keep their initial rule; forecasts still move with
+  \item[Values] \code{'rls'}, \code{'sac'}, \code{'kf'}, \code{'fixed'}.
+  \item[Math] \code{'rls'}: \eqref{eq:rlsR}--\eqref{eq:rlsphi}. \code{'sac'}:
+        \eqref{eq:sac}--\eqref{eq:sacphi}. \code{'kf'}: \eqref{eq:kfbelief}--\eqref{eq:kfstart}.
+        \code{'fixed'}: $\phi_t = \phi_0$, $R_t = R_0$ for all $t$.
+  \item[Assumptions] \code{'rls'}: constant and slopes are free regression coefficients.
+        \code{'sac'}: learners match the mean and the first-order autocorrelation of each
+        variable. \code{'kf'}: learners believe that the coefficients move around their initial
+        values. \code{'fixed'}: learners keep their initial rule; forecasts still move with
         the data and shares still switch.
-  \item[Interactions] with \code{'fixed'} no gain is computed, the gain state stays unchanged, and the
+  \item[Interactions] \code{'sac'} needs an AR(1) PLM with a constant for every equation
+        (\code{hetlearn:rls:sacPlm}) and uses the gain rules of Section~\ref{sec:gain}. \code{'kf'}
+        takes any PLM, reads \code{beliefs.kf} and none of the options \code{gain.*}. With \code{'fixed'} no gain is computed, the gain state stays unchanged, and the
         PLM part of the facility has nothing to check; the ALM check can still keep the
         previous model shares (the belief revert is skipped because nothing changed).
         \code{'fixed'} with \code{beliefs.init.method = 'user'} gives a run with given
         forecasting rules.
-  \item[Code] \code{+engine/update_learning.m}.
+  \item[Code] \code{+engine/update_learning.m}, \code{+engine/start_beliefs.m},
+        \code{+rls/update.m}, \code{+rls/sac.m}, \code{+rls/kf.m}.
   \item[Example]
 \begin{lstlisting}
 cfg.beliefs.update = 'fixed';
 cfg.beliefs.init.values.pinf = struct('alpha', 0.5, 'beta', 0.9);
+\end{lstlisting}
+\end{optspec}
+
+\subsection{Sample autocorrelation learning}\label{sec:sac}
+
+With \code{beliefs.update = 'sac'} the learners know that $v$ fluctuates around a mean and is
+correlated with its last value. They forecast with $v_t = m_v + \beta_v (v_{t-1} - m_v)$, where $m_v$
+is the sample mean and $\beta_v$ the first-order sample autocorrelation
+\citep{hommeszhu2014,hommes2023}. With the gain $g_{v,t}$ of Section~\ref{sec:gain},
+$d_{v,t} = v_t - m_{v,t-1}$ and $h_{v,t} = v_{t-1} - m_{v,t-1}$, the step at the end of $t$ is
+(\code{+rls/sac.m})
+\begin{align}
+  m_{v,t} &= m_{v,t-1} + g_{v,t}\, d_{v,t}, \notag\\
+  s_{v,t} &= s_{v,t-1} + g_{v,t}\bigl(d_{v,t}^2 - s_{v,t-1}\bigr), \label{eq:sac}\\
+  \beta_{v,t} &= \beta_{v,t-1} + g_{v,t}\, s_{v,t}^{-1}\bigl(d_{v,t} h_{v,t} - \beta_{v,t-1} d_{v,t}^2\bigr), \notag
+\end{align}
+with $s_v$ the sample variance. The beliefs are stored in the form of any other AR(1) PLM,
+\begin{equation}\label{eq:sacphi}
+  \phi_{v,t} = \begin{pmatrix} m_{v,t}(1-\beta_{v,t}) \\ \beta_{v,t} \end{pmatrix}, \qquad
+  R_{v,t} = \begin{pmatrix} 1 & m_{v,t} \\ m_{v,t} & m_{v,t}^2 + s_{v,t} \end{pmatrix},
+\end{equation}
+so the forecast~\eqref{eq:recursion}, the records and the projection facility work as with RLS. With
+$g_{v,t} = 1/(t+1)$ the recursion differs from the moments of the whole sample by terms of order
+$1/t$.
+
+\paragraph{Difference from RLS.} Under RLS the constant and the slope are free. Here the constant is
+tied to the mean and the slope, and $\beta_v$ is an autocorrelation. The first line of~\eqref{eq:sac}
+gives $h_{v,t} = (1-g_{v,t-1})\, d_{v,t-1}$. Once the initial beliefs have lost their weight, both
+$s_{v,t}$ and $\beta_{v,t}s_{v,t}$ are weighted sums of products of these errors, and the
+Cauchy--Schwarz inequality gives
+\begin{equation}\label{eq:sacbound}
+  |\beta_{v,t}| \le \max_{s \le t}\; (1-g_{v,s-1})\,\sqrt{\frac{g_{v,s}}{g_{v,s-1}\,(1-g_{v,s})}}\,.
+\end{equation}
+With a constant gain $g$ the bound is $\sqrt{1-g}$, and with a decreasing gain it is below one. The PLM
+is then stationary without a projection facility. Before that, $|\beta_{v,t}|$ can exceed one if the data
+start far from the initial mean, and later an endogenous gain that rises quickly can push it above one for
+some quarters.
+
+\paragraph{Equilibria.} The fixed points of~\eqref{eq:equilibrium} are the same as under RLS. There
+can be several, and where learning ends then depends on where it starts \citep{hommeszhu2014}.
+\code{test_learning_rules} reproduces published equilibria of both papers (L14, L15).
+
+\paragraph{Start.} \code{'re_moments'} and \code{'equilibrium'} give $\phi_{v,0}$ and $R_{v,0}$ as in
+Section~\ref{sec:init}. With \code{'training_ols'} and \code{'presample'} they are~\eqref{eq:sacphi}
+at the mean, the variance and the autocorrelation of the sample. With \code{'user'} the mean is
+$\alpha_{v,0}/(1-\beta_{v,0})$, the variance the one in $R_{v,0}$, and $|\beta_{v,0}| < 1$ is required
+(\code{hetlearn:rls:sacStart}).
+
+\subsection{Kalman-filter learning}\label{sec:kf}
+
+With \code{beliefs.update = 'kf'} the learners treat the coefficients of their PLMs as an unobserved
+state that moves around the initial beliefs \citep{slobodyan2012}. The $M$ equations of the PLM system
+are stacked: $Y_t = (v_{1,t},\dots,v_{M,t})\transp$, $\Phi = (\phi_{v_1}\transp,\dots,\phi_{v_M}\transp)\transp$,
+and $X_t$ is block diagonal with the rows $z_{v,t-1}\transp$. The learners believe
+\begin{equation}\label{eq:kfbelief}
+  Y_t = X_t\Phi^{*}_t + e_t, \qquad
+  \Phi^{*}_{t+1} - \Phi_0 = \varrho\,(\Phi^{*}_t - \Phi_0) + \eta_{t+1}, \qquad
+  \mathrm{Var}(e_t) = \Sigma_e,\quad \mathrm{Var}(\eta_t) = Q^{\phi},
+\end{equation}
+with $\varrho$ = \code{beliefs.kf.rho}. $\Phi_{t-1}$ are the beliefs in force in $t$ and
+$P^{\phi}_{t-1}$ their covariance matrix. At the end of $t$ (\code{+rls/kf.m}):
+\begin{align}
+  S_t &= X_t P^{\phi}_{t-1} X_t\transp + \Sigma_e, \qquad \Gamma_t = P^{\phi}_{t-1} X_t\transp S_t^{-1}, \notag\\
+  \Phi_t &= \Phi_0 + \varrho\,\bigl[\Phi_{t-1} + \Gamma_t (Y_t - X_t\Phi_{t-1}) - \Phi_0\bigr], \label{eq:kfstep}\\
+  P^{\phi}_t &= \varrho^2\bigl(P^{\phi}_{t-1} - \Gamma_t X_t P^{\phi}_{t-1}\bigr) + Q^{\phi}. \notag
+\end{align}
+
+\paragraph{Start.} $\Phi_0$ are the initial beliefs of Section~\ref{sec:init}. $\Sigma_e$ is the
+covariance matrix of the errors that $\Phi_0$ makes at the moments behind these beliefs, and $W$ is the
+information in one quarter of data at the same moments (\code{+init/joint_moments.m}):
+\begin{equation}\label{eq:kfstart}
+  W = E\bigl[X_t\transp \Sigma_e^{-1} X_t\bigr], \qquad
+  P^{\phi}_0 = \sigma_0\, W^{-1}, \qquad Q^{\phi} = \sigma_v\, W^{-1},
+\end{equation}
+with $\sigma_0$ = \code{beliefs.kf.sigma_0} and $\sigma_v$ = \code{beliefs.kf.sigma_v}. The moments are
+those of the RE model (\code{'re_moments'}, \code{'user'}), of the economy at the learning equilibrium
+(\code{'equilibrium'}) or of the training sample (\code{'training_ols'}, \code{'presample'}), which
+needs at least twice as many quarters as the system has regressors and targets
+(\code{hetlearn:init:shortSample}). A matrix $R$ given by the user is not read. Linearly dependent
+regressors stop the run (\code{hetlearn:rls:kfMoments}).
+
+\paragraph{Relation to a constant gain.} The filter has its own gain $\Gamma_t$, which depends on the
+data of the quarter, and the options \code{gain.*} are not used. With $\varrho = 1$ and
+$\sigma_v = g^2$ it is close to RLS with a small constant gain $g$ \citep{sargent2005}.
+
+\paragraph{Missing data.} An equation with a missing value logs \code{rls_missing} and its row is left
+out of $X_t$, $Y_t$ and $\Sigma_e$. Without any data $\Gamma_t = 0$: the beliefs still move back
+toward $\Phi_0$, and $P^{\phi}_t = \varrho^2 P^{\phi}_{t-1} + Q^{\phi}$.
+
+\paragraph{Projection facility.} One covariance matrix belongs to all equations. When the PLM part of
+the facility (Section~\ref{sec:facilitysettings}) refuses one block, all beliefs and
+$P^{\phi}$ keep their values of $t-1$; the detail of the event says so. The revert of the ALM
+check restores $P^{\phi}_{t-1}$ as well.
+
+\paragraph{Records.} \code{R_<param>} is the diagonal of $P^{\phi}_t$, the variance of the
+coefficient. \code{gain} is NaN.
+
+\subsubsection{\texorpdfstring{\codem{beliefs.kf.rho}}{beliefs.kf.rho}}\label{opt:beliefs-kf-rho}
+\begin{optspec}
+  \item[Default] \code{0.97}.
+  \item[Values] a number in $[0, 1]$.
+  \item[Math] $\varrho$ in~\eqref{eq:kfbelief} and~\eqref{eq:kfstep}.
+  \item[Assumptions] below 1 the coefficients return to $\Phi_0$; 1 is a random walk; at 0 the beliefs
+        never leave $\Phi_0$.
+  \item[Interactions] read only under \code{beliefs.update = 'kf'}; a value without it gives the
+        warning \code{hetlearn:options:noEffect}. $\varrho$, $\sigma_v$ and $\sigma_0$ are hard to tell
+        apart in an estimation; \citet{slobodyan2012} estimate $\varrho$ and fix the other two.
+  \item[Code] \code{+rls/kf.m}, \code{load_options.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.update = 'kf';
+cfg.beliefs.kf.rho = 1;                     % random-walk coefficients
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{beliefs.kf.sigma_v}}{beliefs.kf.sigma\_v}}\label{opt:beliefs-kf-sigma-v}
+\begin{optspec}
+  \item[Default] \code{0.003}.
+  \item[Values] a finite number $\ge 0$.
+  \item[Math] $\sigma_v$ in~\eqref{eq:kfstart}.
+  \item[Assumptions] the size of the shocks to the coefficients, relative to the information in one
+        quarter of data; a larger value makes the beliefs follow the data faster. 0 with
+        $\varrho = 1$ is Bayesian regression with constant coefficients.
+  \item[Interactions] as \code{beliefs.kf.rho}.
+  \item[Code] \code{+rls/kf.m}, \code{load_options.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.kf.rho = 1;
+cfg.beliefs.kf.sigma_v = 0.02^2;      % close to a constant gain of 0.02
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{beliefs.kf.sigma_0}}{beliefs.kf.sigma\_0}}\label{opt:beliefs-kf-sigma-0}
+\begin{optspec}
+  \item[Default] \code{0.03}.
+  \item[Values] a finite number $> 0$.
+  \item[Math] $\sigma_0$ in~\eqref{eq:kfstart}.
+  \item[Assumptions] the uncertainty of the learners about their initial beliefs; a larger value
+        makes the first updates larger.
+  \item[Interactions] as \code{beliefs.kf.rho}.
+  \item[Code] \code{+rls/kf.m}, \code{load_options.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.kf.sigma_0 = 0.1;
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{beliefs.kf.errors}}{beliefs.kf.errors}}\label{opt:beliefs-kf-errors}
+\begin{optspec}
+  \item[Default] \code{'joint'}.
+  \item[Values] \code{'joint'}, \code{'separate'}.
+  \item[Math] \code{'joint'}: the full matrix $\Sigma_e$. \code{'separate'}: its covariances are set to
+        zero, so $W$, $P^{\phi}_t$ and $Q^{\phi}$ are block diagonal and every equation is filtered on
+        its own.
+  \item[Assumptions] under \code{'joint'} the learners know that the errors of their equations are
+        correlated and use the error of one equation to update the coefficients of the others.
+  \item[Interactions] \code{'joint'} stops with \code{hetlearn:rls:kfErrors} when the errors are
+        linearly dependent, e.g.\ with fewer shocks than learned variables. With one equation the two
+        settings are the same.
+  \item[Code] \code{+rls/kf.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.update = 'kf';
+cfg.beliefs.kf.errors = 'separate';
 \end{lstlisting}
 \end{optspec}
 
@@ -1232,7 +1411,7 @@ $g_{v,t} = \gamma_0$ (or the \code{gain.by_var} value of the equation). With
   \item[Interactions] \code{gain.value} is the constant gain and the KOZ start value, and is
         not used by \code{'decreasing'}; \code{gain.koz.*} matter only for \code{'koz'} and
         \code{gain.decreasing.t0} only for \code{'decreasing'}; with
-        \code{beliefs.update = 'fixed'} no rule is called.
+        \code{beliefs.update = 'fixed'} or \code{'kf'} no rule is called.
   \item[Code] \code{+gain/constant.m}, \code{+gain/koz.m}, \code{+gain/decreasing.m},
         \code{+engine/update_learning.m}.
   \item[Example]
@@ -1554,7 +1733,8 @@ RLS update uses that quarter's data.
         \code{'presample'} (\code{+engine/kalman_history.m}): the same regressions over the quarters
         before \code{beliefs.init.date}, with the filtered values $x_{s|s}$ of each quarter $s$.
         \code{'user'} (\code{+init/user.m}): the values given, the RE moments for anything not
-        given.
+        given. With \code{beliefs.update = 'sac'} and \code{'kf'} the state of the recursion is
+        started from the same beliefs and moments (Sections~\ref{sec:sac} and~\ref{sec:kf}).
   \item[Assumptions] \code{'re_moments'}: learners start at the least-squares projection that the
         moments of the RE economy imply. The model is the loaded model of
         the run at $n_1=1$: the RE model of the scenario, the RE(t-1) model under
@@ -1703,7 +1883,8 @@ $U_t = \omega U_{t-1} - \FE_t$ corresponds to $\chi = \beta/(1-\omega)$ here.
   \item[Default] \code{'discrete_choice'}.
   \item[Values] the name of a function \code{hetlearn.switching.<rule>} with the interface of
         \code{discrete_choice} (\code{[n1, zRE, zBR] = rule(FE_RE, FE_BR, zRE_prev,
-        zBR_prev, chi, omega)}, vectorized over share groups).
+        zBR_prev, chi, omega)}, vectorized over share groups). \code{'bayes'}, the weights of
+        Bayesian model averaging, belongs to the extensions (user guide, Section~7.2).
   \item[Math] equations~\eqref{eq:fitness}--\eqref{eq:logit}.
   \item[Assumptions] agents choose the predictor with the higher past fitness with probability
         given by a logit.
@@ -1960,7 +2141,7 @@ Event & Meaning \\
 \code{projection_alm} & the ALM with the new beliefs had no stable solution; every belief was reverted \\
 \code{projection_alm_shares} & still unstable with the old beliefs; the previous quarter's model shares stayed in force \\
 \code{explosive} & a model without leads was simulated by the backward system (no stable IRIS solution) \\
-\code{rls_missing} & missing data in a PLM equation; it kept its beliefs \\
+\code{rls_missing} & missing data in a PLM equation; it kept its beliefs (with \code{'kf'}: Section~\ref{sec:kf}) \\
 \code{shares_nan} & non-finite shares; the previous fitness and shares were kept \\
 \code{gain_bound} & the KOZ gain hit a bound of \code{gain.koz.bounds} (or a non-finite gain update was skipped) \\
 \bottomrule
@@ -2287,8 +2468,9 @@ Field & Content \\
 \code{fbr_model_maxdiff} compares $\fBR_t$ on the real-time data with the model's
 \code{x_exp1_BR} (predicted under \code{'lagged'}, filtered under \code{'current'}). The gap is
 rounding for a PLM whose forecast uses data
-of one date only, such as an AR(1); for an AR(2) it is not, because the model's lagged states are
-the filter's revised values and the agents' data the real-time ones. \code{hetlearn.run} writes
+of one date only, such as an AR(1). For an AR(2) it is not rounding after quarters without data: the
+filter revises the missing quarter when later data arrive, and the agents keep the value they saw. The
+prediction errors and the likelihood are those of the ALM with the agents' beliefs in either case. \code{hetlearn.run} writes
 \code{kalman_errors.csv} (date, \code{n_obs}, \code{llt}, and \code{err_}, \code{pred_}, \code{var_}
 of every measurement variable); \code{hetlearn.engine.kalman_history('rmse', res, subsamples)}
 gives one-step RMSEs and log likelihoods by subsample.
@@ -3396,7 +3578,7 @@ $\tau = 0.1,\dots,0.9$; the values by $\tau$ and the largest weight of a single 
   \item[Default] \code{{}} (nothing to estimate: \code{hetlearn.estimate} stops).
   \item[Values] a cell array with one row per parameter: name, prior, its two numbers, lower and upper bound, start value; the
         last three may be \code{[]} or left out. Names: parameters of the package, \code{std_<shock>}, or paths of
-        numbers in \code{gain}, \code{switching}, \code{shares} and \code{expectations.transforms}.
+        numbers in \code{gain}, \code{switching}, \code{shares}, \code{beliefs.kf} and \code{expectations.transforms}.
   \item[Math] equation~\eqref{eq:posterior} and the table of Section~\ref{sec:priors}.
   \item[Interactions] an option without effect in the scenario's \code{expectations.mode} is an error; the bounds of an option must
         lie inside the values \code{hetlearn.load_options} accepts. \code{hetlearn.run} does not read the block
@@ -3504,7 +3686,7 @@ Field & Content \\
 \code{paths} & databank over [filter start, $T_0+H$] of every transition and measurement variable and shock: the history to the origin (RE-smoothed, backed out over the inversion, or filtered under the Kalman history), the scenario after it. \code{x_exp1_BR} holds the learners' forecasts over the record dates and NaN before \\
 \code{learning} & struct by PLM target (Section~\ref{sec:learningfields}) \\
 \code{events} & table: \code{date}, \code{type}, \code{variable}, \code{detail}, \code{stage} (Section~\ref{sec:events}) \\
-\code{state} & the learning state at the end of the horizon: \code{phi}, \code{R}, \code{zetaRE}, \code{zetaBR}, \code{n1}, \code{fRE}, \code{fBR}, \code{fe_hist}, \code{phi_hist}, \code{gain}, \code{prev}, \code{n1m_last}, \code{n1m_keep} \\
+\code{state} & the learning state at the end of the horizon: \code{phi}, \code{R}, \code{zetaRE}, \code{zetaBR}, \code{n1}, \code{fRE}, \code{fBR}, \code{fe_hist}, \code{phi_hist}, \code{gain}, \code{prev}, \code{n1m_last}, \code{n1m_keep}, and \code{kf} with \code{beliefs.update = 'kf'} \\
 \code{dates} & \code{origin}, \code{horizon}, \code{init_date}, \code{record} ($t_0,\dots,T_0+H$, or $T_0,\dots$ without history learning), \code{full} \\
 \code{meta} & model, folder, learning variables, name lists, extended file and its MD5, collapse-test results, RE filter hash, fit error, end date and real-time flag, IRIS version, \code{history_mode}, \code{engine_step}, \code{projection_facility}, \code{history_runtime_s}, \code{history_alm_check_s}, \code{history_alm_n_check}, \code{history_alm_n_solve}, \code{forecast_n_solve}, \code{started}, \code{finished}, \code{runtime_s} \\
 \code{loss} & the policy loss (Section~\ref{sec:loss}); empty without \code{spec.policy} \\
@@ -3523,8 +3705,8 @@ auxiliary ones included:
   \item one series per belief parameter (\code{alpha_pinf}, \code{beta_pinf},
         \code{beta_pinf__ygap_l1}, \dots): $\phi_t$, the beliefs at the end of $t$, in force in
         $t+1$ (after the facility, reverted ones included);
-  \item \code{R_<param>}: the diagonal of $R_t$;
-  \item \code{gain}: the gain used in $t$ (NaN where there was no update); \code{gain_R} under KOZ;
+  \item \code{R_<param>}: the diagonal of $R_t$ (of $P^{\phi}_t$ with \code{'kf'});
+  \item \code{gain}: the gain used in $t$ (NaN where there was no update, and with \code{'kf'}); \code{gain_R} under KOZ;
   \item \code{isAux}, \code{params} (the parameter names).
 \end{itemize}
 For learning variables also: \code{n1}, \code{n2} (discrete-choice shares at the end of $t$),
@@ -3644,6 +3826,10 @@ Option & Default & Section & Page \\
 \code{expectations.re_variant} & \code{'anchored'} & \ref{opt:expectations-re-variant} & \pageref{opt:expectations-re-variant} \\
 \code{expectations.re_info} & \code{'current'} & \ref{opt:expectations-re-info} & \pageref{opt:expectations-re-info} \\
 \code{beliefs.update} & \code{'rls'} & \ref{opt:beliefs-update} & \pageref{opt:beliefs-update} \\
+\code{beliefs.kf.rho} & \code{0.97} & \ref{opt:beliefs-kf-rho} & \pageref{opt:beliefs-kf-rho} \\
+\code{beliefs.kf.sigma_v} & \code{0.003} & \ref{opt:beliefs-kf-sigma-v} & \pageref{opt:beliefs-kf-sigma-v} \\
+\code{beliefs.kf.sigma_0} & \code{0.03} & \ref{opt:beliefs-kf-sigma-0} & \pageref{opt:beliefs-kf-sigma-0} \\
+\code{beliefs.kf.errors} & \code{'joint'} & \ref{opt:beliefs-kf-errors} & \pageref{opt:beliefs-kf-errors} \\
 \code{beliefs.info} & \code{'lagged'} & \ref{opt:beliefs-info} & \pageref{opt:beliefs-info} \\
 \code{beliefs.plm.default} & \code{'ar1'} & \ref{opt:beliefs-plm-default} & \pageref{opt:beliefs-plm-default} \\
 \code{beliefs.plm.by_var} & \code{struct()} & \ref{opt:beliefs-plm-by-var} & \pageref{opt:beliefs-plm-by-var} \\
@@ -3717,7 +3903,9 @@ Option & Default & Section & Page \\
 \end{longtable}
 
 Not covered here (bounded-rationality extensions, off by default): \code{expectations.types},
-\code{expectations.transforms}, \code{shares.init}, \code{shares.fixed}. Call options of
+with the type kinds \code{'rule'}, \code{'re_mean'} and \code{'level'},
+\code{expectations.transforms}, \code{shares.init}, \code{shares.fixed}, \code{switching.inertia},
+\code{switching.performance}, \code{switching.bayes}. Call options of
 \code{hetlearn.decompose} and \code{hetlearn.evaluate} are in Sections~\ref{opt:decompose}
 and~\ref{opt:evaluate}; those of \code{hetlearn.extend_model} in Section~\ref{opt:extend-model}.
 
