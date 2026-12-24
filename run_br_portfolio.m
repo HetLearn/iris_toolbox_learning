@@ -1,20 +1,20 @@
 function out = run_br_portfolio(cmd, varargin)
 %RUN_BR_PORTFOLIO  BR portfolio: generalized IRFs from 2019Q4 and in-sample (Kalman) RMSE, with their CSV tables.
 %
-%   run_br_portfolio('irf')          GIRF runs of the 9 scenarios (references a1_re, a1_learn, then
-%                                    the 7 variants of scenarios/sw07/br_portfolio/), in this session
+%   run_br_portfolio('irf')          GIRF runs of the 14 scenarios (references a1_re, a1_learn, then
+%                                    the 12 variants of scenarios/sw07/br_portfolio/), in this session
 %   run_br_portfolio('irf', ids)     only these ids (cellstr), in the order given
-%   run_br_portfolio('rmse')         Kalman-history runs of the 9 scenarios ('rmse', ids: only these)
+%   run_br_portfolio('rmse')         Kalman-history runs of the 14 scenarios ('rmse', ids: only these)
 %   run_br_portfolio('check')        gate: the forecast-stage reruns of 'irf' against full hetlearn.run
-%                                    calls with shocks.add, for eight (scenario, shock) pairs
+%                                    calls with shocks.add, for thirteen (scenario, shock) pairs
 %   run_br_portfolio('csv')          write the tables below from the saved runs ('csv_irf', 'csv_rmse':
 %                                    one family of tables)
-%   ids = run_br_portfolio('ids')    the 9 ids in report order (= run_br_app1('ids'))
+%   ids = run_br_portfolio('ids')    the 14 ids in report order (= run_br_app1('ids'))
 %
-%   The portfolio has seven variants (5b, 7, 10, 19, 23, 24, 26; docs/USER_GUIDE.md section 7.7);
+%   The portfolio has twelve variants (1, 5b, 7, 10, 17, 19, 20, 23, 24, 25, 26, 27; docs/USER_GUIDE.md section 7.7);
 %   see help run_br_app1.
 %   Every run uses the original SW07 parameters (the published mode, config/master_options.m) and
-%   inherits every baseline option, projection.facility 'alm' included; facility events are
+%   inherits every baseline option, projection.facility 'alm' included (27: 'plm_alm'); facility events are
 %   recorded. Nothing is written to results/<id>/: runs are not saved (hetlearn.run 'save' false, or
 %   the engine called directly), and the compact outputs go to results/br_portfolio/irf_runs/ and
 %   rmse_runs/. Run from the project root (setup_paths is called if IRIS is not started).
@@ -66,14 +66,15 @@ function out = run_br_portfolio(cmd, varargin)
 %                         RE(t-1) (statistic, p-value, mean loss difference), the log likelihood of the
 %                         sample (variant, baseline, RE(t-1)), the largest model gap (max |forecast in
 %                         the model - forecast the agents record| over the types in the Kalman history,
-%                         a check), facility events, status
+%                         a check: rounding, except for forecasts with more than one lag after the quarters
+%                         without data, 2020Q1-Q3), facility events, status
 %     rmse_runs.csv       one row per scenario: status, log likelihood 1966Q1-2026Q2, solves, facility
 %                         events, model gap by type, shares at 2019Q4 and 2026Q2, the check of the RMSE
 %                         table (evaluate_tables against kalman_history('rmse'), max abs difference)
 %     irf_check.csv       ('check') per pair: max abs difference between the rerun and the full run
 %                         (GIRF and unshocked path of the five paths, end-of-quarter shares)
 %
-%   Sessions: the 9 scenarios take about three minutes ('irf') and one and a half
+%   Sessions: the 14 scenarios take about 6 minutes ('irf') and 4
 %   ('rmse') in total, so one session is enough. 'irf' and 'rmse' write one file per scenario, so
 %   sessions can also take disjoint id lists; 'csv' runs after all of them.
 %
@@ -145,7 +146,12 @@ C = {
 'br23_intercept_only',     '23',  'learn'
 'br24_mean_only',          '24',  'learn'
 'br26_experience',         '26',  'learn'
+'br20_sample_autocorrelation', '20', 'learn'
+'br25_kalman_filter',      '25',  'learn'
+'br27_model_averaging',    '27',  'learn'
 'br19_target_believers',   '19',  'dist'
+'br17_heuristics',         '17',  'dist'
+'br01_level_k',            '1',   'dist'
 };
 V = struct('id', C(:, 1), 'no', C(:, 2), 'family', C(:, 3));
 end
@@ -450,10 +456,12 @@ end
 % =========================================================================
 function T = check_irf(odir)
 % the references, one pair per transform kind (multiplier, equation copy, diagnostic), the three-type
-% run, the re_mean type and the mean-only PLM; together they cover six of the seven shocks
+% run, the re_mean type, the mean-only PLM, sample autocorrelation and Kalman-filter learning, Bayesian
+% averaging, the heuristics and the level-k agents; together they cover the seven shocks
 P = {'a1_learn', 'epinf'; 'a1_re', 'em'; 'br05b_cd_learn', 'em'; 'br07_myopia_anchoring', 'epinf'; ...
     'br10_diagnostic', 'eb'; 'br19_target_believers', 'ew'; 'br23_intercept_only', 'ea'; ...
-    'br24_mean_only', 'eqs'};
+    'br24_mean_only', 'eqs'; 'br20_sample_autocorrelation', 'ew'; 'br25_kalman_filter', 'eg'; ...
+    'br27_model_averaging', 'epinf'; 'br17_heuristics', 'em'; 'br01_level_k', 'eb'};
 VARS = irf_vars();
 rows = cell(0, 9);
 for i = 1:size(P, 1)
