@@ -1,0 +1,23 @@
+% asset_market.model: price of an asset that pays a dividend (tests/test_heuristics.m, tests/test_level_types.m).
+% Anufriev and Hommes (2012, Knowledge Engineering Review 27(2)), eq. 1 without the robot traders:
+%   p_t = ( E_t p_{t+1} + ybar + d_t + e_t )/(1 + rint),   fundamental price ybar/rint.
+% In the paper the dividend is constant (d = 0). Here d is an AR(1) process, because the RE forecasts need a state, with
+% changes that are announced four quarters ahead (n).
+
+!transition_variables
+    "Price" p
+    "Dividend, deviation from its mean" d
+    "Change of the dividend in four quarters, announced now" n
+
+!transition_shocks
+    "Demand of noise traders" e_p
+    "Dividend shock" e_d
+    "Announcement" e_n
+
+!parameters
+    rint, ybar, rho_d
+
+!transition_equations
+    "Market clearing" p = (p{+1} + ybar + d + e_p)/(1 + rint);
+    d = rho_d*d{-1} + n{-4} + e_d;
+    n = e_n;
