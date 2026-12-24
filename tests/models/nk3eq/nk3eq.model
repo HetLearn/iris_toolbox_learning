@@ -1,0 +1,25 @@
+% nk3eq.model: three-equation New Keynesian model without lags (tests/test_heuristics.m, tests/test_learning_rules.m).
+% The laboratory economy of Assenza, Heemeijer, Hommes and Massaro (2021, Journal of Monetary Economics 117), eqs. 1-3
+% without the lower bound (fy = 0, rho = 0), and the model of Hommes, Mavromatis, Ozden and Zhu (2023, Quantitative
+% Economics 14), section 2 (pibar = rbar = 0).
+
+!transition_variables
+    "Output gap" y
+    "Inflation" pi
+    "Policy rate" i
+    "Demand process" g
+    "Cost-push process" u
+
+!transition_shocks
+    "Demand shock" e_g
+    "Cost-push shock" e_u
+
+!parameters
+    phi, lam, gam, fpi, fy, pibar, rbar, rho
+
+!transition_equations
+    "IS curve" y = y{+1} - phi*(i - pi{+1} - rbar) + g;
+    "Phillips curve" pi = lam*pi{+1} + gam*y + u;
+    "Policy rule" i = rbar + pibar + fpi*(pi - pibar) + fy*y;
+    g = rho*g{-1} + e_g;
+    u = rho*u{-1} + e_u;
