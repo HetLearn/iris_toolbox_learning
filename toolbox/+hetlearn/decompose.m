@@ -64,9 +64,10 @@ function D = decompose(res, vars, range, opts)
 %   supported, with the model of the run (the N-type file:
 %   transform parameters and rule constants are its parameters). 'tv' over
 %   the forecast takes every learning type's beliefs from
-%   res.learning.<target>__<type> and the share parameters from
+%   res.learning.<target>__<type> (and from them the forecasts of level-k
+%   types, hetlearn.engine.levels) and the share parameters from
 %   res.learning.<x>.n_model_<type>; in the RE-model periods the paths of the
-%   type forecasts <x>_exp1_<type> ('plm', 'rule', 're_mean' types; they hold
+%   type forecasts <x>_exp1_<type> (every type but 'RE'; they hold
 %   the agents' forecasts) are left out of the reconstruction check, as
 %   <x>_exp1_BR. Error (hetlearn:options:unsupported): any result of
 %   history.mode = 'kalman' (its filtered history is not a path of the model
@@ -342,12 +343,12 @@ end
 
 function fv = type_forecast_vars(nt, lv)
 % the paths that hold the agents' own forecasts over the record (hetlearn.engine.assemble): <x>_exp1_<k> of
-% the 'plm', 'rule' and 're_mean' types of each learning variable
+% every type but 'RE' of each learning variable
 fv = {};
 for i = 1:numel(lv)
     b = nt.byvar.(lv{i});
     for jj = 1:numel(b.types)
-        if any(strcmp(nt.types(b.types(jj)).kind, {'plm', 'rule', 're_mean'}))
+        if ~strcmp(nt.types(b.types(jj)).kind, 're')
             fv{end+1} = b.fvars{jj}; %#ok<AGROW>
         end
     end
@@ -398,7 +399,9 @@ sys = info.sys;
 lv = info.learnVars;
 nt = [];
 if isfield(info, 'nt') && ~isempty(info.nt)
-    nt = info.nt;                          % N agent types
+    ctx = struct('nt', hetlearn.engine.levels('init', info.nt, m, info.meta, lv), 'sys', sys, 'learnVars', {lv});
+    ctx = hetlearn.engine.levels('solver', ctx);
+    nt = ctx.nt;                                                        % N agent types
     isBR = reshape(ismember(names, type_forecast_vars(nt, lv)), [], 1);
 else
     isBR = reshape(endsWith(names, '_exp1_BR'), [], 1);
@@ -422,7 +425,7 @@ for it = it0:nTime
         k = find(abs(invD - td) < 1e-6, 1);
         P = cell2struct(num2cell(res.inversion.params(:, k)), pn(:), 1);
     elseif td > origin + 1e-6
-        P = forecast_params(sys, lv, res, t, nt);    % beliefs in force after the projection facility
+        P = forecast_params(sys, lv, res, t, nt, spec);    % beliefs in force after the projection facility
     end
     % ---- solve (only when the parameters change) ----
     if isempty(P)
@@ -541,24 +544,32 @@ check.n_backward = nBack;
 end
 
 
-function P = forecast_params(sys, lv, res, t, nt)
+function P = forecast_params(sys, lv, res, t, nt, spec)
 % Beliefs phi_{t-1} and the model share n1_model(t) from res.learning. N agent types (nt):
-% the keyed system's beliefs and every type's model share n_model_<k>(t) as its share parameter.
+% the keyed system's beliefs and every type's model share n_model_<k>(t) as its share parameter; the
+% forecasts of level-k types from the beliefs of their level 0.
 P = struct();
+phi = struct();
 for i = 1:numel(sys.eq)
     e = sys.eq(i);
     L = res.learning.(e.target);
+    phi.(e.target) = zeros(numel(e.param_names), 1);
     for k = 1:numel(e.param_names)
         P.(e.param_names{k}) = L.(e.param_names{k})(t - 1);
+        phi.(e.target)(k) = P.(e.param_names{k});
     end
 end
-if nargin >= 5 && ~isempty(nt)
+if ~isempty(nt)
     for i = 1:numel(lv)
         x = lv{i};
         b = nt.byvar.(x);
         for jj = 1:numel(b.names)
             P.(b.share_names{jj}) = res.learning.(x).(['n_model_' b.names{jj}])(t);
         end
+    end
+    ctx = struct('nt', nt, 'sys', sys, 'learnVars', {lv}, 'spec', spec);
+    if hetlearn.engine.levels('on', ctx)
+        P = hetlearn.engine.levels('put', P, hetlearn.engine.levels('at', ctx, phi), sys.nt.level_names);
     end
     return
 end
