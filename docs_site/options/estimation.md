@@ -28,7 +28,9 @@ est = hetlearn.estimate(cfg);           % writes results/my_estimation/
 
 A row holds a name, a prior with its two numbers, bounds and a start value; the last three can be left
 out. A name is a parameter of the model file, `std_<shock>`, or the path of a number in the options, for
-example `'gain.value'` or `'switching.intensity'`. Everything else in the scenario stays as it is: the
+example `'gain.value'` or `'switching.intensity'`. Numbers in `gain`, `switching` (with `switching.bayes`),
+`shares`, `beliefs.kf` and `expectations.transforms` can be estimated, the settings of a single agent type
+cannot. Everything else in the scenario stays as it is: the
 model, the parameters that are not estimated, and who has which expectations.
 
 | `prior` | Its two numbers | Values |
