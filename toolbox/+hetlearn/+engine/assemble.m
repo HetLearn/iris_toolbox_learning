@@ -31,7 +31,7 @@ function res = assemble(ctx, d, rec, recDates, ev, S, H)
 %                version
 %
 %   N agent types (ctx.nt): .paths
-%   <x>_exp1_<k> of 'plm', 'rule' and 're_mean' types hold the type's
+%   <x>_exp1_<k> of every type k but 'RE' hold the type's
 %   forecasts over the record dates (NaN before), as <x>_exp1_BR above (the
 %   forecast before the transforms, fb_<k>, when there are transforms);
 %   .learning.<target>__<k>
@@ -144,7 +144,7 @@ for i = 1:numel(ctx.learnVars)
     x = ctx.learnVars{i};
     b = nt.byvar.(x);
     for jj = 1:numel(b.types)
-        if any(strcmp(nt.types(b.types(jj)).kind, {'plm', 'rule', 're_mean'}))
+        if ~strcmp(nt.types(b.types(jj)).kind, 're')
             s = Series(full, NaN(numel(full), 1));
             fn = ['f_' b.names{jj}];
             if isfield(rec.var.(x), ['fb_' b.names{jj}])
