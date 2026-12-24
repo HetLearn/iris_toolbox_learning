@@ -50,8 +50,8 @@ try
             if ~ok                         % an estimated transform changes how the forecasts enter the model
                 F = hetlearn.engine.fast_solver('setup', m, E.fast.names);
             end
-            ctx.fast = F;                  % [] = IRIS solves every quarter
-        end
+            ctx.fast = F;
+        end                                % ctx.fast = [] (hetlearn.estimation.problem): IRIS solves every quarter
         u = userdata(m);
         u.hetlearn_step = 'fast';
         m = userdata(m, u);
@@ -90,6 +90,8 @@ switch err.identifier
         s = 'no learning equilibrium found for the initial beliefs';
     case 'hetlearn:engine:almUnstable'
         s = 'no stable law of motion with the initial beliefs and shares';
+    case 'hetlearn:engine:levelNoSolution'
+        s = 'no stable law of motion in an economy of level-k agents';
     case 'hetlearn:engine:noSolution'
         s = 'no solution in some quarter (projection.facility = ''none'')';
     case 'hetlearn:engine:kalman'
