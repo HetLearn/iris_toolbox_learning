@@ -8,7 +8,8 @@ R_t = R_{t-1} + g_t\left(z_{t-1} z_{t-1}' - R_{t-1}\right), \qquad
 \phi_t = \phi_{t-1} + g_t R_t^{-1} z_{t-1}\left(v_t - \phi_{t-1}' z_{t-1}\right),
 \]
 
-equation by equation, each with its own \(R\). A constant gain \(g\) means the learners weight
+equation by equation, each with its own \(R\). [Two other ways](#other-ways-to-update-beliefs) to update the
+beliefs can take its place. A constant gain \(g\) means the learners weight
 past data with a geometric decay; \(1/g\) is roughly their memory in quarters (0.05: about five
 years).
 
@@ -26,6 +27,8 @@ years).
 | `gain.koz.structure` | `'common'`, `'per_variable'` | One gain process for every equation of the perceived laws of motion, or one per equation driven by its own error |
 | `gain.koz.master` | `''` | `'common'` only: the variable whose error drives the gain; `''` = the first learning variable; a list = the mean of their errors, so a quarter in which any of them is missing skips the gain update |
 | `gain.decreasing.t0` | `0` | `'decreasing'` only: the initial beliefs count as `t0 + 1` observations; >= 0 |
+| `beliefs.update` | `'rls'`, `'sac'`, `'kf'`, `'fixed'` | Update by least squares, by [sample autocorrelations](#sample-autocorrelation-learning) or with a [Kalman filter](#kalman-filter-learning), or hold the beliefs at their [initial values](initial-beliefs.md) |
+| `beliefs.kf.*` | | Settings of the [Kalman filter](#kalman-filter-learning) |
 
 ## The endogenous gain
 
@@ -66,7 +69,7 @@ with \(t_0\) = `gain.decreasing.t0`. The initial beliefs count as \(t_0 + 1\) ob
 with the default \(t_0 = 0\) the gain is \(1/t\), with \(t\) the number of observations
 including the initial beliefs: 1/2 at the first update, 1/3 at the second. The first update thus
 averages the initial moment matrix \(R_0\) and the first data point, and \(R_t\) stays
-invertible for a PLM with several coefficients. With a constant-only PLM the belief is the
+invertible for a perceived law of motion (PLM) with several coefficients. With a constant-only PLM the belief is the
 running mean of the data and the initial belief.
 
 Things to know:
@@ -78,6 +81,86 @@ Things to know:
 - The count carries on from the history into the forecast, density draws and evaluation
   origins, whatever the projection facility does with the beliefs.
 - `gain.value` and `gain.by_var` are not used.
+
+## Other ways to update beliefs
+
+`beliefs.update` sets the recursion for all learners; the field `update` of an
+[agent type](further-expectation-rules.md#agent-types-expectationstypes) sets it for one group of them.
+
+### Sample autocorrelation learning
+
+With `beliefs.update = 'sac'` the learners describe a variable by its sample mean \(a\) and its first-order
+sample autocorrelation \(b\) (Hommes and Zhu 2014). Their model is an AR(1) around the mean,
+\(x_t = a + b\,(x_{t-1} - a)\), so with data up to t-1 they forecast \(a + b^2(x_{t-1} - a)\) for t+1. After
+quarter t they update the mean, the variance \(v\) and the autocorrelation with the gain \(g_t\):
+
+\[
+a_t = a_{t-1} + g_t e_t, \qquad
+v_t = v_{t-1} + g_t\left(e_t^2 - v_{t-1}\right), \qquad
+b_t = b_{t-1} + g_t\,\frac{e_t u_t - b_{t-1} e_t^2}{v_t},
+\]
+
+with \(e_t = x_t - a_{t-1}\) and \(u_t = x_{t-1} - a_{t-1}\).
+
+- All `gain` options apply as with least squares.
+- Least squares chooses the constant and the slope freely. Here the constant is \(a(1-b)\) and the slope is
+  an autocorrelation. Once the initial beliefs have lost their weight, it satisfies
+  \(\lvert b \rvert \le \sqrt{1-g}\) with a constant gain \(g\) and stays below one with a decreasing gain. It can
+  exceed one in the first quarters, if the data start far from the initial mean, and later with an endogenous
+  gain that rises quickly.
+- Every PLM must be an AR(1) with a constant ([PLMs](plm.md#rules)).
+- Beliefs that reproduce themselves are the same as under least squares
+  ([`'equilibrium'`](initial-beliefs.md#the-methods)). When there are several, where learning ends depends on
+  where it starts.
+- The results hold the beliefs under the names of any AR(1), `alpha_<x>` = \(a(1-b)\) and `beta_<x>` =
+  \(b\).
+
+### Kalman-filter learning
+
+With `beliefs.update = 'kf'` the learners believe that the coefficients of their PLMs change slowly and
+always tend back to their initial values, and they track them with a Kalman filter (Slobodyan and Wouters
+2012). Stack the equations of a group of learners as \(y_t = X_t \beta_t + u_t\), with \(\beta_t\) all their
+coefficients and \(X_t\) the regressors. The learners believe
+
+\[
+\beta_{t+1} - \beta_0 = \rho\,(\beta_t - \beta_0) + v_{t+1}, \qquad
+\operatorname{Var}(u_t) = \Sigma, \qquad \operatorname{Var}(v_t) = V .
+\]
+
+With \(\beta_t\) now the beliefs in force in quarter t and \(P_t\) their covariance matrix, the data of the
+quarter give
+
+\[
+F_t = X_t P_t X_t' + \Sigma, \qquad G_t = P_t X_t' F_t^{-1}, \qquad
+b_t = \beta_t + G_t\,(y_t - X_t \beta_t),
+\]
+
+and the beliefs for the next quarter are
+
+\[
+\beta_{t+1} = \beta_0 + \rho\,(b_t - \beta_0), \qquad
+P_{t+1} = \rho^2\,(P_t - G_t X_t P_t) + V .
+\]
+
+| Option | Values (default first) | Meaning |
+|---|---|---|
+| `beliefs.kf.rho` | `0.97` | Persistence \(\rho\) of the coefficients, in [0, 1]; 1 is a random walk |
+| `beliefs.kf.sigma_v` | `0.003` | Size of the shocks to the coefficients, >= 0: \(V = \sigma_v W^{-1}\) |
+| `beliefs.kf.sigma_0` | `0.03` | Uncertainty about the initial beliefs, > 0: \(P_1 = \sigma_0 W^{-1}\) |
+| `beliefs.kf.errors` | `'joint'`, `'separate'` | One filter with the full covariance matrix \(\Sigma\) of the errors, or covariances of zero, so that every equation is filtered on its own |
+
+Here \(W = E[X_t' \Sigma^{-1} X_t]\) is the information in one quarter of data and \(\Sigma\) the covariance
+matrix of the errors that \(\beta_0\) makes. The defaults are the values of Slobodyan and Wouters.
+
+- The gain \(G_t\) of the filter depends on the data of the quarter. The `gain` options are not used.
+- With `rho = 1`, a `sigma_v` of \(g^2\) is close to least squares with a constant gain \(g\) (Sargent and
+  Williams 2005).
+- In a quarter without data the beliefs still move back toward \(\beta_0\).
+- `'joint'` stops when the errors of the learned variables are linearly dependent, as in a model with fewer
+  shocks than learned variables (`hetlearn:rls:kfErrors`). `'separate'` avoids this.
+- `R_<param>` in the results is the variance of a coefficient.
+- `rho`, `sigma_v` and `sigma_0` are hard to tell apart in an [estimation](estimation.md). Slobodyan and
+  Wouters estimate `rho` and fix the other two.
 
 ## Examples
 
@@ -121,6 +204,16 @@ cfg.gain.rule = 'decreasing';
 cfg = a1_learn(); cfg.id = 'a1_decreasing_t0';
 cfg.gain.rule = 'decreasing';
 cfg.gain.decreasing.t0 = 19;
+
+% Sample autocorrelation learning with the baseline's gain
+cfg = a1_learn(); cfg.id = 'a1_sac';
+cfg.beliefs.update = 'sac';
+
+% AR(2) learners with a Kalman filter; more persistent coefficients than the default
+cfg = a1_learn(); cfg.id = 'a1_kf';
+cfg.beliefs.plm.default = 'ar2';
+cfg.beliefs.update = 'kf';
+cfg.beliefs.kf.rho = 0.99;
 
 % KOZ's initial moment matrix R0 = 0.001*I (AR(1): two coefficients)
 cfg = a1_learn(); cfg.id = 'a1_koz_R0';
@@ -166,3 +259,6 @@ Under the endogenous gain the learners forget old data, so perceived persistence
 jumps with the surge of 2021-2022. Under the decreasing gain it settles and moves only slowly after the
 first two decades. At the 2022Q2 origin it is 0.91, against 1.06 under the endogenous gain: these learners do not
 take the surge as a new regime. Average inflation over 2022Q3-2026Q2 is 3.12% instead of 3.45%.
+
+Sample autocorrelation and Kalman-filter learning are compared with least squares in
+[Application 7](../applications/app7-rules.md#results).
