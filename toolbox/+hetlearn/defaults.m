@@ -31,7 +31,7 @@ function o = defaults()
 %   load_options), policy.loss, and the BR options listed below.
 %
 %   Bounded-rationality extensions (the options marked "BR" below, used by
-%   the seven further expectation rules of scenarios/sw07/br_portfolio/).
+%   the twelve further expectation rules of scenarios/sw07/br_portfolio/).
 %   Every one defaults to off, so results are unchanged. load_options validates them; the engine reads all of them.
 %   Not supported with N agent types or forecast transforms (an error
 %   naming the combination): policy.mode = 'ramsey' and history.mode =
@@ -70,14 +70,27 @@ o.expectations = struct( ...
 %   name       letters and digits, starting with a letter ('RE', 'BR', 'TB', 'IO'): suffix of the forecast
 %              x_exp1_<name> and the share n_<name>_x; the type named 'RE' must be of kind 're'
 %   kind       're' (the RE type only: expectations.re_variant, .re_info) | 'plm' (a learned PLM, as
-%              x_exp1_BR: beliefs.plm, .info, .update, gain) | 'rule' (a fixed linear rule, beliefs.info)
+%              x_exp1_BR: beliefs.plm, .info, .update, gain) | 'rule' (a linear rule, beliefs.info)
 %              | 're_mean' (RE forecast plus a learned mean of its own error; beliefs.update, gain)
-%   rule       'rule' only, required: the expression, e.g. '0' or '0.5*x{-1}', or struct('expr',
-%              <expression>, 'params', struct of numbers); terms x (the variable), other transition
-%              variables, the constants in params; lags >= 1 under 'lagged' information
-% Every type forecasts every learning variable. No longer available: kind 'level', the fields variant,
-% info, plm, update, gain, base, k, variables, cost, and the rule terms self, mean, dn, re1(...).
-o.expectations.types = struct('name', {}, 'kind', {}, 'rule', {});
+%              | 'level' (level-k: the forecast of the economy in which everybody is of level k - 1;
+%              information as expectations.re_info)
+%   rule       'rule' only, required: the expression, e.g. '0' or '0.65*x{-1} + 0.35*self{-1}', or
+%              struct('expr', <expression>, 'params', struct of numbers); terms x (the variable), other
+%              transition variables, self{-k} (the type's own forecast made k quarters earlier), mean (the mean
+%              of x, learned with the type's gain), the constants in params; lags >= 1 under 'lagged' information
+%   plm        'plm' only: the type's own PLM, a shorthand ('ar2') or the fields of beliefs.plm that
+%              differ (a default also goes before an inherited by_var and var); [] = beliefs.plm
+%   update     'plm', 're_mean' and rules with the term mean: 'rls' | 'sac' ('plm' only) | 'kf' | 'fixed';
+%              [] = beliefs.update ('rls' for a mean when beliefs.update is 'sac': the recursion is the same)
+%   gain       the same types: the fields of gain that differ, e.g. struct('rule', 'decreasing') (a value also
+%              goes before an inherited by_var and koz.gamma0); [] = gain
+%   base       'level' only, required: the name of the type that is level 0, of any other kind (no rule with
+%              self{-k}). A learned PLM must stay stationary there: projection.facility = 'plm_alm', or the
+%              update 'fixed'
+%   k          'level' only, required: the level, a whole number of 1 or more
+% Every type forecasts every learning variable. No longer available: the fields variant, info, variables and
+% cost, and the rule terms dn and re1(...).
+o.expectations.types = struct('name', {}, 'kind', {}, 'rule', {}, 'plm', {}, 'update', {}, 'gain', {}, 'base', {}, 'k', {});
 % BR, forecast transforms. Empty = off. One struct per transform:
 %   kind      'multiplier' (m^h, h = 2 for t-1 information) | 'diagnostic' | 'myopia_anchoring'
 %   types     'all' (also the model-consistent expectations outside the learning set) | type names;
@@ -92,7 +105,8 @@ o.expectations.transforms = struct('kind', {}, 'types', {}, 'scope', {}, 'exclud
 
 % Beliefs
 o.beliefs = struct();
-o.beliefs.update = 'rls';      % 'rls' | 'fixed' ('sac' and 'kf' are no longer available)
+o.beliefs.update = 'rls';      % 'rls' (least squares) | 'sac' (sample mean and autocorrelation, AR(1) PLMs) |
+                               %   'kf' (Kalman filter, beliefs.kf) | 'fixed' (beliefs never change)
 o.beliefs.info = 'lagged';     % BR information set: 'lagged' (data up to t-1) | 'current' (period t, IJCB eq. 12)
 o.beliefs.plm = struct( ...
     'default', 'ar1', ...      % 'ar1' | 'ar2' | 'ar1_noconst' | 'var1' (VAR(1) over the learning set)
@@ -105,6 +119,12 @@ o.beliefs.init = struct( ...
     'date', [], ...                % [] = first filter date + 4 quarters
     'values', struct(), ...        % free-form: values.<x>.alpha/.beta/.phi/.R
     'training_range', []);
+o.beliefs.kf = struct( ...     % beliefs.update = 'kf': Slobodyan and Wouters (2012); gain.* is not used
+    'rho', 0.97, ...           % persistence of the coefficients around their initial values, in [0, 1] (1 = random walk)
+    'sigma_v', 0.003, ...      % size of the shocks to the coefficients (g^2 with rho = 1: a constant gain g), >= 0
+    'sigma_0', 0.03, ...       % uncertainty about the initial beliefs, > 0
+    'errors', 'joint');        % forecast errors of the learned variables: 'joint' (their covariance matrix) |
+                               %   'separate' (every equation filtered on its own)
 
 % Gain
 o.gain = struct( ...
@@ -138,10 +158,17 @@ o.shares = struct( ...
 
 % Switching (IJCB eqs. 14-15)
 o.switching = struct( ...
-    'rule', 'discrete_choice', ...
+    'rule', 'discrete_choice', ...  % 'discrete_choice' | BR 'bayes' (weights of Bayesian model averaging, .bayes)
     'intensity', 0.51, ...     % chi (IJCB estimate on quarterly data, % per quarter)
-    'memory', 0.6);            % omega in [0, 1) (switching.error_scale, BR inertia, costs, fitness and
-                               %   intensity 'model:bma' are no longer available)
+    'memory', 0.6, ...         % omega in [0, 1)
+    'inertia', 0, ...          % BR: fraction of agents who keep their type whatever its fitness, in [0, 1)
+    'performance', 'squared_error');  % BR: fitness from the 'squared_error' | the 'score' 100/(1 + |error|)
+o.switching.bayes = struct( ...  % BR, switching.rule = 'bayes' (intensity, memory, inertia, performance not read)
+    'forgetting', 1, ...       % in (0, 1]: 1 = Bayes' rule; below 1 old errors lose weight (dynamic model averaging)
+    'prior_obs', 10);          % > 0: quarters of data that the initial variance of the errors counts for (the one of
+                               %   RE forecasts); the types' own errors replace it over time
+                               %   (no longer available: switching.costs, .fitness, .error_scale and
+                               %   intensity 'model:bma')
 
 % Projection facility
 o.projection = struct( ...
