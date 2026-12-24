@@ -38,7 +38,7 @@ function R = test_estimation(part)
 %   hetlearn.estimate, toy NK model
 %   E13 the whole call: files, tables, and the log likelihood of every quarter at the mode = hetlearn.run at the
 %       estimates, also when the sample starts later than the filter range of the package; the summary names a
-%       parameter about which the data say nothing
+%       parameter about which the data say nothing; a warning names an option that the run does not read
 %   E14 pieces: 'search', 'hessian' and 'chain' in separate calls give the same result as one call; finished pieces
 %       are not computed again, 'redo' with 'part' repeats that piece only
 %   E15 at_estimates: from the output, the id and the csv file (its path, or its path in the package folder); errors
@@ -744,6 +744,34 @@ try
     e0 = E(k);
     t = regexp(e0.summary, 'close to the prior [^:]*: ([^\n]*)', 'tokens', 'once');
     R = add(R, nm, isequal(t, {'phi_y'}), strjoin(t, ''));
+catch err
+    R = add(R, nm, false, getReport(err, 'basic'));
+end
+
+nm = 'estimation E13: a warning names an option that the run does not read, and no other';
+try
+    k = toy_cfg(here, 'switching');
+    k.estimation.sample = c.estimation.sample;
+    k.estimation.mode.max_iter = 1;
+    V = {'gain.value',         struct('beliefs', struct('update', 'kf')),                 'beliefs.kf.rho', 0.97
+        'switching.intensity', struct('switching', struct('rule', 'bayes')),              'gain.value',     0.03
+        'beliefs.kf.rho',      struct('beliefs', struct('update', 'sac')),                'gain.value',     0.03};
+    ok = false(1, size(V, 1));
+    said = cell(1, size(V, 1));
+    for i = 1:size(V, 1)
+        q = k;
+        q.id = sprintf('toy_unread%d', i);
+        for s = fieldnames(V{i, 2})'
+            q.(s{1}) = V{i, 2}.(s{1});
+        end
+        q.estimation.params = [k.estimation.params(4, :); ...
+            {V{i, 1}, 'uniform', 0.01, 0.99, [], [], 0.5}; {V{i, 3}, 'uniform', 0.001, 1, 0.001, 1, V{i, 4}}];
+        t = regexprep(evalc('E(q, ''part'', ''search'', ''number'', 1);'), '\s+', ' ');     % the search resets lastwarn
+        t = regexp(t, 'The likelihood does not change with (.*?) at the start values', 'tokens', 'once');
+        said{i} = strjoin(t, '');
+        ok(i) = isequal(t, V(i, 1));
+    end
+    R = add(R, nm, all(ok), strjoin(said, ' | '));
 catch err
     R = add(R, nm, false, getReport(err, 'basic'));
 end
