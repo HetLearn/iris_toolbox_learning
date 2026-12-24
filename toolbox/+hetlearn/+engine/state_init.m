@@ -30,14 +30,17 @@ function [S, ctx] = state_init(ctx, m, H)
 %   beliefs.init.training_range), 'presample' (OLS on the filtered values of the
 %   quarters before beliefs.init.date; hetlearn.engine.kalman_history puts them
 %   in when learning starts, and S holds the RE moments until then) or 'user'
-%   (hetlearn.init.user with re_moments as fallback). Initial fitness:
+%   (hetlearn.init.user with re_moments as fallback). Agents who learn sample autocorrelations or
+%   with the Kalman filter (beliefs.update 'sac', 'kf') then get the state of their recursion from the same
+%   beliefs and moments (hetlearn.engine.start_beliefs). Initial fitness:
 %   hetlearn.switching.init_fitness (shares.init_n2, switching.intensity);
 %   initial n1 = 1 - shares.init_n2.
 %
 %   N agent types (ctx.info.nt from hetlearn.load_model): the state and
 %   share groups of
 %   hetlearn.engine.ntypes('init', ...) instead (beliefs, gains and fitness
-%   per type, shares over the types of each group); ctx.nt is set. The
+%   per type, shares over the types of each group), and the forecasts of
+%   level-k types (hetlearn.engine.start_beliefs); ctx.nt is set. The
 %   two-type state below is unchanged otherwise.
 
 o = ctx.opts;
@@ -58,6 +61,7 @@ if isfield(ctx, 'info') && isfield(ctx.info, 'nt') && ~isempty(ctx.info.nt)
     if strcmp(o.beliefs.init.method, 'equilibrium') && ~isempty(sys.eq)
         [S.phi, S.R] = hetlearn.init.equilibrium(ctx, S, mInit);
     end
+    S = hetlearn.engine.start_beliefs(ctx, S, mInit, H);
     return
 end
 
@@ -133,4 +137,5 @@ S.gain = feval(['hetlearn.gain.' o.gain.rule], 'init', sys, learnVars, o.gain); 
 if strcmp(o.beliefs.init.method, 'equilibrium') && ~isempty(sys.eq)
     [S.phi, S.R] = hetlearn.init.equilibrium(ctx, S, mInit);
 end
+S = hetlearn.engine.start_beliefs(ctx, S, mInit, H);
 end
