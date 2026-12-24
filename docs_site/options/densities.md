@@ -63,7 +63,7 @@ cfg.density.ndraws = 200;
 | `res.density` | Quantiles, means, standard deviations and point forecasts of every summarized series, draw information, events |
 | `results/<id>/density.mat` | The same, saved apart from `results.mat`; every draw too with `keep_draws = true` |
 | `results/<id>/density_quantiles.csv` | variable, date, quantile, value_model, value_report |
-| `results/<id>/density_events.csv` | One row per draw: draw, status, projection_plm, projection_alm, projection_alm_shares, explosive_events, rls_missing, shares_nan, gain_bound, max_abs, message |
+| `results/<id>/density_events.csv` | One row per draw: draw, status, projection_plm, projection_alm, projection_alm_shares, explosive_events, rls_missing, shares_nan, gain_bound, projection_level (runs with level-k agents only), max_abs, message |
 
 A later run of the same id without density deletes the old density files.
 
