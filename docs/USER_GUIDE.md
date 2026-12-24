@@ -8,7 +8,7 @@ switch on past forecast errors, after Özden (2025, International Journal of Cen
 packages and scenario tree, where each assumption lives, the checks every option is subject to, the
 outputs, the project runner and the estimation (section 8).
 
-This version describes the toolbox as of 22 December 2026.
+This version describes the toolbox as of 24 December 2026.
 
 The website, <https://hetlearn.github.io/iris_toolbox_learning/> (source in `docs_site/`), is the
 introduction: installation, quick start, the Application 1 tutorial, the applications, one page
@@ -31,13 +31,13 @@ The README gives the short layout; this table adds who writes each file.
 |---|---|---|
 | `setup_paths.m` | Starts IRIS (the folder in the environment variable `HETLEARN_IRIS_DIR`, else `IRIS-Toolbox-Release-20230622` next to the project root), then adds `toolbox/`, the IRIS patch, `config/` and `scenarios/` with every subfolder to the path | Not edited; set `HETLEARN_IRIS_DIR` if IRIS is elsewhere |
 | `config/master_options.m` | Project-wide option values: the project baseline (the `o.*` lines; 1.4) and commented knobs below them | By hand |
-| `scenarios/sw07/<folder>/<id>.m` | The scenario files (66) of the Smets and Wouters (2007; SW07) package, one function per file. Each calls its parent and sets what differs | By hand |
+| `scenarios/sw07/<folder>/<id>.m` | The scenario files (71) of the Smets and Wouters (2007; SW07) package, one function per file. Each calls its parent and sets what differs | By hand |
 | `scenarios/ijcb3/app1_peak/`, `scenarios/as07/app1_peak/` | Application 1 on the two template packages: `i1_re`, `i1_learn`, `a1as_re`, `a1as_learn` (3.6) | By hand |
 | `scenarios/ijcb3/estimation/`, `scenarios/as07/estimation/` | The estimations `est_*` and the forecasts at the estimates `i1_*_estimated` (8.7) | By hand |
 | `scenarios/sw07/INDEX.csv` | One row per SW07 scenario file: folder, id, parent, options it sets, compare_with, has_results, title | Written by `python scenarios/build_index.py` |
 | `models/sw07/`, `models/ijcb3/`, `models/as07/` | Model packages: model file, parameters, data, `model_spec.m`, validation (1.2); ijcb3 and as07 are templates. `models/<name>/estimates/` holds copies of estimates (8.6) | By hand, when the model, its parameters or its data change |
 | `run_applications.m` | Runner for the SW07 applications, model variants and forecast evaluation: run groups, run log, evaluation parts and merge | By hand, to change a group, the decompositions or the evaluation settings |
-| `run_br_app1.m`, `run_br_portfolio.m` | Runners of the seven further expectation rules (section 7): Application 1, then impulse responses and the Kalman one-step errors; both write `results/br_portfolio/` | By hand |
+| `run_br_app1.m`, `run_br_portfolio.m` | Runners of the twelve further expectation rules (section 7): Application 1, then impulse responses and the Kalman one-step errors; both write `results/br_portfolio/` | By hand |
 | `results/<id>/` | Output of one scenario run (5.1) | Written by each run (overwritten) |
 | `results/run_log.csv` | One row per run, decomposition and evaluation part | Appended by `run_applications` |
 | `results/eval_sw07_v3/` | The project's forecast evaluation: parts and merged tables (5.3) | Written by `run_applications('eval')` |
@@ -45,7 +45,7 @@ The README gives the short layout; this table adds who writes each file.
 | `toolbox/+hetlearn/` | The toolbox | Not edited for a scenario or model change |
 | `toolbox/iris_patches/+model/Insertable.m` | Shadow copy of one IRIS file so that IRIS 20230622 optimal policy runs on R2025a; the IRIS installation is untouched | Not edited |
 | `models/<name>/generated/` | Extended model files and RE filter caches (6.2) | Written by the toolbox; delete a file to force a rebuild |
-| `tests/` | `run_tests.m` (26 suites), the toy New Keynesian (NK) package `tests/toy_nk/`, test scenarios `tests/scenarios/tsw07_*.m` and the test master options `tests/scenarios/master_options.m` (6.3), references `tests/reference/`, the test models of `test_re_info` in `tests/models/` (a hand-written SW07 model in which RE agents use t-1 information, the RE(t-1) model; a Dynare cross-check, a closed-form Phillips curve) | Only when the toolbox changes |
+| `tests/` | `run_tests.m` (29 suites), the toy New Keynesian (NK) package `tests/toy_nk/`, test scenarios `tests/scenarios/tsw07_*.m` and the test master options `tests/scenarios/master_options.m` (6.3), references `tests/reference/`, the test models of `test_re_info` in `tests/models/` (a hand-written SW07 model in which RE agents use t-1 information, the RE(t-1) model; a Dynare cross-check, a closed-form Phillips curve) and the models of the published examples for the further expectation rules (an asset market, a three-equation New Keynesian model, forward guidance) | Only when the toolbox changes |
 | `tests/output/` | Test runs | Disposable |
 | `docs/` | This guide, `DESIGN.md`, `technical_appendix/` | By hand |
 | `docs_site/`, `mkdocs.yml`, `.github/workflows/docs.yml` | The website: its MkDocs sources, the configuration, and the workflow that builds and publishes it on every push to `main` that touches the site | By hand |
@@ -103,12 +103,12 @@ from 2020 on. swX1 was estimated with those quarters in the data.
 | Toolbox folder | Contents |
 |---|---|
 | `toolbox/+hetlearn/` | Public functions (listed on the website's Functions and outputs page) |
-| `+engine/` | `core`, `history` (with `history_db`, the databank of the history loop), `forecast`, `step`, `update_learning`, `ntypes`, `facility`, `shares_for_mode`, `state_init`, `build_shocks`, `conditions_prepare`, `conditions_key`, `backward_simulate`, `solve_model`, `fast_solver`, `record`, `assemble`, `save_results`, `load_result`, `kalman_history` |
+| `+engine/` | `core`, `history` (with `history_db`, the databank of the history loop), `forecast`, `step`, `update_learning`, `ntypes`, `facility`, `shares_for_mode`, `state_init`, `start_beliefs`, `levels`, `build_shocks`, `conditions_prepare`, `conditions_key`, `backward_simulate`, `solve_model`, `fast_solver`, `record`, `assemble`, `save_results`, `load_result`, `kalman_history` |
 | `+plm/` | PLM system (`build_system`), PLM blocks for the facility (`blocks`), companion matrix, the learners' forecast expressions and values, anchored-RE parameter names, rule terms |
-| `+rls/update.m` | One RLS step (IJCB eq. 13) |
+| `+rls/` | One step of learning: `update` (RLS, IJCB eq. 13), `sac` (sample autocorrelation), `kf` (Kalman filter) (4.3) |
 | `+gain/` | Gain rules `constant`, `koz` (the endogenous gain) and `decreasing` (4.4); `gain.rule` names the function |
-| `+switching/` | `discrete_choice` (IJCB eqs. 14-15), `init_fitness` and their N-type versions; `switching.rule` names the function |
-| `+init/` | Initial beliefs (`beliefs.init.method`): `re_moments`, `equilibrium`, `training_ols` (also for `'presample'`), `user` |
+| `+switching/` | `discrete_choice` (IJCB eqs. 14-15), `init_fitness` and their N-type versions, `bayes` (7.2); `switching.rule` names the function |
+| `+init/` | Initial beliefs (`beliefs.init.method`): `re_moments`, `equilibrium`, `training_ols` (also for `'presample'`), `user`; `joint_moments` for the Kalman filter |
 | `+policy/` | Ramsey setup, policy loss, `loss.csv` |
 | `+density/` | Draws, the RE fast path, quantiles, density outputs |
 | `+estimation/` | Priors, bounds, likelihood and posterior, the search for the mode, the Hessian, the chains, the marginal likelihood (section 8; DESIGN 20) |
@@ -143,7 +143,8 @@ Where the project baseline does not apply:
 - **Variants that change one baseline setting on purpose:** `v3_all_plm_alm` (facility
   `'plm_alm'`), `v4_const` (a constant gain of 0.05), `v4_decreasing` (the decreasing gain), the four
   `v5_*` files (intensity of choice 0.5 or 2.25, memory 0.75 or 0.95) and `br26_experience` (a constant gain of
-  0.018).
+  0.018). `br17_heuristics` has its own switching, and `br27_model_averaging` sets the facility
+  `'plm_alm'` (7.7).
 - **The templates** (`i1_re.m`, `a1as_re.m`) pin their own settings and set `model_params = ''`,
   so the project baseline does not reach them.
 - **The tests** read `tests/scenarios/master_options.m` (the toolbox defaults), not this file.
@@ -256,8 +257,9 @@ sw07_re                          base: every option listed, commented at the val
                 v4_const_full
             v4_decreasing        decreasing gain 1/t
             v5_chi050, v5_chi225, v5_omega075, v5_omega095   intensity of choice or memory changed alone
-            br05b_cd_learn, br07_myopia_anchoring, br10_diagnostic, br19_target_believers,
-            br23_intercept_only, br24_mean_only, br26_experience      further rules (section 7)
+            br01_level_k, br05b_cd_learn, br07_myopia_anchoring, br10_diagnostic, br17_heuristics,
+            br19_target_believers, br20_sample_autocorrelation, br23_intercept_only, br24_mean_only,
+            br25_kalman_filter, br26_experience, br27_model_averaging      further rules (section 7)
 i1_re                            ijcb3 template (starts from struct(), not from sw07_re)
     i1_learn
     est_ijcb3_re                 estimation, rational expectations (section 8)
@@ -271,7 +273,7 @@ a1as_re                          as07 template
 est_as07_re                      estimation, a published posterior reproduced (section 8)
 ```
 
-An edit to `a1_learn.m` therefore reaches every learning application and variant, the seven
+An edit to `a1_learn.m` therefore reaches every learning application and variant, the twelve
 further rules, and the evaluation variants e03 and e05-e10 through their parents. The evaluation
 still overrides origin, horizon, shocks, conditions, density and comparisons (5.3).
 
@@ -291,12 +293,12 @@ Files are in `scenarios/sw07/` unless a path is given. Each entry names the line
 | Expectations mode | the `cfg.expectations.mode` line of `base/sw07_re.m` (`'rational'`), `base/sw07_learn.m` (`'switching'`), `eval/e04_learn_all_learners.m` (`'learning'`) | children | per file |
 | Variables that learn | the `cfg.expectations.variables` line of `base/sw07_re.m` (`{'pinf'}`) and `var3_allvars/v3_all.m` (`'all'`) | children | var3 |
 | RE variant | toolbox default `'anchored'`; `var1_re_variant/v1_mc_learn.m` and `app4_ramsey/a4_ramsey_<w>_re_mc.m` set `'model_consistent'` | children | var1, app4 |
-| Projection facility | project baseline `'alm'`; `var3_allvars/v3_all_plm_alm.m` sets `'plm_alm'`, `v3_all_alm.m` `'alm'` | | var3 |
+| Projection facility | project baseline `'alm'`; `var3_allvars/v3_all_plm_alm.m` sets `'plm_alm'`, `v3_all_alm.m` `'alm'`; `br_portfolio/br27_model_averaging.m` sets `'plm_alm'` | | var3; `run_br_app1('run')` |
 | RE information set, RE states of the history | project baseline `'lagged'`, `'filtered'`; `app4_ramsey/a4_rule_re.m` and `a4_rule_learn.m` set `re_info = 'current'`; `app6_history/a6_inv_learn.m` and the `a6_kalman_*` files set `re_states = 'smoothed'` | children | app4, app6 |
-| PLM | the `cfg.beliefs.plm.*` lines of `var2_plm/v2_ar2.m`, `v2_ar1nc.m`, `v2_reg.m`, `v2_var3.m`, `v2_var12.m` | the matching `e05`-`e09` | var2, eval |
+| PLM | the `cfg.beliefs.plm.*` lines of `var2_plm/v2_ar2.m`, `v2_ar1nc.m`, `v2_reg.m`, `v2_var3.m`, `v2_var12.m` and of `br_portfolio/br24_mean_only.m`, `br25_kalman_filter.m` | the matching `e05`-`e09` | var2, eval; `run_br_app1('run')` |
 | Information timing of the learners | `beliefs.info = 'lagged'` (project baseline and toolbox default) | | |
 | Gain | project baseline: the endogenous gain from 0.05; `var4_gain/v4_const.m` (`gain.rule = 'constant'`, 0.05) and `br_portfolio/br26_experience.m` (0.018) set a constant gain; `var4_gain/v4_decreasing.m` the decreasing gain | `v4_const_full` | var4 |
-| Intensity of choice, memory | project baseline 2 and 0.8; the `cfg.switching.*` line of `var5_switching/v5_chi050.m`, `v5_chi225.m`, `v5_omega075.m`, `v5_omega095.m` | | var5 |
+| Intensity of choice, memory | project baseline 2 and 0.8; the `cfg.switching.*` line of `var5_switching/v5_chi050.m`, `v5_chi225.m`, `v5_omega075.m`, `v5_omega095.m` and of `br_portfolio/br17_heuristics.m` | | var5; `run_br_app1('run')` |
 | Policy deviation: size, dates | the `cfg.conditions` struct of `app3_policy/a3_loose_re.m`; sign: `cfg.conditions.values = 0.25` in `a3_tight_re.m` and `a3_tight_learn.m` | all four app3 files | app3 |
 | Ramsey loss weights | the `cfg.policy.loss` line of `app4_ramsey/a4_ramsey_balanced_re.m` and of the hawk, dove and smooth files; the summary builder repeats them (`W` in `build_summary_v3.m`) | the matching `_re_mc` and `_learn` files | app4 |
 | Loss horizon (80 quarters) | the `cfg.policy.loss_horizon` line of `app4_ramsey/a4_rule_re.m` and `a4_rule_learn.m` | every app4 file | app4 |
@@ -443,7 +445,9 @@ the website's Functions and outputs page and in `help hetlearn.<name>`.
 
 ### 4.3 Beliefs and perceived laws of motion
 
-- `beliefs.update`: `'rls'`, or `'fixed'` (held at the initial values).
+- `beliefs.update`: how the coefficients of the PLMs move. `'rls'`, `'sac'` (sample
+  autocorrelation learning), `'kf'` (a Kalman filter, `beliefs.kf`), both described below, or
+  `'fixed'` (held at the initial values).
 - `beliefs.plm.default`: the PLM of every learning variable without an entry of its own;
   `'var1'` is one vector autoregression of order 1 (VAR(1)) over the learning set and cannot be
   combined with `beliefs.plm.var.variables`.
@@ -477,6 +481,60 @@ The fix is to set `beliefs.plm.by_var.<u>` for that regressor `u`, so that the g
 the run use the same PLM for it. The same error is raised when a PLM parameter is not declared in
 the generated file.
 
+**Sample autocorrelation learning (`beliefs.update = 'sac'`).** The learners forecast with
+`x_t = a + b*(x_{t-1} - a)`, where a is the sample mean and b the first-order sample
+autocorrelation (Hommes and Zhu 2014). The gain g_t is the one of 4.4. After quarter t:
+
+    e_t = x_t - a_{t-1},   u_t = x_{t-1} - a_{t-1}
+    a_t = a_{t-1} + g_t*e_t
+    v_t = v_{t-1} + g_t*(e_t^2 - v_{t-1})
+    b_t = b_{t-1} + g_t*(e_t*u_t - b_{t-1}*e_t^2)/v_t
+
+- Under least squares the constant and the slope are free. Here the constant is a*(1 - b), and b is
+  an autocorrelation. Once the initial beliefs have lost their weight, `abs(b)` is at most
+  sqrt(1 - g) with a constant gain and below one with a decreasing gain, so the PLM is then stationary
+  without a projection facility. It can exceed one in the first quarters, if the data start far from
+  the initial mean, and later with an endogenous gain that rises quickly.
+- Every PLM, auxiliary ones included, must be an AR(1) with a constant (`hetlearn:rls:sacPlm`).
+- Start: `'re_moments'` and `'equilibrium'` give the mean, variance and autocorrelation of that
+  economy, `'training_ols'` and `'presample'` those of the sample. With `'user'` the mean is
+  alpha/(1 - beta), the variance the one in `.R`, and the slope must lie between -1 and 1
+  (`hetlearn:rls:sacStart`).
+- A learning equilibrium is the same as under least squares. When there are several, where learning
+  ends depends on where it starts.
+- The beliefs are recorded as `alpha_<x>` = a*(1 - b) and `beta_<x>` = b, so the outputs have the
+  names of 5.2.
+
+**Kalman-filter learning (`beliefs.update = 'kf'`).** The learners believe that the coefficients of
+their PLMs move around the initial values beta_0, and update them with the Kalman filter (Slobodyan
+and Wouters 2012). All equations of a type are stacked, y_t = X_t*beta_t + u_t, and beta_t are the
+beliefs in force in quarter t:
+
+    beta_{t+1} - beta_0 = rho*(beta_t - beta_0) + v_{t+1},   Var(u) = Sigma,   Var(v) = V
+    F_t = X_t*P_t*X_t' + Sigma,   G_t = P_t*X_t'*inv(F_t)
+    b_t = beta_t + G_t*(y_t - X_t*beta_t)
+    beta_{t+1} = beta_0 + rho*(b_t - beta_0),   P_{t+1} = rho^2*(P_t - G_t*X_t*P_t) + V
+
+- `beliefs.kf.rho` (default 0.97, in [0, 1]): the persistence of the coefficients; 1 is a random
+  walk.
+- `beliefs.kf.sigma_v` (0.003, >= 0) and `beliefs.kf.sigma_0` (0.03, > 0): the size of the shocks to
+  the coefficients and the uncertainty about the initial beliefs. With W = E[X'*inv(Sigma)*X], the
+  information in one quarter of data, V = sigma_v*inv(W) and P_1 = sigma_0*inv(W). A `sigma_v` of g^2
+  with `rho = 1` is close to least squares with a constant gain g (Sargent and Williams 2005).
+- `beliefs.kf.errors`: `'joint'` (default) uses the covariance matrix Sigma of the errors of all
+  equations of the type; `'separate'` sets its covariances to zero, so every equation is filtered on
+  its own. `'joint'` stops when the errors are linearly dependent, as in a model with fewer shocks
+  than learned variables (`hetlearn:rls:kfErrors`).
+- Start: beta_0 are the initial beliefs, and Sigma and W come from the same moments. These are the
+  RE moments (also with `'user'`), those of the learning equilibrium, or those of the training
+  sample, which must have at least twice as many quarters as there are regressors and targets
+  (`hetlearn:init:shortSample`). A given `.R` is not used. Regressors that are linearly dependent
+  stop the run (`hetlearn:rls:kfMoments`).
+- Any PLM can be used. In a quarter without data the beliefs still move back toward beta_0.
+- `R_<param>` in the outputs is the variance of the coefficient (the diagonal of P).
+- `rho`, `sigma_v` and `sigma_0` are hard to tell apart in an estimation. Slobodyan and Wouters
+  estimate `rho` and fix the other two.
+
 ### 4.4 Gain
 
 The endogenous gain (`gain.rule = 'koz'`) is eq. (9) of Kostyshyna, Özden and Zhang (2024),
@@ -484,7 +542,9 @@ The endogenous gain (`gain.rule = 'koz'`) is eq. (9) of Kostyshyna, Özden and Z
 (DESIGN 18). The function name `koz` and the options `gain.koz.*` stay as named in the code.
 
 - `gain.rule`: `'constant'`, `'koz'` or `'decreasing'`; the name must be a function in
-  `toolbox/+hetlearn/+gain/`.
+  `toolbox/+hetlearn/+gain/`. Every option of this section applies to `beliefs.update = 'sac'` as
+  it does to `'rls'`. The Kalman filter (`'kf'`) has its own gain, which depends on the data of the
+  quarter, and reads none of them.
 - `gain.value`: in (0, 1]; the constant gain (toolbox default 0.0585, the IJCB posterior mean)
   and the start of the endogenous gain.
 - `gain.by_var.<x>`: the gain of one variable. With `'koz'` it is the start value under
@@ -532,12 +592,24 @@ Kostyshyna, Özden and Zhang is the initial RLS moment matrix: to use it, set
 - `shares.init_n2`: the initial learners' share at `beliefs.init.date`.
 - `shares.fixed_n2`: a number or a struct by variable; required in mode `'fixed_shares'`
   (or `shares.fixed`, 7.2).
-- `switching.rule`: the name must be a function in `toolbox/+hetlearn/+switching/`.
+- `switching.rule`: `'discrete_choice'`, or `'bayes'`: the shares are the weights of Bayesian model
+  averaging, and intensity, memory, inertia and performance are not read (7.2). Another name must be
+  a function in `toolbox/+hetlearn/+switching/`.
+- `switching.bayes.forgetting` (default 1, in (0, 1]) and `switching.bayes.prior_obs` (10, > 0): read
+  by `'bayes'` only (7.2).
 - `switching.intensity`: chi, >= 0. It multiplies squared forecast errors. IJCB's data and the
   three packages' model variables are in percent per quarter, so IJCB's 0.51 applies as
   estimated; the project baseline sets 2. For annualized data divide chi by 16 for the same
   switching.
 - `switching.memory`: omega, in [0, 1) (IJCB sec. 4 text; Table 1 mean 0.62).
+- `switching.inertia` (default 0, in [0, 1)): the fraction of agents who keep their type in a
+  quarter whatever its fitness (7.2).
+- `switching.performance`: `'squared_error'` (default), or `'score'`: fitness from
+  100/(1 + abs(error)), the score of the laboratory experiments (7.2).
+
+`switching.inertia`, `'score'` and `'bayes'` also work with the default pair of RE agents and
+learners. They take the N-type path of the engine, so they are refused with Ramsey policy and the
+inversion (7.8).
 
 The squared errors enter unscaled. With zero future shocks both fitness measures decay, so the
 learners' shares drift toward 0.5 by construction (there is no cost term for RE).
@@ -573,6 +645,13 @@ Details:
 - **Every stage.** The same rules apply in the history (the model is solved each quarter only for
   the ALM check; `res.meta.history_alm_check_s` gives the time, 3-10 s for SW07), the inversion,
   the forecast, density draws, the evaluation and Ramsey runs. Mode `'rational'` skips the check.
+- **Kalman-filter learners.** All equations of such a type share one covariance matrix, so a refused
+  PLM block refuses the update of the whole type; the event's detail says so.
+- **Level-k types** (7.1). The forecast of a level comes from the solution of an economy of its own.
+  If one of these economies has no unique stable solution with the new beliefs, every belief goes back
+  to its value before this quarter's update, and the forecasts of the levels with it (event
+  `projection_level`). At the start of a run, and under `'none'`, the run stops
+  (`hetlearn:engine:levelNoSolution`).
 - The endogenous gain updates from the forecast error whatever the facility does.
 
 ### 4.7 History before the forecast origin
@@ -690,14 +769,14 @@ replacement.
 |---|---|
 | `projection.max_root`, `projection.method`, `projection.scope`, `projection.on_failure` | `projection.facility` |
 | `switching.error_scale`, `switching.error_scale_ref` | none: squared errors enter unscaled |
-| `beliefs.update = 'sac'` or `'kf'`, `beliefs.kf` | `beliefs.update = 'rls'` or `'fixed'` |
+| `beliefs.kf.gamma`, `beliefs.kf.s2` | `beliefs.kf.rho`, `.sigma_v`, `.sigma_0`, `.errors` (4.3) |
 | `gain.decreasing.n0` (an earlier form of the decreasing gain, 1/(k - 1 + n0)) | `gain.decreasing.t0`: the gain 1/(t0 + k + 1) of 4.4 |
-| `switching.inertia`, `switching.costs`, `switching.fitness`; a model-implied `switching.intensity` such as `'model:bma'` | a number >= 0; the normalized fitness of 4.5 |
-| type kind `'level'`; type fields `base`, `k`, `variables`, `variant`, `info`, `plm`, `update`, `gain`, `cost`; a second type of kind `'re'` | the type fields and kinds of 7.1 |
+| `switching.costs`, `switching.fitness`; a model-implied `switching.intensity` such as `'model:bma'` | a number >= 0; the normalized fitness of 4.5 |
+| type fields `variant`, `info`, `variables`, `cost`; a second type of kind `'re'` (`hetlearn:options:types`) | the type fields and kinds of 7.1 |
 | transform kinds `'wedge'` and `'partial_adjustment'`; transform fields `profile` and `factor` | the transform kinds of 7.3 |
 
-The rule terms `self{-k}`, `mean`, `dn` and `re1(...)` are no longer accepted either; the rule
-parser rejects them (7.1). A merged option tree saved by an older version (`res.cfg`) still
+The rule terms `dn` and `re1(...)` are no longer accepted either; the rule parser rejects them
+(7.1). A merged option tree saved by an older version (`res.cfg`) still
 loads: removed fields at their old off values are dropped.
 
 | Identifier | Cause |
@@ -706,11 +785,11 @@ loads: removed fields at their old off values are dropped.
 | `hetlearn:options:type` | Wrong type, e.g. a struct where a value is expected |
 | `hetlearn:options:value` | A value outside its list or range |
 | `hetlearn:options:missing` | `'fixed_shares'` without `shares.fixed_n2`, `'universal'` without `shares.master`, `'training_ols'` without `beliefs.init.training_range`, density without shocks |
-| `hetlearn:options:unsupported` | A combination that is not supported: Ramsey policy with `re_info = 'lagged'`; agent types or transforms with Ramsey policy or the inversion |
+| `hetlearn:options:unsupported` | A combination that is not supported: Ramsey policy with `re_info = 'lagged'`; an option of the N-type path (7.8) with Ramsey policy or the inversion; level-k types with transforms, or on a learned PLM that may become explosive (7.1) |
 | `hetlearn:options:removed` | A removed option (tables above) |
 | `hetlearn:options:types`, `hetlearn:options:transforms` | An invalid `expectations.types` or `expectations.transforms` entry |
 | `hetlearn:options:notImplemented` | `history.mode = 'hetero_filter'` |
-| `hetlearn:options:noEffect` (a warning) | A setting that the other options leave unread, e.g. `shares.fixed_n2` with mode `'switching'`; a learning mode without learning variables; a name in `gain.by_var` or `shares.fixed_n2` that no learned variable has |
+| `hetlearn:options:noEffect` (a warning) | A setting that the other options leave unread, e.g. `shares.fixed_n2` with mode `'switching'`, `beliefs.kf` without an update `'kf'`, `switching.bayes` without the rule `'bayes'`, or `switching.inertia` with it; the `gain` of a type that learns with `'kf'`; `shares.init_n2` with types other than RE and BR; a learning mode without learning variables; a name in `gain.by_var` or `shares.fixed_n2` that no learned variable has |
 
 Free-form subtrees, merged without name checks: `param_values`, `beliefs.init.values`, `beliefs.plm.by_var`,
 `beliefs.plm.derived` (must hold strings), `gain.by_var`, `shares.fixed_n2` (as a struct),
@@ -735,7 +814,7 @@ struct without `dr` therefore gives `dr` weight 0.
 | `loss.csv` | target, expression, weight, contribution, share, discount, horizon, continuation, mode, type; one row per target and a total row |
 | `density.mat` | variable `density`: quantiles, means, standard deviations and point forecasts of every summarized series, draw information, events (draws if kept); not inside `results.mat` |
 | `density_quantiles.csv` | variable, date, quantile, value_model, value_report |
-| `density_events.csv` | one row per draw: draw, status, projection_plm, projection_alm, projection_alm_shares, explosive_events, rls_missing, shares_nan, gain_bound, max_abs, message |
+| `density_events.csv` | one row per draw: draw, status, projection_plm, projection_alm, projection_alm_shares, explosive_events, rls_missing, shares_nan, gain_bound, projection_level (with level-k types only), max_abs, message |
 | `decomposition.csv` | after `hetlearn.decompose`: scenario, date, variable, component, value_model, value_report, label (with `total` rows) |
 | `decomposition_check.csv` | app 6 only (`run_applications`): scenario, method, additivity_maxerr, recon_maxerr, n_solve, n_backward, runtime_s |
 | `kalman_errors.csv` | `history.mode = 'kalman'` only: date, number of observables, log-likelihood contribution, and the error, prediction and variance of each observable |
@@ -750,8 +829,9 @@ A run without density deletes density files left by an earlier run of the same i
 - beliefs, named like the model parameters: `alpha_<x>`, `beta_<x>` for an AR(1) with constant;
   `alpha_<x>` and `beta_<x>__<u>_l<lag>` for other PLMs (e.g. `beta_pinf__ygap_l1` in
   `v2_var3`);
-- `R_<param>`: the diagonal of the RLS moment matrix;
-- `gain` (and `gain_R` with `gain.rule = 'koz'`);
+- `R_<param>`: the diagonal of the RLS moment matrix (with `beliefs.update = 'kf'` the variances of
+  the coefficients);
+- `gain` (and `gain_R` with `gain.rule = 'koz'`); `gain` is NaN with `'kf'`;
 - for learning variables also `n1`, `n2`, `n1_model`, `zetaRE`, `zetaBR` (fitness), `FE_RE`,
   `FE_BR` (squared one-step errors), `fRE`, `fBR` (one-step forecasts).
 
@@ -773,9 +853,10 @@ Event types (`events.csv`; column `stage` = `history`, `inversion`, `kalman` or 
 | `projection_plm` | `'plm_alm'`: a PLM block's candidate beliefs had a root above 1; that block kept its beliefs (detail names the block and the root) |
 | `projection_alm` | The model with the new beliefs and shares had no stable solution; every belief went back to its value before this quarter's update |
 | `projection_alm_shares` | Still unstable with the old beliefs: last quarter's model shares stayed in force for this quarter |
+| `projection_level` | An economy of a level-k type had no unique stable solution with the new beliefs; every belief, and the forecasts of the levels, went back to their values before this quarter's update (4.6) |
 | `explosive` | A model without leads was simulated by the backward simulator without a stable IRIS solution |
-| `rls_missing` | A value the PLM equation needs is not finite; that equation kept its beliefs. A gap in the database does not cause it: the learners watch model variables, which every history mode fills with model values |
-| `shares_nan` | The discrete choice gave non-finite shares; the previous fitness and shares were kept |
+| `rls_missing` | A value the PLM equation needs is not finite; that equation kept its beliefs. A gap in the database does not cause it: the learners watch model variables, which every history mode fills with model values. With `'kf'` the equation adds no information that quarter, and the beliefs still move back toward the initial ones |
+| `shares_nan` | The discrete choice, or Bayes' rule, gave non-finite shares; the previous fitness and shares were kept |
 | `gain_bound` | The endogenous gain hit a bound of `gain.koz.bounds` |
 
 ### 5.3 `results/eval_<name>/`
@@ -874,10 +955,22 @@ first before parallel ones.
 - **Stored references.** `test_inversion` S3b, `test_gain` G14, `test_re_states` S1,
   `test_re_info` T6b and `test_br_regression` compare with `tests/reference/` and allow 1e-9: the
   number of threads and the processor change results by about 1e-12.
-- `run_tests` runs the 26 suites in `tests/run_tests.m` (480 checks), about 40 minutes in one
-  session that starts with `maxNumCompThreads(1)`. The suites of the further expectation rules are `test_kalman`, `test_ntypes`,
-  `test_transforms`, `test_anchor` and `test_br_regression`. `test_estimation` is the suite of
+- `run_tests` runs the 29 suites in `tests/run_tests.m` (563 checks), about 50
+  minutes in one session that starts with `maxNumCompThreads(1)`. The suites of the further
+  expectation rules are `test_kalman`, `test_ntypes`, `test_learning_rules`, `test_heuristics`,
+  `test_level_types`, `test_transforms`, `test_anchor` and `test_br_regression`. `test_estimation` is the suite of
   section 8; `test_estimation('tools')`, `('toy')`, `('estimate')` and `('packages')` run its parts.
+- Three suites compare rules with independent calculations and with published results, and take the
+  names of their parts in the same way. `test_learning_rules` (`'unit'`, `'toy'`, `'published'`)
+  covers sample autocorrelation and Kalman-filter learning, among them the learning equilibria of
+  Hommes and Zhu (2014) and of Hommes, Mavromatis, Özden and Zhu (2023). `test_heuristics`
+  (`'published'`, `'toy'`, `'types'`, `'bayes'`) covers rules with own past forecasts and learned
+  means, the options of single types, and Bayesian weights; it reproduces the asset market of
+  Anufriev and Hommes (2012), the weights in Assenza et al. (2021) and Table 1 of Evans, Honkapohja,
+  Sargent and Williams (2013). `test_level_types` (`'formulas'`, `'toy'`, `'runs'`, `'uses'`,
+  `'estimate'`, `'options'`) covers level-k agents and results of Evans, Gibbs and McGough (2025). No
+  published number for the Kalman filter can be computed without the authors' files, so the filter is
+  checked against independent filters.
 - A subset: `run_tests({'test_options', 'test_rls', 'test_switching'})`. `test_re_info` alone
   takes about 8 min; `test_re_info('toy')`, `('sw07_model')`, `('sw07_runs')` and
   `('sw07_stages')` run its parts. Its Dynare check reads stored impulse responses
@@ -913,24 +1006,27 @@ first before parallel ones.
 ## 7. Further expectation rules
 
 The options of this section let a scenario replace the two agent types (RE agents and AR(1)
-learners) by a population of forecasting types, set their initial or fixed shares, and transform
-the expectations the model uses. Every option is off by default, and a scenario that sets none of
-them runs the two-type code unchanged (`tests/test_br_regression.m` checks that its results do
-not change, to 1e-9). The website's Further expectation rules page
-(`docs_site/options/further-expectation-rules.md`) has the formulas, the seven scenario files
-with their sources and the results; the technical appendix has the equations. This section gives
-the checks, the stages each option supports and the outputs.
+learners) by a population of forecasting types, set their initial or fixed shares and how the
+shares move, and transform the expectations the model uses. Every option is off by default, and a
+scenario that sets none of them runs the two-type code unchanged (`tests/test_br_regression.m` checks
+that its results do not change, to 1e-9). The website's Further expectation rules page
+(`docs_site/options/further-expectation-rules.md`) has the formulas, the twelve scenario files
+with their sources and the results. The technical appendix covers the learning recursions that work
+with two types and the Kalman history. This section gives the checks, the stages each option
+supports and the outputs.
 
 | Extension | Options |
 |---|---|
-| N agent types | `expectations.types`, kinds `'re'`, `'plm'`, `'rule'`, `'re_mean'` (7.1) |
+| N agent types | `expectations.types`, kinds `'re'`, `'plm'`, `'rule'`, `'re_mean'`, `'level'` (7.1) |
 | Shares over N types | `shares.init`, `shares.fixed` (7.2) |
+| Inertia and scores in the discrete choice | `switching.inertia`, `switching.performance` (7.2) |
+| Bayesian model averaging | `switching.rule = 'bayes'`, `switching.bayes` (7.2) |
 | Forecast transforms | `expectations.transforms`, kinds `'multiplier'`, `'diagnostic'`, `'myopia_anchoring'` (7.3) |
 | Generalized anchor | type kind `'re_mean'`; `hetlearn.anchor_coefficients` (7.5) |
-| Learning rules | mean-only PLM (`beliefs.plm.by_var`); the constant and endogenous gains of 4.4 (7.4) |
+| Learning rules | mean-only PLM (`beliefs.plm.by_var`); the constant and endogenous gains of 4.4; `beliefs.update = 'sac'` and `'kf'` (4.3) (7.4) |
 | Kalman history | `history.mode = 'kalman'`, `history.kalman.init` (7.6) |
 
-The seven scenarios are `scenarios/sw07/br_portfolio/br<NN><x>_<name>.m`. Each is
+The twelve scenarios are `scenarios/sw07/br_portfolio/br<NN><x>_<name>.m`. Each is
 `cfg = a1_learn();` plus the lines of 7.7, so it inherits the project baseline (1.4).
 `run_br_app1('run')` runs them in Application 1 with `a1_re` and `a1_learn`;
 `run_br_portfolio('irf')` and `('rmse')` add their impulse responses and Kalman histories;
@@ -943,17 +1039,29 @@ A struct array, or a cell array of structs, one struct per type:
 | Field | Values | Meaning |
 |---|---|---|
 | `name` | letters and digits, starting with a letter; required; unique | Suffix of the type's forecast `<x>_exp1_<name>` and share `n_<name>_<x>` |
-| `kind` | `'re'`, `'plm'`, `'rule'`, `'re_mean'`; required | The RE forecast (only the type named `RE`); a learned PLM; a fixed linear rule (below); the RE forecast plus a learned mean of its own error (7.5) |
+| `kind` | `'re'`, `'plm'`, `'rule'`, `'re_mean'`, `'level'`; required | The RE forecast (only the type named `RE`); a learned PLM; a linear rule (below); the RE forecast plus a learned mean of its own error (7.5); level-k agents (below) |
 | `rule` | text, or `struct('expr', <text>, 'params', struct(...))` | `'rule'` only, required |
+| `plm` | a shorthand such as `'ar2'`, or a struct with fields of `beliefs.plm` | `'plm'` only: the type's own PLM. A shorthand replaces `beliefs.plm`, a struct is merged over it; its `default` also goes before an inherited `by_var` and `var` |
+| `update` | `'rls'`, `'sac'` (`'plm'` only), `'kf'`, `'fixed'` | The type's own `beliefs.update`: `'plm'`, `'re_mean'`, and rules with the term `mean` |
+| `gain` | struct with fields of `gain`, e.g. `struct('rule', 'decreasing')` | The type's own gain options, merged over `gain`; its `value` also goes before an inherited `by_var` and `koz.gamma0`; the same kinds |
+| `base` | name of a type | `'level'` only, required: the type that is level 0 |
+| `k` | whole number >= 1 | `'level'` only, required: the level |
 
-Everything else comes from the global options, the same for every type of a kind:
+A field that does not belong to the kind is an error (`hetlearn:options:types`). Everything else,
+and `plm`, `update` and `gain` where a type leaves them out, comes from the global options:
 
 | Kind | Takes |
 |---|---|
 | `'re'` | `expectations.re_variant`, `expectations.re_info` |
-| `'plm'` | `beliefs.plm`, `beliefs.info`, `beliefs.update`, `gain` |
-| `'rule'` | `beliefs.info`; a rule has no beliefs |
-| `'re_mean'` | the RE type's variant and information; `beliefs.update` and `gain` for its learned mean |
+| `'plm'` | `beliefs.info`; `beliefs.plm`, `beliefs.update`, `gain` unless it has its own |
+| `'rule'` | `beliefs.info`; with the term `mean` also `beliefs.update` and `gain` unless it has its own |
+| `'re_mean'` | the RE type's variant and information; `beliefs.update` and `gain` for its learned mean, unless it has its own |
+| `'level'` | `expectations.re_info`; it has no beliefs of its own |
+
+A type that learns only a mean reads an inherited `beliefs.update = 'sac'` as `'rls'`: the recursion
+of the mean is the same. With `beliefs.init.method = 'user'`, the entry
+`beliefs.init.values.<x>__<type>` holds for one type and goes before the entry `<x>`; the learned
+mean of a rule reads the former only.
 
 Rules of the population:
 
@@ -970,39 +1078,121 @@ Rules of the population:
   exactly (`test_ntypes` R3, `test_kalman` K6).
 
 Generated file: `models/<name>/generated/<name>_ext_n<hash>.model` (generator version 6; 7 with
-transforms; 8 with `'re_mean'` types).
+transforms; 8 with `'re_mean'` types; 9 with `'level'` types and the rule terms `self{-k}` and
+`mean`).
 
-**Rule syntax.** A rule is a fixed linear expression in these terms (`hetlearn.plm.rule_terms`):
+**Rule syntax.** A rule is a linear expression in these terms (`hetlearn.plm.rule_terms`):
 
 | Term | Meaning |
 |---|---|
 | `x{-k}` | The variable being forecast, k quarters back (k >= 1 under `'lagged'` information). The same rule applies to every learning variable |
 | other transition variables, with lags (`y{-1}`) | As written, with the same lag rule |
+| `self{-k}` | The type's own forecast made k quarters earlier, k >= 1; `self{-1}` gives adaptive expectations |
+| `mean` | The mean of the variable that the type learns with its gain, without a lag; belief series `alpha_<x>__<type>`. With `gain.rule = 'decreasing'` it is the average of the data so far, the initial mean included |
 | numbers, `+ - * / ( )` | As written |
 | named constants | The fields of `params` in `struct('expr', <text>, 'params', struct(...))` |
 
-Rules take no functions. A rule type learns nothing: it has no PLM and no beliefs, and its
-forecast enters fitness like any other type's.
+Rules take no functions. Without the term `mean` a rule type learns nothing: it has no PLM and no
+beliefs. Its forecast enters fitness like any other type's. In the first quarters of a run
+`self{-k}` is the value of the rule in the filtered history, with the initial belief about the mean. Where
+that history has no such value, it is the last value of the variable known at that time.
+
+**Level-k types.** An agent of level k forecasts with the law of motion of the economy in which every
+agent is of level k - 1 (Evans, Gibbs and McGough 2025). Level 0 is another type of the list, named
+in `base`:
+
+```matlab
+cfg.expectations.types = {struct('name', 'RE', 'kind', 're'), ...
+    struct('name', 'L0', 'kind', 'rule', 'rule', 'mean'), ...
+    struct('name', 'L1', 'kind', 'level', 'base', 'L0', 'k', 1), ...
+    struct('name', 'L2', 'kind', 'level', 'base', 'L0', 'k', 2)};
+```
+
+At the end of every quarter, with the new beliefs of level 0, the economy in which all agents are of
+level 0 is solved. Its forecast of x_{t+1} is the rule of level 1. The economy in which all agents
+are of level 1 is solved next, and so on up to the highest level. The coefficients of these forecasts
+are parameters of the model and are in force in the next quarter, like the beliefs they come from.
+For one variable and a level 0 that forecasts the constant a:
+
+    x_t = d + b*E_t x_{t+1} + shock
+    level k forecasts T^k(a),   T(a) = d + b*a
+
+If `abs(b) < 1`, the levels approach the RE forecast. Otherwise they move away from it, from one side
+to the other if b is below -1. Level k takes no account of news about more than k quarters ahead, so
+announcements for the distant future have less effect than under RE. Variables that do not learn keep
+rational expectations in each of these economies.
+
+- Level 0 can be a learned PLM, a rule, the RE type or a `'re_mean'` type, but not another level type
+  or a rule with `self{-k}`. With the RE type as level 0 every level equals RE.
+- A learned PLM as level 0 needs `projection.facility = 'plm_alm'` (`hetlearn:options:unsupported`):
+  otherwise it may become explosive, and every level above would build on it. Beliefs that never
+  change (`'fixed'`) need no facility, but should be stationary themselves.
+- Level types and `expectations.transforms` exclude each other (`hetlearn:options:unsupported`). The
+  model must be linear without log variables.
+- 4.6 says what happens when an economy of a level has no unique stable solution.
+- With a learned AR(1) as level 0 and levels 1 to 3 on it, inflation in the SW07 forecast from the
+  2022Q2 peak falls below zero before it settles; `br01_level_k` therefore uses a learned mean.
 
 ### 7.2 Shares over N types
 
 In each share group with types k = 1..N:
 
     U_k,t = omega*U_k,t-1 - (1 - omega)*FE_k,t
-    n_k,t = exp(chi*U_k,t) / sum_j exp(chi*U_j,t)
+    n_k,t = delta*n_k,t-1 + (1 - delta)*exp(chi*U_k,t) / sum_j exp(chi*U_j,t)
 
-chi is `switching.intensity` (a number >= 0) and omega `switching.memory` (in [0, 1)), as in
-4.5 and the same for every group: the normalized fitness of IJCB eqs. 14-15 over N types. FE_k,t
-is the squared error of type k's forecast as it enters the model (7.3).
+chi is `switching.intensity` (a number >= 0), omega `switching.memory` (in [0, 1)) and delta
+`switching.inertia` (in [0, 1), default 0), as in 4.5 and the same for every group. With delta = 0
+this is the normalized fitness of IJCB eqs. 14-15 over N types. FE_k,t is the squared error of type
+k's forecast as it enters the model (7.3).
 
+- **Inertia:** every quarter only the fraction 1 - delta of the agents reconsiders its type. A small
+  share therefore grows slowly even when the type forecasts well.
+- **Score:** with `switching.performance = 'score'`, -FE_k,t becomes 100/(1 + abs(error)), the points
+  that participants earn in the laboratory experiments (Assenza, Heemeijer, Hommes and Massaro 2021).
+  A group with several variables adds up their scores.
 - `shares.init`: initial shares, summing to 1 per group; `[]` = `shares.init_n2` for the default
-  pair, equal shares otherwise. The initial fitness returns these shares through the logit.
+  pair, equal shares otherwise. The initial fitness returns these shares through the logit. A type
+  with initial share 0 stays out as long as `switching.memory` is above 0: its fitness is minus
+  infinity and its share remains 0.
 - `shares.fixed`: mode `'fixed_shares'`; not together with `shares.fixed_n2`.
 
-With two types, RE first, the engine calls the two-type `hetlearn.switching.discrete_choice`;
-with more it calls `discrete_choice_n` and `init_fitness_n`. A published intensity beta of the
-unnormalized Brock-Hommes form (U = omega*U - FE) corresponds to chi = beta/(1 - omega) here.
-The units must match too: SW07's squared errors are in percent per quarter.
+With two types, RE first, and no inertia the engine calls the two-type
+`hetlearn.switching.discrete_choice`; otherwise it calls `discrete_choice_n`; `init_fitness_n` gives
+the initial fitness.
+
+**Intensity and units.** A published intensity beta of the unnormalized Brock-Hommes form
+(U = omega*U - FE) corresponds to chi = beta/(1 - omega) here. The units must match too: SW07's
+squared errors are in percent per quarter. With squared errors another unit only rescales the
+intensity (4.5). With the score no intensity undoes a change of units, so a published intensity
+belongs to the score and to the unit of its errors. Assenza et al. measure errors in annualized
+percent and use an intensity of 0.4. With squared errors in percent per quarter an intensity of this
+size hardly moves the shares.
+
+**Bayesian model averaging (`switching.rule = 'bayes'`).** The types of a share group are treated as
+statistical models of the group's variables. Their shares are the posterior probabilities of these
+models (Evans, Honkapohja, Sargent and Williams 2013). With l = `switching.bayes.forgetting`:
+
+    w_k,t|t    proportional to  w_k,t|t-1 * p_k(e_k,t)
+    w_k,t+1|t  proportional to  (w_k,t|t)^l
+    S_k,t+1 = l*(S_k,t + e_k,t*e_k,t'),   m_{t+1} = l*(m_t + 1)
+
+w_k,t+1|t is the share of type k in the next quarter, and e_k,t the vector of its forecast errors. p_k
+is the density of a Student t distribution with m_t degrees of freedom and scale matrix S_k,t/m_t,
+which the type's own past errors determine.
+
+- Start: the weights are `shares.init` (or `shares.init_n2`), m is `switching.bayes.prior_obs`, and
+  S is m times the covariance matrix of the errors of RE forecasts, the same for every type. If that
+  matrix is singular the run stops (`hetlearn:switching:bayesStart`); `shares.structure =
+  'per_variable'` gives every variable its own weights and avoids this.
+- `forgetting = 1` is Bayes' rule. In a long sample the weight of the best type then goes to one and
+  stays there. When forecasts feed back strongly into outcomes, the winner can depend on the path.
+  Below 1, an error that is j quarters old counts with weight l^j, and the weights keep moving
+  (dynamic model averaging, Raftery, Kárný and Ettler 2010).
+- With information up to t-1 the forecasts look two quarters ahead, so consecutive errors overlap and
+  the product of the densities is not an exact likelihood.
+- The weights enter the model with `expectations.mode = 'switching'` only. Any types can be averaged,
+  e.g. AR(1) and AR(2) learners side by side (field `plm`).
+- `U_<type>` holds the log weights.
 
 ### 7.3 Forecast transforms: `expectations.transforms`
 
@@ -1028,18 +1218,22 @@ forecast before the transforms. The kinds, their values and the fields `types`, 
 
 ### 7.4 Learning rules
 
-Learning types update with `beliefs.update` (`'rls'` or `'fixed'`, 4.3) and the gain rules of
-4.4. Two of the seven rules change only these options: a mean-only PLM,
+Learning types update with `beliefs.update` (`'rls'`, `'sac'`, `'kf'` or `'fixed'`, 4.3) and the
+gain rules of 4.4. Four of the twelve rules change only the PLM and these options: a mean-only PLM,
 `beliefs.plm.by_var.pinf = struct('regressors', {{}}, 'constant', true)`, whose forecast is the
-learned mean (adaptive expectations by exponential smoothing, variant 24), and a constant gain of
-0.018 in place of the endogenous gain (variant 26).
+learned mean (adaptive expectations by exponential smoothing, variant 24); a constant gain of
+0.018 in place of the endogenous gain (variant 26); sample autocorrelation learning,
+`beliefs.update = 'sac'` (variant 20); and an AR(2) PLM updated with the Kalman filter,
+`beliefs.plm.default = 'ar2'` and `beliefs.update = 'kf'` (variant 25). They need no agent types. With
+the fields `plm`, `update` and `gain` of 7.1, learners with different PLMs and recursions can live
+side by side.
 
 ### 7.5 The intercept-only type and the generalized anchor
 
 A `'re_mean'` type forecasts the RE type's forecast plus a learned mean of its own error,
 abar: target `<x>_feRE = x - <x>_exp1_RE{-1}`, a mean-only PLM (`alpha_<x>_feRE__<k>`) updated
-with `beliefs.update` and `gain`. This is intercept-only learning with RE slopes (variant 23).
-The type takes the RE type's variant and information. With abar held at 0 it forecasts exactly
+with `beliefs.update` and `gain`, or the type's own. This is intercept-only learning with RE slopes
+(variant 23). The type takes the RE type's variant and information. With abar held at 0 it forecasts exactly
 as the RE type (`test_anchor` A6).
 
 `hetlearn.anchor_coefficients(m, targets, states, 'lag', j, 'horizon', h, ...)` gives the
@@ -1087,12 +1281,16 @@ T = hetlearn.engine.kalman_history('rmse', res);    % T.table: RMSE by observabl
 
 `res.kalman.ftypes_model_maxdiff` compares each type's forecast with the model's prediction of
 `<x>_exp1_<k>`. It is rounding for a forecast that uses data of one date only: AR(1) and
-mean-only PLMs, `'re_mean'` types, rules such as `x{-1}` or `0`, so each of the seven rules of
-7.7. A forecast that also uses an earlier date (an AR(2) PLM, a rule in `x{-1} - x{-2}`)
-differs, because the model's lagged states are the filter's revised values and the agents' data
-the real-time ones; its RMSE and log likelihood are then not the variant's own.
+mean-only PLMs, `'re_mean'` types, rules such as `x{-1}` or `0`. A forecast that also uses an earlier
+date (an AR(2) PLM, a rule in `x{-1} - x{-2}` or `self{-1}`) differs after quarters without data.
+The filter revises the missing quarter when later data arrive, and the agents keep the value they
+saw. In the SW07 runs this is 2021Q1, the first quarter after 2020Q1-Q3 whose forecast uses them. The
+adaptive rule of `br17_heuristics` remembers its forecast, so its difference fades out over the
+quarters that follow; for the same reason it has a small one in the first quarters of learning, before which
+the rule ran on the RE history. The prediction errors and the log likelihood are those of the model with the
+beliefs and shares of the agents in either case.
 
-### 7.7 The seven rules
+### 7.7 The twelve rules
 
 Each row is a scenario file in `scenarios/sw07/br_portfolio/`: `cfg = a1_learn();` plus the
 lines shown (abbreviated: `T(...)` = `struct(...)`, `FLEX = {'invef', 'pkf', 'rkf', 'cf',
@@ -1101,23 +1299,28 @@ to state with the results.
 
 | Variant | Mechanism (source) | Lines on `a1_learn` | Values and their source | Caveat |
 |---|---|---|---|---|
+| `br01_level_k` | Level-k agents, levels 1 to 3 on a learned mean (Evans, Gibbs and McGough 2025) | five types: `T('name','RE','kind','re')`, `T('name','L0','kind','rule','rule','mean')`, `T('name','L1','kind','level','base','L0','k',1)`, and `L2`, `L3` with `k` 2 and 3 | equal initial shares, proposed; switching and the endogenous gain of the project baseline | the types switch by the discrete choice; the replicator dynamic of the paper is not in the toolbox |
 | `br05b_cd_learn` | Cognitive discounting on the learning set (Gabaix 2020) | `T('kind','multiplier','types','all','value',0.94,'scope','learning','exclude',{FLEX})` | m = 0.94, Meggiorini and Milani (2021), US 1960-2007 | m comes from their model, not from SW07 |
 | `br07_myopia_anchoring` | Myopia and anchoring (Angeletos and Huo 2021) | `T('kind','myopia_anchoring','types','all','value',[0.52 0.434],'scope',{{'pinf@Phillips curve, price setting'}})` | (omega_f, omega_b) = (0.52, 0.43), their Table 1; b = 0.43/0.99 | SW07 keeps its own indexation and habit, so the backward weight comes on top |
 | `br10_diagnostic` | Diagnostic expectations, one-period memory (L'Huillier, Singh and Yoo 2024) | `T('kind','diagnostic','types',{{'RE'}},'value',0.44,'scope','all','exclude',{FLEX})` | theta = 0.44, their estimate in SW07 with Rotemberg pricing | no current-variable terms of L'Huillier, Singh and Yoo; the learners are not diagnostic |
+| `br17_heuristics` | Four heuristics in place of RE agents and learners: adaptive expectations, weak and strong trend following, anchoring and adjustment (Anufriev and Hommes 2012; Assenza, Heemeijer, Hommes and Massaro 2021) | four types of kind `'rule'`: `ADA` `'0.65*x{-1} + 0.35*self{-1}'`, `WTR` `'x{-1} + 0.4*(x{-1} - x{-2})'`, `STR` `'x{-1} + 1.3*(x{-1} - x{-2})'`, `LAA` `'0.5*(mean + x{-1}) + (x{-1} - x{-2})'` with `'gain', T('rule','decreasing')`; `switching.performance = 'score'; switching.intensity = 0.4/(1 - 0.7); switching.memory = 0.7; switching.inertia = 0.9` | Assenza et al.: coefficients, intensity 0.4 on fitness that is not normalized, memory 0.7, inertia 0.9 | no RE agents; errors are in percent per quarter here and annualized in the experiments; strong trend following alone makes the economies of both papers unstable; estimates of the intensity are imprecise (Kukacka and Sacht 2023) |
 | `br19_target_believers` | Target believers (Hommes and Lustenhouwer 2019) | three types, the third `T('name','TB','kind','rule','rule','0')`; `shares.init` a third each | shares 1/3 each, proposed; switching as in the project baseline | the three types nest the baseline pair; Hommes and Lustenhouwer use target believers and naive forecasters |
+| `br20_sample_autocorrelation` | Sample autocorrelation learning (Hommes and Zhu 2014; Hommes, Mavromatis, Özden and Zhu 2023) | `beliefs.update = 'sac'` | the endogenous gain of the project baseline, from 0.05 | there can be several learning equilibria, so the start of learning matters |
 | `br23_intercept_only` | Intercept-only learning (Gáti 2023; Carvalho, Eusepi, Moench and Preston 2023) | `types = {T('name','RE','kind','re'), T('name','IO','kind','re_mean')}` | the endogenous gain of the project baseline, from 0.05 | Gáti's anchoring function is left out, so the paths stay close to RE |
 | `br24_mean_only` | Mean-only learning, adaptive expectations | `beliefs.plm.by_var.pinf = struct('regressors', {{}}, 'constant', true)` | the endogenous gain of the project baseline | none |
+| `br25_kalman_filter` | AR(2) learners who update with the Kalman filter (Slobodyan and Wouters 2012) | `beliefs.plm.default = 'ar2'; beliefs.update = 'kf'` | the defaults of `beliefs.kf`: 0.97, 0.003 and 0.03, from Slobodyan and Wouters | the coefficients are pulled back to the initial beliefs throughout the sample |
 | `br26_experience` | Experience-based learning, aggregate (Malmendier and Nagel 2016; Nagel and Xu 2022) | `gain.rule = 'constant'; gain.value = 0.018` | 0.018 per quarter (Nagel and Xu; Malmendier and Nagel's 0.0175) | no cohorts: a constant gain of 0.018 at Malmendier and Nagel's value |
+| `br27_model_averaging` | Bayesian averaging of the RE and the AR(1) forecast (Evans, Honkapohja, Sargent and Williams 2013) | `switching.rule = 'bayes'; projection.facility = 'plm_alm'` | initial weights one half; no forgetting; 10 quarters for the initial variance, proposed | the weight of the AR(1) forecast goes to one in the history, so the learners alone drive inflation; under the facility `'alm'` their PLM may become explosive and inflation climbs far above the data before it returns |
 
 The two references are `a1_re` (RE(t-1), the RE limit of the baseline) and `a1_learn`. All
-seven variants learn on `{pinf}` as the baseline does, so `a1_re` is the RE reference of each.
+twelve variants learn on `{pinf}` as the baseline does, so `a1_re` is the RE reference of each.
 
 ### 7.8 Which stages take N types and transforms
 
 | Stage | Status |
 |---|---|
 | History, `history.mode = 're_smoother'` | supported |
-| History, `history.mode = 'kalman'` | supported; the seven rules run through it |
+| History, `history.mode = 'kalman'` | supported; the twelve rules run through it |
 | History, `history.mode = 'inversion'` | not supported: `hetlearn:options:unsupported` |
 | Forecast and scenario stage | supported |
 | Density forecasts (`density.enabled`) | supported on the general path (a draw re-runs the forecast stage); the fast path stays two-type. Summarized: `n_model_<k>_<x>` per type and the beliefs of each learning type (`alpha_pinf__BR`, ...) |
@@ -1126,18 +1329,21 @@ seven variants learn on `{pinf}` as the baseline does, so `a1_re` is the RE refe
 | Ramsey policy (`policy.mode = 'ramsey'`) | not supported: `hetlearn:options:unsupported` |
 
 "N types" here means any run on the N-type path: `expectations.types`,
-`expectations.transforms`, `shares.init` or `shares.fixed`. The refusals name the options that
-put the run there.
+`expectations.transforms`, `shares.init`, `shares.fixed`, `switching.inertia`,
+`switching.performance = 'score'` or `switching.rule = 'bayes'`. The refusals name the options that
+put the run there. `beliefs.update = 'sac'` and `'kf'` are not among them: with the two default types
+they work with every stage, Ramsey policy and the inversion included. `hetlearn.estimate` takes all
+of these options (8.3).
 
 ### 7.9 Outputs of N-type runs
 
 | Output | Content |
 |---|---|
-| `res.learning.<x>` | per type k: `n_<k>` (discrete-choice share at the end of t; 0 outside the population), `n_model_<k>` (share in the model in t), `U_<k>` (fitness), `FE_<k>` (squared error), `f_<k>` (forecast as it enters the aggregate), `fb_<k>` (before the transforms, only with transforms); `.types` |
-| `res.learning.<target>__<k>` | belief series of each learning type (`alpha_pinf__BR`, `alpha_pinf_feRE__IO`, `R_...`, `gain`, the gain rule's series) |
+| `res.learning.<x>` | per type k: `n_<k>` (discrete-choice share at the end of t; 0 outside the population), `n_model_<k>` (share in the model in t), `U_<k>` (fitness; the log weights with `'bayes'`), `FE_<k>` (squared error), `f_<k>` (forecast as it enters the aggregate), `fb_<k>` (before the transforms, only with transforms); `.types` |
+| `res.learning.<target>__<k>` | belief series of each learning type (`alpha_pinf__BR`, `alpha_pinf_feRE__IO`, `alpha_pinf__LAA` for the term `mean`, `R_...`, `gain`, the gain rule's series); a level type has none, its coefficients follow from the beliefs of its level 0 |
 | `res.paths.<x>_exp1_<k>` | the type's forecasts over the record dates (as `<x>_exp1_BR` in two-type runs) |
 | `res.meta.types`, `res.meta.model_values` | the resolved types; the transform values (with transforms only) |
-| events | the types of 5.2; the N-type path adds none |
+| events | the types of 5.2; level-k types add `projection_level` |
 
 `learning.csv` carries the same series in long form.
 
@@ -1199,8 +1405,10 @@ One row per parameter: `{name, prior, p1, p2, lower, upper, start}`. The last th
 left out.
 
 - **`name`**: a parameter of the package's parameter function, `std_<shock>`, or the path of a
-  number in `gain`, `switching`, `shares` or `expectations.transforms`, e.g. `'gain.by_var.pinf'`
-  or `'expectations.transforms(1).value'`. The scenario has to hold a number there. Beliefs,
+  number in `gain`, `switching` (with `switching.bayes`), `shares`, `beliefs.kf` or
+  `expectations.transforms`, e.g. `'gain.by_var.pinf'`, `'beliefs.kf.rho'` or
+  `'expectations.transforms(1).value'`. The scenario has to hold a number there. The fields of a
+  single type (7.1) cannot be estimated. Beliefs,
   shares and the other parameters that the toolbox adds to the model file follow from the run and
   cannot be estimated. With `expectations.mode = 'rational'` a learning option has no effect and
   is refused.
@@ -1238,7 +1446,8 @@ usual filter with constant coefficients.
   empty or that quarter. Missing values are allowed in any observable and quarter except that the first and the
   last quarter of the sample need at least one value.
 - **No likelihood.** Values without a unique stable solution, and values at which the projection
-  facility finds no stable law of motion from the first quarter on, have log posterior `-Inf`. The
+  facility finds no stable law of motion from the first quarter on, have log posterior `-Inf`; so do
+  values at which an economy of a level-k type has no stable solution with the initial beliefs. The
   second output argument of `hetlearn.estimation.likelihood` says why.
 - **Jumps.** When the facility acts in a quarter, the beliefs go back one step. Whether it acts
   depends on the parameters, so the likelihood jumps wherever the set of these quarters changes.
@@ -1252,9 +1461,9 @@ usual filter with constant coefficients.
 - **Not supported:** nonlinear models, Ramsey policy, `beliefs.init.method = 'training_ols'`,
   `history.kalman.init = 'smoothed'`, `history.learn = false`.
 
-An evaluation solves the model once per quarter when agents learn.
-`hetlearn.engine.fast_solver` does this without IRIS, to rounding error, for models it can take
-apart; otherwise the output of `hetlearn.estimate` says that IRIS solves every quarter, and the
+An evaluation solves the model once per quarter when agents learn, and once more for every level of
+level-k types. `hetlearn.engine.fast_solver` does this without IRIS, to rounding error, for models it
+can take apart; otherwise the output of `hetlearn.estimate` says that IRIS solves every quarter, and the
 estimation is slower by an order of magnitude. With an estimated forecast transform the solver is
 prepared anew for every parameter vector, which takes longer than with fixed transforms. Whether a
 model has a stable solution is always decided by IRIS.
