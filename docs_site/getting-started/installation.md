@@ -132,7 +132,7 @@ on every push to `main` that changes `docs_site/`, `mkdocs.yml` or the workflow.
 iris_toolbox_learning/
   setup_paths.m              IRIS and project paths (IRIS: step 3)
   run_applications.m         runner for the SW07 applications, model variants and evaluation
-  run_br_app1.m              the seven further expectation rules in Application 1
+  run_br_app1.m              the twelve further expectation rules in Application 1
   run_br_portfolio.m         their impulse responses and Kalman RMSE
   config/master_options.m    project-wide option values (the baseline)
   toolbox/+hetlearn/         the toolbox
