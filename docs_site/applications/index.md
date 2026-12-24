@@ -18,7 +18,7 @@ two smaller models.
 | [4. Ramsey policy](app4-ramsey.md) | What would optimal policy under commitment have done, for four sets of loss weights? | 2.5 min |
 | [5. Density forecasts](app5-density.md) | How uncertain is the forecast when mark-up or demand shocks can hit? | 14 min |
 | [6. History and decompositions](app6-history.md) | What history does the learning model find in the data, and which shocks drove inflation? | 40 s |
-| [7. Further expectation rules](app7-rules.md) | How do seven rules from the bounded-rationality literature change Application 1? | 2 min |
+| [7. Further expectation rules](app7-rules.md) | How do twelve rules from the bounded-rationality literature change Application 1? | 3 min |
 | [8. Estimated expectations](app8-estimation.md) | Which expectations do the data prefer when every parameter is estimated? | 0.5 to 19 hours |
 | [9. A published posterior](app9-published-posterior.md) | Does the estimation reproduce a posterior computed elsewhere? | 15 min |
 
@@ -59,7 +59,7 @@ and the estimations are calls of `hetlearn.estimate` ([Application 8](app8-estim
 | 4 | `sw07/app4_ramsey/` | `app4` | `policy.*` |
 | 5 | `sw07/app5_density/` | `app5` | `density.*` |
 | 6 | `sw07/app6_history/` | `app6` | `history.mode`, `hetlearn.decompose` |
-| 7 | `sw07/br_portfolio/` | `run_br_app1('run')` | `expectations.types`, `.transforms` |
+| 7 | `sw07/br_portfolio/` | `run_br_app1('run')` | `expectations.types`, `.transforms`, `beliefs.update`, `switching.rule` |
 | 8 | `ijcb3/estimation/` | `hetlearn.estimate` | `estimation.*` |
 | 9 | `as07/estimation/` | `hetlearn.estimate` | `estimation.*` |
 
