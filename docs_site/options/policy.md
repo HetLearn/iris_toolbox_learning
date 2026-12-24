@@ -65,8 +65,8 @@ starts at the origin with zero Lagrange multipliers.
 - Ramsey policy needs period-t rational expectations (RE) information,
   `expectations.re_info = 'current'`: with `'lagged'` the run stops with
   `hetlearn:options:unsupported`. The project's Application 4 sets `'current'` for this reason.
-- Ramsey policy is not available with the agent types and transforms of
-  [Further expectation rules](further-expectation-rules.md).
+- Ramsey policy is not available with the options of
+  [Further expectation rules](further-expectation-rules.md#where-the-rules-can-be-used).
 - A package without `spec.policy` cannot run `'ramsey'`, and its runs report no loss.
 
 ## Anchored RE agents and Ramsey policy
