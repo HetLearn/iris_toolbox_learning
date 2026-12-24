@@ -27,8 +27,11 @@ the same. What changes is the forecast, and through the forecast errors, the sha
 1. The model with beliefs \(\phi_{t-1}\) and shares \(n_{t-1}\) is in force; \(x_t\) is
    observed (history) or simulated (forecast).
 2. Each type's squared error on \(x_t\), of the forecast it made in t-1, updates its fitness;
-   the discrete choice gives the shares \(n_t\).
-3. The gain rule gives the gain; recursive least squares updates the beliefs to \(\phi_t\).
+   the discrete choice (or [Bayes' rule](further-expectation-rules.md#bayesian-weights)) gives the shares
+   \(n_t\).
+3. The gain rule gives the gain; recursive least squares, or the
+   [recursion chosen in its place](gains.md#other-ways-to-update-beliefs), updates the beliefs to
+   \(\phi_t\).
 4. The projection facility checks the model with \(\phi_t\) and \(n_t\), which will be in force
    in t+1.
 
