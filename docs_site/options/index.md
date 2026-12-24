@@ -56,8 +56,8 @@ One page per group of options (RE: rational expectations):
 | [RE agents](re-agents.md) | `expectations.re_variant`, `expectations.re_info` |
 | [Timing and information](timing.md) | `beliefs.info`, `expectations.re_info`, `history.re_states`, `history.realtime` |
 | [Perceived laws of motion](plm.md) | `beliefs.plm.default`, `.by_var`, `.derived`, `.var` |
-| [Gains](gains.md) | `gain.rule`, `gain.value`, `gain.by_var`, `gain.koz.*`, `gain.decreasing.t0` |
-| [Initial beliefs](initial-beliefs.md) | `beliefs.init.*`, `beliefs.update`, `history.learn` |
+| [Gains](gains.md), with sample autocorrelation and Kalman-filter learning | `gain.rule`, `gain.value`, `gain.by_var`, `gain.koz.*`, `gain.decreasing.t0`, `beliefs.update`, `beliefs.kf.*` |
+| [Initial beliefs](initial-beliefs.md) | `beliefs.init.*`, `history.learn` |
 | [Shares and switching](switching.md) | `shares.*`, `switching.*` |
 | [Projection facility](projection-facility.md) | `projection.facility` |
 | [History modes](history-modes.md) | `history.mode`, `history.inversion.*`, `history.kalman.init`, `history.learn` |
@@ -66,7 +66,7 @@ One page per group of options (RE: rational expectations):
 | [Density forecasts](densities.md) | `density.*` |
 | [Shock decompositions](decompositions.md) | `hetlearn.decompose` |
 | [Forecast evaluation](evaluation.md) | `hetlearn.evaluate`, `hetlearn.evaluate_tables` |
-| [Further expectation rules](further-expectation-rules.md) | `expectations.types`, `expectations.transforms`, `shares.init`, `shares.fixed` |
+| [Further expectation rules](further-expectation-rules.md) | `expectations.types`, `expectations.transforms`, `shares.init`, `shares.fixed`, `switching.bayes.*` |
 | [Estimation](estimation.md) | `estimation.*`, `param_values`, `hetlearn.estimate` |
 
 !!! note "Defaults and the project baseline"
