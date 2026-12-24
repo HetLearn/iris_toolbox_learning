@@ -64,7 +64,7 @@ function varargout = kalman_history(varargin)
 %   H.predicted under history.re_states = 'filtered'), and the target of a
 %   're_mean' type, <x>_feRE = x - <x>_exp1_RE{-1}, is rebuilt from x_{t|t}
 %   and the RE forecast of t-1 in that data, so it is the error of the RE
-%   forecast the agents used. PLM, rule and re_mean types are then evaluated
+%   forecast the agents used. PLM, rule, re_mean and level types are then evaluated
 %   as in the RE-smoother history, transforms as there. update_learning
 %   takes its N-type path. The forecast stage starts from the filtered state
 %   at the origin, except for what hetlearn.engine.ntypes('seed')
@@ -112,13 +112,14 @@ function varargout = kalman_history(varargin)
 %              rounding for a PLM whose forecast uses data of one date only,
 %              such as AR(1); with N types the max over the 'plm' types),
 %              .ftypes_model_maxdiff (N types only: struct by type name of
-%              the same difference for every 'plm', 'rule' and 're_mean'
-%              type, the type's forecast before the transforms
+%              the same difference for every type but 'RE',
+%              the type's forecast before the transforms
 %              against the model's <x>_exp1_<type>, predicted for a type with
 %              information up to t-1, filtered for period-t information; it
-%              is rounding when the forecast uses data of one date only, and
-%              not otherwise, since the model's lagged states are the filter's
-%              revised values and the agents' data the real-time ones)
+%              is rounding when the forecast uses data of one date only; with
+%              more lags it is not after quarters without data, since the
+%              model's lagged states are the filter's revised values and the
+%              agents' data the real-time ones)
 %
 %   Likelihood only (hetlearn.estimation.likelihood): with ctx.likelihood = G, the
 %   output of 'prepare' for the same model file and data, the recursion is the
@@ -285,7 +286,7 @@ for k = 1:nT
     else
         n1m = n1RE;
     end
-    P = hetlearn.engine.facility('params', sys, S.phi, lv, n1m);
+    P = hetlearn.engine.facility('params', sys, S.phi, lv, n1m, hetlearn.engine.levels('of', S));
     pv = cell2mat(struct2cell(P));
     if ~solved || ~isequal(pv, lastP)
         [m, S, r, e] = hetlearn.engine.facility('solve', ctx, m, S, n1m, t, 'kalman');
@@ -826,7 +827,7 @@ end
 
 
 function [dP, dT] = model_gap(ctx, X, XF, XP, rowOf, kc, dP, dT)
-% |forecast of each 'plm', 'rule' and 're_mean' type before the transforms (X.base) - the
+% |forecast of each type but 'RE' before the transforms (X.base) - the
 % model's <x>_exp1_<type>|, predicted (information up to t-1) or filtered (period t); dP over 'plm' types
 nt = ctx.nt;
 for i = 1:numel(ctx.learnVars)
@@ -834,7 +835,7 @@ for i = 1:numel(ctx.learnVars)
     b = nt.byvar.(x);
     for jj = 1:numel(b.types)
         ty = nt.types(b.types(jj));
-        if ~any(strcmp(ty.kind, {'plm', 'rule', 're_mean'})) || ~isfield(rowOf, b.fvars{jj})
+        if strcmp(ty.kind, 're') || ~isfield(rowOf, b.fvars{jj})
             continue
         end
         r = rowOf.(b.fvars{jj});
@@ -863,17 +864,21 @@ else
     sy = {ctx.sys};
     tag = {''};
 end
-for j = find(~cellfun(@isempty, sy))
-    db = struct();
+sel = find(~cellfun(@isempty, sy));
+db = struct();
+for j = sel
     for v = unique([sy{j}.targets, sy{j}.eq.reg_names])
         db.(v{1}) = Series(pre, X(xrow(rowOf, v{1}), L + (1:numel(pre)))');
     end
+end
+for j = sel
     [p, r] = hetlearn.init.training_ols(sy{j}, db, pre);
     for t = reshape(sy{j}.targets, 1, [])
         S.phi.([t{1} tag{j}]) = p.(t{1});
         S.R.([t{1} tag{j}]) = r.(t{1});
     end
 end
+S = hetlearn.engine.start_beliefs(ctx, S, [], [], db, pre);
 end
 
 
