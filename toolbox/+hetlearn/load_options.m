@@ -67,20 +67,26 @@ function opts = load_options(cfg, master)
 %     hetlearn.extend_model / hetlearn.plm.build_system.
 %
 %   Warnings (hetlearn:options:noEffect): settings that this combination of
-%     options never reads, e.g. shares.fixed_n2 with mode 'switching', and a
-%     learning mode without learning variables. hetlearn.load_model warns the
-%     same way for names in gain.by_var and shares.fixed_n2 that are not
-%     learned variables.
+%     options never reads, e.g. shares.fixed_n2 with mode 'switching' or the
+%     gain of a type that learns with the Kalman filter, and a learning mode
+%     without learning variables. hetlearn.load_model warns the same way for
+%     names in gain.by_var (of all agents or of one type) and shares.fixed_n2
+%     that are not learned variables.
 %
 %   Bounded-rationality extensions (the further expectation rules,
 %   docs/USER_GUIDE.md section 7; every option defaults to off)
 %     expectations.types: a struct array or a cell array of structs,
-%     normalized to a 1xN struct array with the fields name, kind, rule
-%     (missing ones []); unknown fields, names that are not letters and
-%     digits or not unique, an unknown kind ('re' | 'plm' | 'rule' |
-%     're_mean'), a rule on a type that is not a rule type or a rule type
-%     without one, bad rule expressions, a type 'RE' of another kind and an
-%     're' type not named RE are errors (hetlearn:options:types).
+%     normalized to a 1xN struct array with the fields name, kind, rule, plm,
+%     update, gain, base, k (missing ones []); unknown fields, names that are not
+%     letters and digits or not unique, an unknown kind ('re' | 'plm' | 'rule' |
+%     're_mean' | 'level'), a field that does not belong to the kind, a rule type
+%     without a rule, bad rule expressions, a type 'RE' of another kind and an
+%     're' type not named RE are errors (hetlearn:options:types); a type's plm and
+%     gain are checked like beliefs.plm and gain. A 'level' type needs the name of
+%     its level 0 (base) and a whole number k >= 1; level 0 is a type of another
+%     kind, without self{-k} terms, and a learned PLM only if it stays stationary
+%     (projection.facility = 'plm_alm', or update 'fixed'); level types and
+%     expectations.transforms exclude each other.
 %     expectations.transforms: normalized the same way (fields kind, types,
 %     scope, exclude, value; types [] = 'all', scope [] = 'learning'); kind
 %     ('multiplier' | 'diagnostic' | 'myopia_anchoring'), types (names of
@@ -98,14 +104,14 @@ function opts = load_options(cfg, master)
 %     shares.init or shares.fixed): policy.mode = 'ramsey' and history.mode
 %     = 'inversion'. Density forecasts, hetlearn.evaluate and the Kalman
 %     history take N types; hetlearn.decompose refuses Kalman results.
-%     Options that are no longer supported (switching.inertia, .costs, .fitness,
-%     intensity 'model:<rule>', beliefs.update 'sac' | 'kf', beliefs.kf,
-%     gain.decreasing.n0 (the offset is gain.decreasing.t0), the type kind 'level' and
-%     the type fields variant, info, plm, update, gain, base, k, variables,
-%     cost, the transform kinds 'partial_adjustment' and 'wedge' and the
-%     fields profile and factor) raise hetlearn:options:removed; in a
-%     merged tree saved by an earlier version they are dropped when they hold
-%     their old default (off) values, so saved res.cfg trees still load.
+%     Options that are no longer supported (switching.costs, .fitness,
+%     intensity 'model:<rule>', beliefs.kf.gamma and .s2,
+%     gain.decreasing.n0 (the offset is gain.decreasing.t0), the type fields
+%     variant, info, variables and cost, the transform kinds 'partial_adjustment'
+%     and 'wedge' and the fields profile and factor) raise
+%     hetlearn:options:removed; in a merged tree saved by an earlier version they
+%     are dropped when they hold their old default (off) values, so saved
+%     res.cfg trees still load.
 %
 %   See also hetlearn.defaults.
 
@@ -151,11 +157,11 @@ end
 
 
 function drop = removed_br_option(full, val)
-% Bounded-rationality options that are no longer supported (only the machinery of the seven further
+% Bounded-rationality options that are no longer supported (only the machinery of the twelve further
 % expectation rules stays). A merged tree saved by an earlier version (res.cfg) holds them at their
 % old defaults: those are dropped (drop = true). Any other value is an error naming the option.
-old = struct('switching_inertia', 0, 'switching_costs', [], 'switching_fitness', 'normalized', ...
-    'beliefs_kf', struct('gamma', [], 's2', 're_moments'), 'gain_decreasing_n0', 1);
+old = struct('switching_costs', [], 'switching_fitness', 'normalized', ...
+    'beliefs_kf_gamma', [], 'beliefs_kf_s2', 're_moments', 'gain_decreasing_n0', 1);
 key = strrep(full, '.', '_');
 drop = false;
 if ~isfield(old, key)
@@ -165,10 +171,10 @@ if isequal(val, old.(key))
     drop = true;
     return
 end
-error('hetlearn:options:removed', ['Option "%s" is no longer supported: ' ...
-    'switching has no inertia, costs or unnormalized fitness, ' ...
-    'beliefs.update is ''rls'' or ''fixed'', and the decreasing gain takes gain.decreasing.t0 ' ...
-    '(gain 1/(t0 + t)), not n0.'], full);
+error('hetlearn:options:removed', ['Option "%s" is no longer supported. Switching has no costs. Fitness that adds up ' ...
+    'past errors, U = memory*U - error^2, with an intensity beta gives the same shares as switching.intensity = ' ...
+    'beta/(1 - switching.memory). The Kalman filter (beliefs.update = ''kf'') takes beliefs.kf.rho, .sigma_v, .sigma_0 ' ...
+    'and .errors. The decreasing gain takes gain.decreasing.t0, with the gain 1/(t0 + k + 1) in the k-th update.'], full);
 end
 
 
@@ -285,6 +291,7 @@ end
 o.expectations.variables = v;
 o.beliefs.update = tochar(o.beliefs.update, 'beliefs.update');
 o.beliefs.info = tochar(o.beliefs.info, 'beliefs.info');
+o.beliefs.kf.errors = tochar(o.beliefs.kf.errors, 'beliefs.kf.errors');
 if ischar(o.beliefs.plm.default) || isstring(o.beliefs.plm.default)
     o.beliefs.plm.default = char(o.beliefs.plm.default);
 end
@@ -330,6 +337,7 @@ if isfield(o.report, 'variables')
     o.report.variables = tocell(o.report.variables, 'report.variables');
 end
 % bounded-rationality extensions (the further expectation rules)
+o.switching.performance = tochar(o.switching.performance, 'switching.performance');
 if isstring(o.switching.intensity) && isscalar(o.switching.intensity)
     o.switching.intensity = char(o.switching.intensity);
 end
@@ -341,16 +349,14 @@ end
 
 % -------------------------------------------------------------------------
 function T = normalise_types(T)
-% expectations.types: -> 1xN struct array with the fields name, kind, rule. The fields that are no
-% longer supported are dropped when empty (a merged tree saved by an earlier version has them at []),
-% an error otherwise.
-F = {'name', 'kind', 'rule'};
-OLD = {'variant', 'info', 'plm', 'update', 'gain', 'base', 'k', 'variables', 'cost'};
-T = drop_removed_fields(T, OLD, 'expectations.types', ...
-    'kind ''level'' and the per-type fields variant, info, plm, update, gain, base, k, variables and cost');
+% expectations.types: -> 1xN struct array with the fields F. The fields that are no longer supported
+% are dropped when empty (a merged tree saved by an earlier version has them at []), an error otherwise.
+F = {'name', 'kind', 'rule', 'plm', 'update', 'gain', 'base', 'k'};
+OLD = {'variant', 'info', 'variables', 'cost'};
+T = drop_removed_fields(T, OLD, 'expectations.types', 'the per-type fields variant, info, variables and cost');
 T = struct_list(T, F, 'expectations.types', 'hetlearn:options:types');
 for i = 1:numel(T)
-    for f = {'name', 'kind', 'rule'}
+    for f = {'name', 'kind', 'rule', 'plm', 'update', 'base'}
         if isstring(T(i).(f{1})) && isscalar(T(i).(f{1}))
             T(i).(f{1}) = char(T(i).(f{1}));
         end
@@ -563,44 +569,13 @@ if strcmp(o.expectations.re_info, 'lagged')
             'derived or tested (DESIGN 19). Use policy.mode = ''rule'' or re_info = ''current''.']);
     end
 end
-if any(strcmp(o.beliefs.update, {'sac', 'kf'}))
-    error('hetlearn:options:removed', ['beliefs.update = ''%s'' is not supported; ' ...
-        'use ''rls'' or ''fixed''.'], o.beliefs.update);
-end
-enum(o.beliefs.update, {'rls', 'fixed'}, 'beliefs.update');
+enum(o.beliefs.update, {'rls', 'sac', 'kf', 'fixed'}, 'beliefs.update');
+num(o.beliefs.kf.rho, @(x) x >= 0 && x <= 1, 'beliefs.kf.rho', 'in [0, 1]');
+num(o.beliefs.kf.sigma_v, @(x) x >= 0 && isfinite(x), 'beliefs.kf.sigma_v', '>= 0');
+num(o.beliefs.kf.sigma_0, @(x) x > 0 && isfinite(x), 'beliefs.kf.sigma_0', '> 0');
+enum(o.beliefs.kf.errors, {'joint', 'separate'}, 'beliefs.kf.errors');
 enum(o.beliefs.info, {'lagged', 'current'}, 'beliefs.info');
-d = o.beliefs.plm.default;
-if ~ischar(d)
-    error('hetlearn:options:type', 'Option "beliefs.plm.default" must be a shorthand string.');
-end
-enum(d, {'ar1', 'ar2', 'ar1_noconst', 'var1'}, 'beliefs.plm.default');
-if ~isstruct(o.beliefs.plm.by_var)
-    error('hetlearn:options:type', 'Option "beliefs.plm.by_var" must be a struct.');
-end
-dv = o.beliefs.plm.derived;
-if ~isstruct(dv) || ~isscalar(dv)
-    error('hetlearn:options:type', 'Option "beliefs.plm.derived" must be a struct of strings.');
-end
-df = fieldnames(dv);
-for i = 1:numel(df)
-    if ~(ischar(dv.(df{i})) && isrow(dv.(df{i})) && ~isempty(strtrim(dv.(df{i}))))
-        error('hetlearn:options:type', ...
-            'Option "beliefs.plm.derived.%s" must be a non-empty string (a linear expression).', df{i});
-    end
-end
-pv = o.beliefs.plm.var;
-if ~(iscellstr(pv.variables) || (ischar(pv.variables) && strcmpi(pv.variables, 'learning')))
-    error('hetlearn:options:type', ...
-        'Option "beliefs.plm.var.variables" must be a cellstr or ''learning''.');
-end
-num(pv.lags, @(x) x >= 1 && x == round(x), 'beliefs.plm.var.lags', 'a positive integer');
-if ~((islogical(pv.constant) || isnumeric(pv.constant)) && isscalar(pv.constant))
-    error('hetlearn:options:type', 'Option "beliefs.plm.var.constant" must be true or false.');
-end
-if strcmp(d, 'var1') && ~isempty(pv.variables)
-    error('hetlearn:options:value', ['Options "beliefs.plm.default" = ''var1'' and ' ...
-        '"beliefs.plm.var.variables" are both set; use one of them.']);
-end
+validate_plm(o.beliefs.plm);
 enum(o.beliefs.init.method, {'re_moments', 'equilibrium', 'training_ols', 'presample', 'user'}, 'beliefs.init.method');
 if strcmp(o.beliefs.init.method, 'training_ols') && isempty(o.beliefs.init.training_range)
     error('hetlearn:options:missing', ...
@@ -655,6 +630,10 @@ if ischar(o.switching.intensity)
 end
 num(o.switching.intensity, @(x) x >= 0, 'switching.intensity', '>= 0');
 num(o.switching.memory, @(x) x >= 0 && x < 1, 'switching.memory', 'in [0, 1)');
+num(o.switching.inertia, @(x) x >= 0 && x < 1, 'switching.inertia', 'in [0, 1)');
+enum(o.switching.performance, {'squared_error', 'score'}, 'switching.performance');
+num(o.switching.bayes.forgetting, @(x) x > 0 && x <= 1, 'switching.bayes.forgetting', 'in (0, 1]');
+num(o.switching.bayes.prior_obs, @(x) x > 0 && isfinite(x), 'switching.bayes.prior_obs', '> 0');
 enum(o.projection.facility, {'plm_alm', 'alm', 'none'}, 'projection.facility');
 if ~(islogical(o.history.learn) || isnumeric(o.history.learn)) || ~isscalar(o.history.learn)
     error('hetlearn:options:type', 'Option "history.learn" must be true or false.');
@@ -707,6 +686,44 @@ end
 
 
 % -------------------------------------------------------------------------
+function validate_plm(p)
+% beliefs.plm, also as one agent type uses it (check_type_plm)
+d = p.default;
+if ~ischar(d)
+    error('hetlearn:options:type', 'Option "beliefs.plm.default" must be a shorthand string.');
+end
+enum(d, {'ar1', 'ar2', 'ar1_noconst', 'var1'}, 'beliefs.plm.default');
+if ~isstruct(p.by_var)
+    error('hetlearn:options:type', 'Option "beliefs.plm.by_var" must be a struct.');
+end
+dv = p.derived;
+if ~isstruct(dv) || ~isscalar(dv)
+    error('hetlearn:options:type', 'Option "beliefs.plm.derived" must be a struct of strings.');
+end
+df = fieldnames(dv);
+for i = 1:numel(df)
+    if ~(ischar(dv.(df{i})) && isrow(dv.(df{i})) && ~isempty(strtrim(dv.(df{i}))))
+        error('hetlearn:options:type', ...
+            'Option "beliefs.plm.derived.%s" must be a non-empty string (a linear expression).', df{i});
+    end
+end
+pv = p.var;
+if ~(iscellstr(pv.variables) || (ischar(pv.variables) && strcmpi(pv.variables, 'learning')))
+    error('hetlearn:options:type', ...
+        'Option "beliefs.plm.var.variables" must be a cellstr or ''learning''.');
+end
+num(pv.lags, @(x) x >= 1 && x == round(x), 'beliefs.plm.var.lags', 'a positive integer');
+if ~((islogical(pv.constant) || isnumeric(pv.constant)) && isscalar(pv.constant))
+    error('hetlearn:options:type', 'Option "beliefs.plm.var.constant" must be true or false.');
+end
+if strcmp(d, 'var1') && ~isempty(pv.variables)
+    error('hetlearn:options:value', ['Options "beliefs.plm.default" = ''var1'' and ' ...
+        '"beliefs.plm.var.variables" are both set; use one of them.']);
+end
+end
+
+
+% -------------------------------------------------------------------------
 function warn_no_effect(o)
 % settings that the other options leave unread; a 'rational' run reads no learning option at all, so
 % those are not reported there
@@ -732,6 +749,45 @@ if ~strcmp(mode, 'rational')
     end
     if strcmp(o.gain.rule, 'decreasing') && ~isempty(fieldnames(o.gain.by_var))
         c{end+1} = 'gain.by_var is not read by gain.rule = ''decreasing''';
+    end
+    d = hetlearn.defaults();
+    bayes = strcmp(o.switching.rule, 'bayes');
+    if bayes && (o.switching.inertia ~= 0 || ~strcmp(o.switching.performance, 'squared_error'))
+        c{end+1} = 'switching.inertia and switching.performance are not read by switching.rule = ''bayes''';
+    end
+    if ~bayes && ~isequal(o.switching.bayes, d.switching.bayes)
+        c{end+1} = sprintf('switching.bayes is read with switching.rule = ''bayes'' only (it is ''%s'')', o.switching.rule);
+    end
+    T = o.expectations.types;
+    how = {o.beliefs.update};
+    if ~isempty(T)
+        how = [how, {T.update}];
+    end
+    if ~any(strcmp(how, 'kf')) && ~isequal(o.beliefs.kf, d.beliefs.kf)
+        c{end+1} = sprintf('beliefs.kf is read with beliefs.update = ''kf'' only (it is ''%s'')', o.beliefs.update);
+    end
+    for i = 1:numel(T)
+        if isempty(T(i).gain)
+            continue
+        end
+        u = T(i).update;
+        if isempty(u)
+            u = o.beliefs.update;
+        end
+        q = hetlearn.agent_types('gain', o.gain, T(i).gain);
+        if any(strcmp(u, {'kf', 'fixed'}))
+            c{end+1} = sprintf('the gain of type %s is not read by its update ''%s''', T(i).name, char(u)); %#ok<AGROW>
+        elseif strcmp(q.rule, 'decreasing') && any(isfield(T(i).gain, {'value', 'by_var'}))
+            c{end+1} = sprintf('the gain of type %s has the rule ''decreasing'', which does not read value and by_var', ...
+                T(i).name); %#ok<AGROW>
+        end
+    end
+    if ~isempty(T) && isempty(o.shares.init) && o.shares.init_n2 ~= d.shares.init_n2
+        A = hetlearn.agent_types(o);
+        if ~A.default_pair
+            c{end+1} = ['shares.init_n2 is read for the two types RE and BR only; other types start with equal shares, or ' ...
+                'with those of shares.init'];
+        end
     end
 end
 if strcmp(o.shocks.source, 'none') && ~(isempty(o.shocks.range) && isempty(o.shocks.exclude))
@@ -763,7 +819,8 @@ if ~isempty(o.expectations.transforms)
     c{end+1} = 'forecast transforms (expectations.transforms)';
 end
 if isempty(c)
-    c{end+1} = 'shares.init or shares.fixed, which take the N-type engine path';
+    c{end+1} = ['shares.init, shares.fixed, switching.inertia, switching.performance = ''score'' or ' ...
+        'switching.rule = ''bayes'', which take the N-type engine path'];
 end
 what = strjoin(c, ' and ');
 if strcmp(o.policy.mode, 'ramsey')
@@ -780,13 +837,17 @@ end
 % -------------------------------------------------------------------------
 function validate_types(o)
 % expectations.types; model-dependent checks (forward-looking variables, mode semantics) are left to
-% the engine. Every type inherits its information set, PLM, update and gain from the global options
+% the engine. Every type takes its information set from the global options, and its PLM, update and
+% gain unless it has its own
 T = o.expectations.types;
 if isempty(T)
     return
 end
 ID = 'hetlearn:options:types';
-kinds = {'re', 'plm', 'rule', 're_mean'};
+kinds = {'re', 'plm', 'rule', 're_mean', 'level'};
+applies = struct('re', {{}}, 'plm', {{'plm', 'update', 'gain'}}, 'rule', {{'rule', 'update', 'gain'}}, ...
+    're_mean', {{'update', 'gain'}}, 'level', {{'base', 'k'}});
+optional = {'rule', 'plm', 'update', 'gain', 'base', 'k'};
 names = cell(1, numel(T));
 for i = 1:numel(T)
     t = T(i);
@@ -802,10 +863,6 @@ end
 for i = 1:numel(T)
     t = T(i);
     p = sprintf('expectations.types(%d) (''%s'')', i, t.name);
-    if ischar(t.kind) && strcmp(t.kind, 'level')
-        error('hetlearn:options:removed', ['Option "%s.kind" = ''level'' is not supported: ' ...
-            'the toolbox has no level-k types.'], p);
-    end
     if ~(ischar(t.kind) && any(strcmp(t.kind, kinds)))
         error(ID, 'Option "%s.kind" must be one of: %s.', p, strjoin(kinds, ', '));
     end
@@ -817,11 +874,133 @@ for i = 1:numel(T)
         error(ID, ['Option "%s": kind ''re'' is the RE type, named RE; a second RE type is ' ...
             'not supported.'], p);
     end
+    given = optional(cellfun(@(f) ~isempty(t.(f)), optional));
+    bad = setdiff(given, applies.(t.kind));
+    if ~isempty(bad)
+        error(ID, 'Option "%s": field(s) %s do not apply to kind ''%s''.', p, strjoin(bad, ', '), t.kind);
+    end
     if strcmp(t.kind, 'rule')
         check_rule(t.rule, [p '.rule'], ID);
-    elseif ~isempty(t.rule)
-        error(ID, 'Option "%s": field rule applies to kind ''rule'' only.', p);
+        if ~uses_mean(t.rule) && ~(isempty(t.update) && isempty(t.gain))
+            error(ID, 'Option "%s": update and gain are those of the term mean, which the rule does not have.', p);
+        end
     end
+    if strcmp(t.kind, 'level')
+        check_level(o, T, t, p, ID);
+    end
+    if ~isempty(t.update)
+        ups = {'rls', 'kf', 'fixed'};
+        if strcmp(t.kind, 'plm')
+            ups = {'rls', 'sac', 'kf', 'fixed'};
+        end
+        if ~(ischar(t.update) && any(strcmp(t.update, ups)))
+            error(ID, 'Option "%s.update" must be one of: %s.', p, strjoin(ups, ', '));
+        end
+    end
+    if ~isempty(t.plm)
+        check_type_plm(o, t.plm, [p '.plm'], ID);
+    end
+    if ~isempty(t.gain)
+        check_type_gain(o, t.gain, [p '.gain'], ID);
+    end
+end
+end
+
+
+function check_level(o, T, t, p, ID)
+% a level-k type: its level 0 and its level
+if ~(isnumeric(t.k) && isscalar(t.k) && isreal(t.k) && isfinite(t.k) && t.k >= 1 && t.k == round(t.k))
+    error(ID, 'Option "%s.k" must be the level, a whole number of 1 or more.', p);
+end
+j = find(strcmp({T.name}, t.base), 1);
+if ~ischar(t.base) || isempty(t.base) || isempty(j) && ~strcmp(t.base, 'RE')
+    error(ID, 'Option "%s.base" must be the name of the agent type that is level 0.', p);
+end
+if ~isempty(o.expectations.transforms)
+    error('hetlearn:options:unsupported', ['Option "%s": level-k types with expectations.transforms are not supported (a ' ...
+        'level-k agent would have to know the transform of the level below).'], p);
+end
+if isempty(j)
+    return
+end
+b = T(j);
+switch char(b.kind)
+    case 'level'
+        error(ID, ['Option "%s.base": %s is itself a level-k type. Every level counts from level 0, a type of another ' ...
+            'kind.'], p, b.name);
+    case 'rule'
+        if uses_term(b.rule, 'self')
+            error(ID, ['Option "%s.base": the rule of %s uses its own earlier forecasts (self), which level 0 cannot. ' ...
+                'Adaptive expectations about a level are the rule ''mean'' with a constant gain.'], p, b.name);
+        end
+    case 'plm'
+        u = b.update;
+        if isempty(u)
+            u = o.beliefs.update;
+        end
+        if ~(strcmp(u, 'fixed') || strcmp(o.projection.facility, 'plm_alm'))
+            error('hetlearn:options:unsupported', ['Option "%s.base": %s learns its PLM (update ''%s''), and ' ...
+                'projection.facility = ''%s'' lets the PLM become explosive; every level above would build on an explosive ' ...
+                'forecast. Set projection.facility = ''plm_alm'', or the update of %s to ''fixed''.'], p, b.name, char(u), ...
+                o.projection.facility, b.name);
+        end
+end
+end
+
+
+function tf = uses_mean(r)
+% true if the rule has the term mean (hetlearn.plm.rule_terms)
+tf = uses_term(r, 'mean');
+end
+
+
+function tf = uses_term(r, name)
+if isstruct(r)
+    r = r.expr;
+end
+tf = ~isempty(regexp(char(r), ['(?<!\w)' name '(?!\w)'], 'once'));
+end
+
+
+function check_type_plm(o, p, name, id)
+% a type's own PLM: a shorthand, or fields of beliefs.plm. What the type then uses is checked as beliefs.plm
+short = {'ar1', 'ar2', 'ar1_noconst', 'var1'};
+if ischar(p)
+    if ~any(strcmp(p, short))
+        error(id, 'Option "%s" = ''%s'' is not one of: %s.', name, p, strjoin(short, ', '));
+    end
+    return
+end
+if ~(isstruct(p) && isscalar(p))
+    error(id, 'Option "%s" must be one of: %s, or a struct with fields of beliefs.plm.', name, strjoin(short, ', '));
+end
+try
+    merge(o.beliefs.plm, p, '.beliefs.plm');              % fields that beliefs.plm does not have
+    validate_plm(hetlearn.agent_types('plm', o.beliefs.plm, p));
+catch err
+    error(id, 'Option "%s": %s', name, err.message);
+end
+end
+
+
+function check_type_gain(o, g, name, id)
+% a type's own gain options, merged over gain and checked as gain
+if ~(isstruct(g) && isscalar(g))
+    error(id, 'Option "%s" must be a struct with fields of gain, or [].', name);
+end
+try
+    q = merge(o.gain, g, '.gain');
+    q.rule = tochar(q.rule, 'gain.rule');
+    q.koz.structure = tochar(q.koz.structure, 'gain.koz.structure');
+    q.koz.error = tochar(q.koz.error, 'gain.koz.error');
+    q.koz.master = tocell(q.koz.master, 'gain.koz.master');
+    fn(q.rule, 'gain');
+    num(q.value, @(x) x > 0 && x <= 1, 'gain.value', 'in (0, 1]');
+    ot = o;
+    ot.gain = hetlearn.agent_types('gain', o.gain, g);    % as the type uses it
+    validate_gain(ot);
+catch err
+    error(id, 'Option "%s": %s', name, err.message);
 end
 end
 
@@ -852,7 +1031,7 @@ if isstring(e) && isscalar(e)
 end
 if ~(ischar(e) && ~isempty(strtrim(e)) && ~isempty(regexp(e, '^[\w\s\.\+\-\*/\(\)\{\},]+$', 'once')))
     error(id, ['Option "%s" must hold the rule expression (names, numbers, + - * / ( ) and lags x{-k}), ' ...
-        'e.g. ''0'' or ''0.5*x{-1}'', or struct(''expr'', ..., ''params'', ...).'], name);
+        'e.g. ''0'' or ''0.65*x{-1} + 0.35*self{-1}'', or struct(''expr'', ..., ''params'', ...).'], name);
 end
 end
 
