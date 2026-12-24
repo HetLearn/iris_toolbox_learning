@@ -955,7 +955,7 @@ first before parallel ones.
 - **Stored references.** `test_inversion` S3b, `test_gain` G14, `test_re_states` S1,
   `test_re_info` T6b and `test_br_regression` compare with `tests/reference/` and allow 1e-9: the
   number of threads and the processor change results by about 1e-12.
-- `run_tests` runs the 29 suites in `tests/run_tests.m` (563 checks), about 50
+- `run_tests` runs the 29 suites in `tests/run_tests.m` (563 checks), 35 to 50
   minutes in one session that starts with `maxNumCompThreads(1)`. The suites of the further
   expectation rules are `test_kalman`, `test_ntypes`, `test_learning_rules`, `test_heuristics`,
   `test_level_types`, `test_transforms`, `test_anchor` and `test_br_regression`. `test_estimation` is the suite of
