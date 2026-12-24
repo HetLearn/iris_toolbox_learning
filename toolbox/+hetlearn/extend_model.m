@@ -30,7 +30,12 @@ function meta = extend_model(spec, plm, varargin)
 %     'types'     N agent types (hetlearn.agent_types(...).gen): the N-type
 %                 writer, generator version 6;
 %                 version 8 with an 're_mean' type (the target
-%                 x_feRE = x - x_exp1_RE{-1}). With transforms the RE type's
+%                 x_feRE = x - x_exp1_RE{-1}); version 9 with rule terms
+%                 self{-k} or mean and with 'level' types, whose forecasts are
+%                 lev<type>_x__const + sum_j lev<type>_x__<s_j>*s_j over the
+%                 states of the original model and the lagged variables in the
+%                 forecasts of level 0 (meta.levels; coefficients set by
+%                 hetlearn.engine.levels). With transforms the RE type's
 %                 anchored expression also runs over the states they add
 %                 (anchor_extra: memory states of diagnostic expectations in
 %                 !if blocks, the anchored diagnostic reference x_DEg_RE{-1})
@@ -45,10 +50,9 @@ function meta = extend_model(spec, plm, varargin)
 %                 omega, b) that hetlearn.load_model sets. meta.transforms
 %                 holds the structure, parameter roles and identity values
 %                 (the collapse test runs at them); see tf_setup. Kinds
-%                 'multiplier', 'diagnostic', 'myopia_anchoring' (the
-%                 kinds 'partial_adjustment' and 'wedge', the level types
-%                 and the rule terms self, mean, dn, re1 are not
-%                 supported).
+%                 'multiplier', 'diagnostic', 'myopia_anchoring'. A rule
+%                 with self{-k} goes on from its own forecast before the
+%                 transforms. Not together with level types
 %
 %   Files written (in <folder>/generated/)
 %     <name>_ext_<plmtag>.model       the extended model
@@ -1872,12 +1876,13 @@ allVar = [S.tvars, derNames];
 
 % ---- per type: variables, PLM systems, rules ----------------------------------------
 G = struct('name', {}, 'kind', {}, 'info', {}, 'vars', {}, 'plm', {}, 'rule', {}, ...
-    'sys', {}, 'key', {}, 'rules', {});
+    'sys', {}, 'key', {}, 'rules', {}, 'base', {}, 'k', {});
 p4kinds = false;          % re_mean types: generator version 8
+newTerms = false;         % rules with own past forecasts or a learned mean, level types: generator version 9
 for i = 1:numel(types)
     t = types(i);
     g = struct('name', t.name, 'kind', t.kind, 'info', char(t.info), ...
-        'vars', {fwd}, 'plm', t.plm, 'rule', t.rule, 'sys', [], 'key', '', 'rules', struct());
+        'vars', {fwd}, 'plm', t.plm, 'rule', t.rule, 'sys', [], 'key', '', 'rules', struct(), 'base', '', 'k', 0);
     switch t.kind
         case 're'            % anchored or model-consistent: the re_anchored switch of the file
             g.key = sprintf('%s:re::%s:%s', t.name, g.info, strjoin(g.vars, ','));
@@ -1890,9 +1895,19 @@ for i = 1:numel(types)
             if ~any(strcmp(g.info, {'current', 'lagged'}))
                 error('hetlearn:extend_model:types', 'Type %s: info ''%s'' not resolved.', t.name, g.info);
             end
+            meanVars = {};
             for j = 1:numel(g.vars)
                 x = g.vars{j};
-                g.rules.(x) = hetlearn.plm.rule_terms(t.rule, x, t.name, g.info, S.tvars);
+                R = hetlearn.plm.rule_terms(t.rule, x, t.name, g.info, S.tvars);
+                g.rules.(x) = R;
+                if ~isempty(R.mean_param)
+                    meanVars{end+1} = x; %#ok<AGROW>
+                end
+                newTerms = newTerms || R.self_maxlag > 0 || ~isempty(R.mean_param);
+            end
+            if ~isempty(meanVars)
+                g.plm = mean_only(meanVars);
+                g.sys = hetlearn.plm.build_system(g.plm, meanVars, allVar, 'lagged', t.name);
             end
             pn = {};
             if isstruct(t.rule) && isfield(t.rule, 'params') && isstruct(t.rule.params)
@@ -1908,15 +1923,21 @@ for i = 1:numel(types)
             % RE forecast plus a learned mean of its error (the intercept-only type): x_exp1_<k> = x_exp1_RE +
             % alpha_<x>_feRE__<k>, the mean-only PLM of the generated target x_feRE = x - x_exp1_RE{-1}
             zv = strcat(g.vars, '_feRE');
-            bv = struct();
-            for j = 1:numel(zv)
-                bv.(zv{j}) = struct('regressors', {{}}, 'constant', true);
-            end
-            g.plm = struct('default', 'ar1', 'by_var', bv, 'derived', struct(), ...
-                'var', struct('variables', {{}}, 'lags', 1, 'constant', true));
+            g.plm = mean_only(zv);
             g.sys = hetlearn.plm.build_system(g.plm, zv, [allVar, zv], 'lagged', t.name);
             g.key = sprintf('%s:re_mean:%s', t.name, strjoin(g.vars, ','));
             p4kinds = true;
+        case 'level'
+            % level k on the type base: x_exp1_<k> is linear in the states of the level economies (level_states), with
+            % coefficients that hetlearn.engine.levels computes from the beliefs of level 0
+            g.base = char(t.base);
+            g.k = double(t.k);
+            if ~any(strcmp(g.info, {'current', 'lagged'})) || ~any(strcmp({types.name}, g.base)) || ~(g.k >= 1)
+                error('hetlearn:extend_model:types', 'Type %s (level): info ''%s'', base ''%s'', k %g not resolved.', ...
+                    t.name, g.info, g.base, g.k);
+            end
+            g.key = sprintf('%s:level:%s:%s:%s:%d', t.name, g.info, strjoin(g.vars, ','), g.base, g.k);
+            newTerms = true;
         otherwise
             error('hetlearn:extend_model:types', 'Type %s: kind ''%s'' is not known.', t.name, t.kind);
     end
@@ -1924,6 +1945,9 @@ for i = 1:numel(types)
 end
 if p4kinds
     GENERATOR_VERSION = 8;
+end
+if newTerms
+    GENERATOR_VERSION = 9;
 end
 byx = struct();
 for i = 1:numel(fwd)
@@ -2088,6 +2112,21 @@ if anchor.ok
         end
     end
 end
+% level types: their forecasts over the states of the level economies, coefficients 0 at the RE limit
+anchor.lev = struct();
+for j = find(strcmp({G.kind}, 'level'))
+    if ~anchor.ok
+        error('hetlearn:extend_model:types', ['Type %s: level-k types need a linear model whose IRIS state names are ' ...
+            'plain (no log variables); %s does not qualify.'], G(j).name, spec.model_file);
+    end
+    L = struct('base', G(j).base, 'k', G(j).k, 'info', G(j).info, 'names', struct());
+    L.states = level_states(anchor.states, G(strcmp({G.name}, G(j).base)));
+    for v = G(j).vars
+        L.names.(v{1}) = regexprep(hetlearn.plm.anchor_names([G(j).name '_' v{1}], L.states), '^are_', 'lev');
+        extra.(['lev' G(j).name '_' v{1}]) = L.names.(v{1});
+    end
+    anchor.lev.(G(j).name) = L;
+end
 an = [struct2cell(anchor.params); struct2cell(extra)];
 an = [an{:}];
 if isempty(an)
@@ -2177,6 +2216,9 @@ meta.anchor_xstates = anchor.xstates; % by variable: states of the RE type's anc
 meta.anchor_xconds = anchor.xconds;   % their !if conditions ('' = always written)
 meta.anchor_deg = anchor.deg;         % by variable: parameters of the anchored diagnostic reference x_DEg_RE
 meta.anchor_extra = extra;            % parameter lists beyond anchor_params (0 at the RE limit)
+if ~isempty(fieldnames(anchor.lev))
+    meta.levels = anchor.lev;         % by level type: .base, .k, .info, .states, .names.<x> (constant, then states)
+end
 if TF.has
     meta.transforms = TF.meta;        % forecast transforms: structure, parameter roles, identity values
 end
@@ -2189,6 +2231,45 @@ if B.validate
     meta.validated = true;
 end
 save(metaFile, 'meta');
+end
+
+
+function st = level_states(st, g)
+% States of the economies in which every agent forecasts like type g (level 0) or like a level built on it: those
+% of the original model (st) and the lagged variables that g's forecasts use. A forecast with information up to
+% t-1 has all those of one with period-t information.
+for x = g.vars
+    switch g.kind
+        case 'plm'
+            txt = hetlearn.plm.forecast_expr(g.sys, x{1}, 'lagged');
+        case 'rule'
+            txt = g.rules.(x{1}).text;
+        otherwise
+            continue                      % RE forecasts: the original states
+    end
+    tk = regexp(txt, '([A-Za-z]\w*)\{-(\d+)\}', 'tokens');
+    for q = 1:numel(tk)
+        for lag = 0:str2double(tk{q}{2}) - 1      % v{-3} makes v, v{-1} and v{-2} states
+            s = tk{q}{1};
+            if lag > 0
+                s = sprintf('%s{-%d}', s, lag);
+            end
+            if ~any(strcmp(st, s))
+                st{end+1} = s; %#ok<AGROW>
+            end
+        end
+    end
+end
+end
+
+
+function p = mean_only(vars)
+% a PLM with a constant only for every variable in vars (a learned mean)
+bv = struct();
+for j = 1:numel(vars)
+    bv.(vars{j}) = struct('regressors', {{}}, 'constant', true);
+end
+p = struct('default', 'ar1', 'by_var', bv, 'derived', struct(), 'var', struct('variables', {{}}, 'lags', 1, 'constant', true));
 end
 
 
@@ -2279,6 +2360,10 @@ for j = 1:numel(G)
                 e.target, e.param_names{1}); %#ok<AGROW>
             continue
         end
+        if strcmp(G(j).kind, 'rule')
+            L{end+1} = sprintf('    "Mean belief of type %s about %s" %s', G(j).name, e.target, e.param_names{1}); %#ok<AGROW>
+            continue
+        end
         kind = 'PLM';
         if e.isAux
             kind = 'Auxiliary PLM';
@@ -2333,6 +2418,21 @@ if anchor.ok
         end
     end
 end
+for j = find(strcmp({G.kind}, 'level'))
+    lv = anchor.lev.(G(j).name);
+    when = '';
+    if strcmp(G(j).info, 'lagged')
+        when = ' dated t-1';
+    end
+    for v = G(j).vars
+        pn = lv.names.(v{1});
+        what = sprintf('Level-%d forecast of %s{+1} (type %s, level 0 = %s)', G(j).k, v{1}, G(j).name, G(j).base);
+        L{end+1} = sprintf('    "%s, constant" %s', what, pn{1}); %#ok<AGROW>
+        for q = 1:numel(lv.states)
+            L{end+1} = sprintf('    "%s, coefficient on %s%s" %s', what, lv.states{q}, when, pn{1 + q}); %#ok<AGROW>
+        end
+    end
+end
 if TF.has
     L = [L, tf_decl_params(TF)];
 end
@@ -2378,6 +2478,9 @@ for i = 1:numel(fwd)
             case 're_mean'
                 e = g.sys.eq(strcmp(g.sys.targets, [x '_feRE']));
                 L{end+1} = sprintf('        %s = %s_exp1_RE + %s;', nm, x, e.param_names{1}); %#ok<AGROW>
+            case 'level'
+                lv = anchor.lev.(g.name);
+                L = [L, anchor_lines(nm, lv.names.(x), lv.states, {}, strcmp(g.info, 'lagged'), '        ')]; %#ok<AGROW>
         end
     end
     if any(arrayfun(@(j) strcmp(G(j).kind, 're_mean'), ix))
@@ -2468,6 +2571,8 @@ switch g.kind
         s = sprintf('Type %s (learned PLM) expectation of %s{+1}', g.name, x);
     case 'rule'
         s = sprintf('Type %s (rule) expectation of %s{+1}', g.name, x);
+    case 'level'
+        s = sprintf('Type %s (level %d on %s) expectation of %s{+1}', g.name, g.k, g.base, x);
 end
 end
 
@@ -2486,6 +2591,8 @@ switch g.kind
             e = e.expr;
         end
         s = sprintf('%s (rule %s, %s)', g.name, regexprep(char(e), '\s+', ' '), g.info);
+    case 'level'
+        s = sprintf('%s (level %d on %s, %s)', g.name, g.k, g.base, g.info);
 end
 end
 
