@@ -1,0 +1,27 @@
+% guidance.model: New Keynesian model at the zero lower bound (tests/test_level_types.m).
+% Evans, Gibbs and McGough (2025, AEJ: Macroeconomics 17(2)), section 6: the natural rate is r_S in stagnation (state S, left
+% with probability del per quarter); the central bank promises to keep the rate at zero after it (state F, left with
+% probability nu), then the economy is in its steady state.
+% dS and dF: probability of being in S and in F. Seen from S (dS = 1), E_t dS_{t+1} = 1 - del and E_t dF_{t+1} = del*(1 - nu), so
+% the linear model with these two states gives the expectations of the Markov chain of the paper.
+% In the paper the rate does not react to inflation (fpi = 0), and rational expectations are not unique. The package is
+% loaded with fpi > 1; the test sets fpi = 0 in the economies of the levels, which have a unique solution.
+
+!transition_variables
+    "Output gap" x
+    "Inflation" pi
+    "Probability of stagnation" dS
+    "Probability of extended guidance" dF
+
+!transition_shocks
+    "Start of stagnation" e_S
+    "Start of guidance" e_F
+
+!parameters
+    xi, sig, kap, del, nu, rN, rS, fpi
+
+!transition_equations
+    "IS curve" x = x{+1} - sig*(fpi*pi - pi{+1} - rS*dS - rN*dF);
+    "Phillips curve" pi = xi*pi{+1} + kap*x;
+    dS = (1 - del)*dS{-1} + e_S;
+    dF = del*(1 - nu)*dS{-1} + (1 - nu)*dF{-1} + e_F;
