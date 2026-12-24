@@ -84,7 +84,7 @@ for k = 1:numel(hz)
     t = hz(k);
     % (1) parameters
     n1m = hetlearn.engine.shares_for_mode(ctx, S);
-    P = hetlearn.engine.facility('params', sys, S.phi, lv, n1m);
+    P = hetlearn.engine.facility('params', sys, S.phi, lv, n1m, hetlearn.engine.levels('of', S));
     pv = cell2mat(struct2cell(P));
     if k == 1 && ~isempty(warm) && isequal(pv, warm.pv)
         m = warm.m;                     % solved for these parameters by an earlier call
@@ -118,7 +118,7 @@ for k = 1:numel(hz)
     end
     getVal = @(name, j) d.(name)(t + j);
     if isNT
-        % asserts the PLM, rule and re_mean types; fRE = the forecasts as they enter the aggregate,
+        % asserts every type but RE; fRE = the forecasts as they enter the aggregate,
         % fBR = the forecasts before the transforms
         [fRE, fBR] = hetlearn.engine.ntypes('forecasts', ctx, S, getVal, 'model', t);
     else
