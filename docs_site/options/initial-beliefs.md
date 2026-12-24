@@ -11,7 +11,7 @@ Beliefs can also be imposed directly at the origin.
 | `beliefs.init.date` | `[]` | Date of the initial beliefs; `[]` = first filter date + 4 quarters |
 | `beliefs.init.values.<x>` | `.alpha`, `.beta` (or `.phi`), optional `.R` | Given values (`'user'`); anything missing comes from the RE moments |
 | `beliefs.init.training_range` | `[start, end]` | Required for `'training_ols'` |
-| `beliefs.update` | `'rls'`, `'fixed'` | Learn by recursive least squares, or hold the beliefs at their initial values |
+| `beliefs.update` | `'rls'`, `'sac'`, `'kf'`, `'fixed'` | Learn by recursive least squares or in [one of two other ways](gains.md#other-ways-to-update-beliefs), or hold the beliefs at their initial values (`'fixed'`) |
 | `history.learn` | `true`, `false` | Learn over the history; `false` = the initial beliefs and shares apply at the origin |
 | `shares.init_n2` | `0.5` | Learners' share at `beliefs.init.date` ([Shares and switching](switching.md)) |
 
@@ -46,6 +46,20 @@ quarter). Fields left out come from the RE moments.
 
 The initial beliefs are \(\phi_{t-1}\) for \(t\) = `beliefs.init.date`: they make the learners'
 forecast in that quarter, and the first update uses that quarter's data.
+
+## The start of the other learning rules
+
+**[Sample autocorrelation learning](gains.md#sample-autocorrelation-learning)** starts from a mean, a variance
+and an autocorrelation. `'re_moments'` and `'equilibrium'` take them from the economy behind the beliefs,
+`'training_ols'` and `'presample'` compute them from the sample. With `'user'` the mean is
+\(\alpha/(1-\beta)\) and the variance the one in `.R`; the slope has to lie between -1 and 1
+(`hetlearn:rls:sacStart`).
+
+**[Kalman-filter learning](gains.md#kalman-filter-learning)** starts from the initial beliefs \(\beta_0\) of the
+chosen method. They matter in the whole run, because the learners expect the coefficients to return to them.
+The covariance matrices of the filter come from the same moments as the beliefs, and from the RE moments
+under `'user'`; a given `.R` is not used. A training sample needs at least twice as many quarters as there
+are regressors and targets (`hetlearn:init:shortSample`).
 
 ## Examples
 
