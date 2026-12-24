@@ -1,7 +1,7 @@
 # Application 7: further expectation rules
 
 Rational expectations (RE) agents and AR(1) learners are one pair among many in the literature on bounded
-rationality. How do seven other expectation rules change the forecast from the 2022Q2 inflation peak, and
+rationality. How do twelve other expectation rules change the forecast from the 2022Q2 inflation peak, and
 how well does each fit the history?
 { .lead }
 
@@ -18,6 +18,11 @@ are on the [Further expectation rules](../options/further-expectation-rules.md) 
 | Intercept-only learners | `br23_intercept_only` | learners forecast the RE forecast plus a learned mean of its error | baseline gain; Gáti (2023), Carvalho, Eusepi, Moench and Preston (2023) |
 | Mean-only learners | `br24_mean_only` | the learners' perceived law of motion keeps only the constant | baseline gain |
 | Experience-based gain | `br26_experience` | the AR(1) learners use a constant gain of 0.018 | Malmendier and Nagel (2016), Nagel and Xu (2022) |
+| Sample autocorrelation learning | `br20_sample_autocorrelation` | the AR(1) learners use the sample mean and the first-order autocorrelation of inflation | baseline gain; Hommes and Zhu (2014), Hommes, Mavromatis, Özden and Zhu (2023) |
+| Kalman-filter learning | `br25_kalman_filter` | the learners use an AR(2) and update it with a Kalman filter | persistence of the coefficients 0.97, Slobodyan and Wouters (2012) |
+| Bayesian averaging | `br27_model_averaging` | the shares become the posterior probabilities of the RE and the AR(1) forecast | 1/2 each at the start; Evans, Honkapohja, Sargent and Williams (2013) |
+| Four heuristics | `br17_heuristics` | four simple rules replace the RE agents and the learners | coefficients and switching from Assenza, Heemeijer, Hommes and Massaro (2021); Anufriev and Hommes (2012) |
+| Level-k agents | `br01_level_k` | four types beside the RE agents: a learned mean, and levels 1 to 3 on it | 1/5 each at the start; Evans, Gibbs and McGough (2025) |
 
 The transforms leave the expectations of the flexible-price block of the Smets and Wouters
 (2007) model (SW07) out of their scope, `FLEX = {'invef', 'pkf', 'rkf', 'cf', 'labf'}`, so the
@@ -28,17 +33,27 @@ flexible-price economy behind potential output keeps its RE expectations.
 Each panel shows one rule against the two reference paths of [Application 1](app1-peak.md).
 
 <figure class="hl-figure" markdown>
-<figcaption markdown>**Figure 1.** Inflation from the 2022Q2 peak under seven expectation rules</figcaption>
+<figcaption markdown>**Figure 1.** Inflation from the 2022Q2 peak under twelve expectation rules</figcaption>
 <div class="hl-chart" data-chart="rules"></div>
 <p class="hl-figure__note" markdown>No shocks after 2022Q2. The two reference paths are the same in every panel.</p>
 </figure>
 
-The rules fall into three groups. Diagnostic expectations give the most persistent inflation: agents
-overreact to the news of the surge, and inflation rises above 9% before it falls. Cognitive discounting,
-myopia and anchoring, target believers and the experience-based gain keep the slow disinflation of the
-baseline, and differ mostly in how fast it ends and whether inflation undershoots. Learners who learn only
-a mean, with or without the RE forecast underneath, stay near the RE path, because they never come to see
-inflation as persistent.
+Inflation stays high for longest when nobody has rational expectations after the peak. The four heuristics
+have no such type, and Bayesian averaging has put all its weight on the AR(1) forecast since the early
+1990s. Under averaging inflation climbs to almost 11% at the end of 2023 before it falls. Diagnostic
+expectations come next: agents overreact to the news of the surge, and inflation rises above 9% before it
+falls.
+
+Cognitive discounting, myopia and anchoring, target believers, the experience-based gain and Kalman-filter
+learning keep the slow disinflation of the baseline, and differ mostly in how fast it ends and whether
+inflation undershoots. The last two give almost the same path. With level-k agents inflation drops sharply
+in the first quarter and declines slowly after that, so from the end of 2023 it is higher than in the
+baseline.
+
+Learners who learn only a mean, with or without the RE forecast underneath, stay near the RE path, because
+they never come to see inflation as persistent. Sample autocorrelation learning also stays close to it.
+These learners' slope is an autocorrelation and remains below one here, while the slope of the baseline
+learners is above one at the peak.
 
 The forecast from one quarter says little about which rule describes the data. Figure 2 ranks them by
 their one-quarter-ahead forecast errors for inflation over the whole sample, using the Kalman filter of
@@ -51,8 +66,11 @@ each model.
 </figure>
 
 Every rule beats rational expectations one quarter ahead except the intercept-only learners, whose
-errors are about the same. Cognitive discounting, target believers and mean-only learners do best and
-improve on the baseline. What they have in common is that they pull forecasts back toward a mean.
+errors are about the same. Level-k agents fit best, followed by cognitive discounting, target believers
+and mean-only learners. What they have in common is that they pull forecasts back toward a mean; for the
+level-k agents it is the learned mean of level 0. A good fit one quarter ahead does not carry over to
+longer horizons: Bayesian averaging also improves on the baseline, and its path from the peak is the farthest
+from the data.
 
 <div class="numbers" markdown>
 
@@ -67,15 +85,22 @@ improve on the baseline. What they have in common is that they pull forecasts ba
 | Intercept-only learners | 2.94 | 0.69 (2022Q4) | RE 0.388, IO 0.612 | 1.488 | 1.004 | −2192.8 |
 | Mean-only learners | 3.08 | 0.89 (2023Q4) | RE 0.710, BR 0.290 | 1.125 | 0.759 | −1702.6 |
 | Experience-based gain | 3.06 | 2.11 (2022Q4) | RE 0.425, BR 0.575 | 1.247 | 0.841 | −1857.6 |
+| Sample autocorrelation learning | 2.88 | 0.79 (2023Q1) | RE 0.615, BR 0.385 | 1.184 | 0.798 | −1774.6 |
+| Kalman-filter learning | 3.06 | 2.29 (2022Q4) | RE 0.392, BR 0.608 | 1.264 | 0.853 | −1877.1 |
+| Bayesian averaging | 8.79 | 8.74 (2024Q1) | RE 0.000, BR 1.000 | 1.137 | 0.767 | −1738.1 |
+| Four heuristics | 6.79 | 6.66 (2023Q4) | ADA 0.440, WTR 0.459, STR 0.002, LAA 0.100 | 1.226 | 0.827 | −1864.1 |
+| Level-k agents | 4.22 | 2.24 (2024Q1) | RE 0.284, L0 0.116, L1 0.163, L2 0.202, L3 0.234 | 1.096 | 0.739 | −1667.4 |
 
 </div>
 
 The peak gap is the largest difference from the RE path, in percentage points (pp). The root-mean-square
 error (RMSE) is of annualized inflation, from the Kalman history (`history.mode = 'kalman'`) over
-1966Q1-2026Q2; RE(t-1) is the RE model with t-1 information for inflation. The projection facility acts in
-none of these runs. The values come from `results/br_portfolio/app1_summary.csv` and `rmse_long.csv`.
+1966Q1-2026Q2; RE(t-1) is the RE model with t-1 information for inflation. The labels of the types are
+explained with each rule below. The [projection facility](../options/projection-facility.md) acts in one of
+these runs, Bayesian averaging: it refuses an explosive AR(1) in three quarters of the history and in
+three of the forecast. The values come from `results/br_portfolio/app1_summary.csv` and `rmse_long.csv`.
 
-## The seven rules
+## The twelve rules
 
 ### Cognitive discounting on the learning set
 
@@ -211,12 +236,152 @@ cfg.compare_with = {'a1_learn', 'a1_re'};
 end
 ```
 
-## Running the rules
+### Sample autocorrelation learning
 
-All seven and the two references:
+The learners describe inflation by two statistics that are easy to compute, its sample mean \(a\) and its
+first-order sample autocorrelation \(b\) (Hommes and Zhu 2014; Hommes, Mavromatis, Özden and Zhu 2023). Their
+model of inflation is
+
+\[
+\pi_t = a + b\,(\pi_{t-1} - a),
+\]
+
+and with data up to t-1 they forecast \(a + b^2(\pi_{t-1} - a)\) for t+1. The two statistics are updated with
+the baseline's endogenous gain. Least squares, in contrast, chooses the constant and the slope freely and
+can find a slope above one. The recursion is on the
+[Gains](../options/gains.md#sample-autocorrelation-learning) page.
 
 ```matlab
-run_br_app1('run')          % a1_re, a1_learn, then the seven rules; about two minutes
+function cfg = br20_sample_autocorrelation()
+cfg = a1_learn();
+cfg.id = 'br20_sample_autocorrelation';
+cfg.beliefs.update = 'sac';
+cfg.compare_with = {'a1_learn', 'a1_re'};
+end
+```
+
+### Kalman-filter learning
+
+The learners use an AR(2) and believe that its coefficients \(\beta_t\) drift around their initial
+values \(\beta_0\) (Slobodyan and Wouters 2012):
+
+\[
+\beta_{t+1} - \beta_0 = \rho\,(\beta_t - \beta_0) + v_{t+1}, \qquad \rho = 0.97 .
+\]
+
+They track the coefficients with a [Kalman filter](../options/gains.md#kalman-filter-learning). How far a
+forecast error moves them depends on the data of the quarter and not on a gain option, and old errors
+fade because the coefficients are pulled back to \(\beta_0\). The values of the filter are those of
+Slobodyan and Wouters.
+
+```matlab
+function cfg = br25_kalman_filter()
+cfg = a1_learn();
+cfg.id = 'br25_kalman_filter';
+cfg.beliefs.plm.default = 'ar2';
+cfg.beliefs.update = 'kf';
+cfg.compare_with = {'a1_learn', 'a1_re'};
+end
+```
+
+### Bayesian averaging
+
+The RE forecast and the learned AR(1) forecast are treated as two statistical models of inflation. Each
+quarter Bayes' rule revises their probabilities, and the expectation in the model is the average of the
+two forecasts with these probabilities as weights (Evans, Honkapohja, Sargent and Williams 2013):
+
+\[
+w_{k,t+1} = \frac{w_{k,t}\, p_k(e_{k,t})}{\sum_j w_{j,t}\, p_j(e_{j,t})},
+\]
+
+with \(e_{k,t}\) the forecast error of model k and \(p_k\) its density, which widens with the model's own
+past errors ([details](../options/further-expectation-rules.md#bayesian-weights)). Evidence adds up
+over the sample, so in the end one model has all the weight. With all weight on the learners an explosive
+AR(1) would drive the economy alone. The scenario therefore checks the learners' AR(1) as
+well as the model (`'plm_alm'`).
+
+```matlab
+function cfg = br27_model_averaging()
+cfg = a1_learn();
+cfg.id = 'br27_model_averaging';
+cfg.switching.rule = 'bayes';
+cfg.projection.facility = 'plm_alm';
+cfg.compare_with = {'a1_learn', 'a1_re'};
+end
+```
+
+### Four heuristics
+
+In laboratory experiments most participants forecast with one of a few simple rules and change to another
+when it does better (Anufriev and Hommes 2012; Assenza, Heemeijer, Hommes and Massaro 2021). Four of them
+replace the RE agents and the learners. With \(f_t\) the forecast of \(\pi_{t+1}\) made in t and
+\(m_{t-1}\) the average of inflation up to t-1:
+
+| Type | Rule | Forecast \(f_t\) |
+|---|---|---|
+| `ADA` | adaptive expectations | \(0.65\,\pi_{t-1} + 0.35\,f_{t-1}\) |
+| `WTR` | weak trend following | \(\pi_{t-1} + 0.4\,(\pi_{t-1} - \pi_{t-2})\) |
+| `STR` | strong trend following | \(\pi_{t-1} + 1.3\,(\pi_{t-1} - \pi_{t-2})\) |
+| `LAA` | anchoring and adjustment | \(0.5\,(m_{t-1} + \pi_{t-1}) + (\pi_{t-1} - \pi_{t-2})\) |
+
+The coefficients and the switching are those of Assenza et al. Fitness is the score that participants earn,
+\(100/(1 + |e|)\) for a forecast error \(e\), and in every quarter 90% of the agents keep their
+rule. Their intensity of choice, 0.4, belongs to a fitness that adds up the scores; the toolbox averages
+them, so it becomes 0.4/(1 - 0.7). Errors are in percent per quarter here and annualized in the
+experiments.
+
+```matlab
+function cfg = br17_heuristics()
+cfg = a1_learn();
+cfg.id = 'br17_heuristics';
+cfg.expectations.types = {struct('name', 'ADA', 'kind', 'rule', 'rule', '0.65*x{-1} + 0.35*self{-1}'), ...
+    struct('name', 'WTR', 'kind', 'rule', 'rule', 'x{-1} + 0.4*(x{-1} - x{-2})'), ...
+    struct('name', 'STR', 'kind', 'rule', 'rule', 'x{-1} + 1.3*(x{-1} - x{-2})'), ...
+    struct('name', 'LAA', 'kind', 'rule', 'rule', '0.5*(mean + x{-1}) + (x{-1} - x{-2})', ...
+        'gain', struct('rule', 'decreasing'))};
+cfg.switching.performance = 'score';
+cfg.switching.intensity = 0.4/(1 - 0.7);
+cfg.switching.memory = 0.7;
+cfg.switching.inertia = 0.9;
+cfg.compare_with = {'a1_learn', 'a1_re'};
+end
+```
+
+### Level-k agents
+
+A level-k agent knows how the economy works but assumes that everyone else reasons one step less (Evans,
+Gibbs and McGough 2025). Level 0 (`L0`) forecasts the mean of inflation that it has learned. Level 1
+forecasts correctly for an economy in which everyone is of level 0, level 2 for one in which everyone is
+of level 1, and so on. If inflation depended only on its own expectation,
+\(\pi_t = d + b\,E_t \pi_{t+1}\), and level 0 expected \(a\), level k would expect
+
+\[
+T^k(a), \qquad T(a) = d + b\,a .
+\]
+
+In the Smets and Wouters model the toolbox solves the economy of each level every quarter
+([Level-k agents](../options/further-expectation-rules.md#level-k-agents)). Levels 0 to 3 and the RE agents
+start with equal shares and switch as in the baseline. Evans, Gibbs and McGough let the shares follow a
+replicator dynamic instead.
+
+```matlab
+function cfg = br01_level_k()
+cfg = a1_learn();
+cfg.id = 'br01_level_k';
+cfg.expectations.types = {struct('name', 'RE', 'kind', 're'), struct('name', 'L0', 'kind', 'rule', 'rule', 'mean'), ...
+    struct('name', 'L1', 'kind', 'level', 'base', 'L0', 'k', 1), ...
+    struct('name', 'L2', 'kind', 'level', 'base', 'L0', 'k', 2), ...
+    struct('name', 'L3', 'kind', 'level', 'base', 'L0', 'k', 3)};
+cfg.compare_with = {'a1_learn', 'a1_re'};
+end
+```
+
+## Running the rules
+
+All twelve and the two references:
+
+```matlab
+run_br_app1('run')          % a1_re, a1_learn, then the twelve rules; about 3 minutes
 run_br_app1('csv')          % results/br_portfolio/app1_*.csv
 run_br_portfolio('irf')     % impulse responses from each rule's own 2019Q4 state
 run_br_portfolio('rmse')    % Kalman histories: one-step RMSE and log likelihood, 1966Q1-2026Q2
