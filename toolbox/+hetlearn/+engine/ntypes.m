@@ -9,9 +9,10 @@ function varargout = ntypes(cmd, varargin)
 %   out      = hetlearn.engine.ntypes('no_update', ctx)
 %
 %   The N-type path of the engine is on when hetlearn.load_model returned
-%   info.nt (expectations.types, forecast transforms, shares.init or
-%   shares.fixed; hetlearn.agent_types). Without it every engine function
-%   runs its two-type code unchanged.
+%   info.nt (expectations.types, forecast transforms, shares.init,
+%   shares.fixed or the switching options that need it;
+%   hetlearn.agent_types). Without it every engine function runs its two-type
+%   code unchanged.
 %
 %   'on'         true when ctx.nt is set (by 'init', from ctx.info.nt)
 %   'init'       called by hetlearn.engine.state_init: ctx.nt; share groups
@@ -27,13 +28,22 @@ function varargout = ntypes(cmd, varargin)
 %                                           hetlearn.gain.<rule>('init', its system,
 %                                           its targets, its gain options)
 %                  S.U{g}, S.n{g}           fitness and discrete-choice shares of
-%                                           group g (its population types)
+%                                           group g (its population types); with
+%                                           switching.rule = 'bayes' the log weights and
+%                                           the weights, and in S.V{g} the variances of the
+%                                           types' errors (hetlearn.switching.bayes), which
+%                                           start at the one of the RE type's forecasts
 %                  S.f.<x>.<type>           last forecasts (NaN at the start)
-%                Initial shares: shares.init (struct by type; a type not listed
+%                  S.fh.<x>.<type>          the last forecasts of rule types with self{-k}
+%                                           terms, newest first
+%                Initial shares: shares.init (struct with an entry for every
+%                type; an RE type that expectations.types does not name has
 %                0); [] = shares.init_n2 for the default pair RE/BR, equal
 %                shares otherwise. Initial fitness:
 %                hetlearn.switching.init_fitness_n. Initial beliefs as before
-%                (beliefs.init.method), per type with its own system. Errors
+%                (beliefs.init.method), per type with its own system; with 'user'
+%                an entry values.<x>__<type> is for that type only, and a
+%                learned mean of a rule type reads nothing else. Errors
 %                (hetlearn:engine:types): history.mode 'inversion' (the
 %                history stages are 're_smoother' and
 %                'kalman'), mode 'learning' with more than one non-RE type
@@ -54,16 +64,24 @@ function varargout = ntypes(cmd, varargin)
 %                <x>_exp1_RE(t) from the history databank, 'plm' types
 %                hetlearn.plm.forecast_value with phi_{t-1} on the type's
 %                information set, 'rule' types their expression on the
-%                databank, 're_mean' types the RE type's forecast plus the
-%                mean belief in force. Transforms use the databank (x{-1}
+%                databank (mean: the belief in force; self{-k}: the type's
+%                forecast made in t-k, which before the first quarter of the run
+%                is the one that the rule has in the databank, with its initial mean
+%                belief (S.fh0, hetlearn.engine.start_beliefs), or without it the
+%                last x known at that time), 're_mean' types the RE type's
+%                forecast plus the mean belief in force, 'level' types the
+%                coefficients in force on the states in the databank
+%                (hetlearn.engine.levels). Transforms use the databank (x{-1}
 %                and the diagnostic reference). src 'model' (forecast stage):
-%                every <x>_exp1_<type>(t) of the simulated databank, the
-%                'plm', 'rule' and 're_mean' ones asserted equal to the same
+%                every <x>_exp1_<type>(t) of the simulated databank, all but the
+%                'RE' one asserted equal to the same
 %                formulas (1e-9, error hetlearn:engine:timing).
-%   'store'      S.f = F, S.fb = X.base
-%   'seed'       the forecast databank d at t0 (the origin): with a 're_mean'
-%                type, <x>_exp1_RE(t0) = the RE forecast of the history stage
-%                (the target <x>_feRE of t0+1 uses it)
+%   'store'      S.f = F, S.fb = X.base, and S.fh one quarter further
+%   'seed'       the forecast databank d at t0 (the origin) and before: with a
+%                're_mean' type, <x>_exp1_RE(t0) = the RE forecast of the history
+%                stage (the target <x>_feRE of t0+1 uses it); with self{-k} terms
+%                the forecasts that the type has made (S.fh), with which the
+%                simulated rule goes on
 %   'no_update'  the per-period output of a period without an update (record)
 %
 %   See also hetlearn.agent_types, hetlearn.engine.update_learning,
@@ -127,7 +145,8 @@ phi = struct();
 R = struct();
 vals = o.beliefs.init.values;
 if strcmp(o.beliefs.init.method, 'user')
-    known = arrayfun(@(t) targets_of(t.sys), nt.types, 'UniformOutput', false);
+    known = arrayfun(@(t) [targets_of(t.sys), strcat(targets_of(t.sys), ['__' t.name])], nt.types, ...
+        'UniformOutput', false);
     extra = setdiff(fieldnames(vals), [known{:}]);
     if ~isempty(extra)
         warning('hetlearn:init:unusedValues', ...
@@ -147,8 +166,7 @@ for j = 1:numel(nt.types)
                 hetlearn.util.to_dates(o.beliefs.init.training_range));
         case 'user'
             [pf, rf] = hetlearn.init.re_moments(m, t.sys);
-            own = rmfield(vals, setdiff(fieldnames(vals), t.sys.targets));
-            [p, r] = hetlearn.init.user(t.sys, own, pf, rf);
+            [p, r] = hetlearn.init.user(t.sys, values_of(t, vals), pf, rf);
     end
     for q = 1:numel(t.sys.eq)
         tg = t.sys.eq(q).target;
@@ -213,7 +231,13 @@ for g = 1:numel(groups)
     names = {nt.types(tix).name};
     n0 = initial_shares(o, nt, names, o.shares.init, 'shares.init');
     S.n{g} = n0;
-    S.U{g} = hetlearn.switching.init_fitness_n(n0, groups(g).chi);
+    if strcmp(o.switching.rule, 'bayes')
+        S.U{g} = log(n0);
+        S.V{g} = hetlearn.switching.bayes('start', re_error_cov(m, groups(g).G, nt.types(nt.re).info), numel(names), ...
+            o.switching.bayes.prior_obs);
+    else
+        S.U{g} = hetlearn.switching.init_fitness_n(n0, groups(g).chi);
+    end
 end
 
 % ---- mode semantics ----------------------------------------------------------------------------
@@ -260,16 +284,21 @@ for i = 1:numel(lv)
             nt.fixed.(x) = v;
     end
 end
-ctx.nt = nt;
+ctx.nt = hetlearn.engine.levels('init', nt, m, ctx.info.meta, lv);
+ctx = hetlearn.engine.levels('solver', ctx);
 
 % ---- forecasts, histories, gains -----------------------------------------------------------
 S.f = struct();
+S.fh = struct();
 for i = 1:numel(lv)
     x = lv{i};
     b = nt.byvar.(x);
     for jj = 1:numel(b.types)
         t = nt.types(b.types(jj));
         S.f.(x).(t.name) = NaN;
+        if t.self_maxlag > 0
+            S.fh.(x).(t.name) = zeros(0, 1);
+        end
     end
 end
 S.fe_hist = struct();
@@ -298,6 +327,31 @@ tg = {};
 if ~isempty(sys)
     tg = reshape(sys.targets, 1, []);
 end
+end
+
+
+function own = values_of(t, vals)
+% beliefs.init.values of one type: <x>__<type>, or <x> (not for the learned mean of a rule, which is no PLM)
+own = struct();
+for v = reshape(t.sys.targets, 1, [])
+    key = [v{1} '__' t.name];
+    if isfield(vals, key)
+        own.(v{1}) = vals.(key);
+    elseif isfield(vals, v{1}) && ~strcmp(t.kind, 'rule')
+        own.(v{1}) = vals.(v{1});
+    end
+end
+end
+
+
+function C = re_error_cov(m, vars, info)
+% covariance matrix of the errors of the RE forecasts of vars: one quarter ahead with period-t
+% information, two quarters with information up to t-1
+h = 1 + strcmp(info, 'lagged');
+C = fmse(m, 1:h);
+ix = cellfun(@(v) find(strcmp(cellstr(C.RowNames), v), 1), vars);
+C = double(C);
+C = C(ix, ix, h, 1);
 end
 
 
@@ -425,6 +479,9 @@ model = strcmp(src, 'model');
 F = struct();
 Fb = struct();
 hasSc = isfield(nt, 'score') && ~isempty(fieldnames(nt.score));
+if hetlearn.engine.levels('on', ctx)
+    Z = hetlearn.engine.levels('states', ctx, S, getVal);
+end
 for i = 1:numel(lv)
     x = lv{i};
     b = nt.byvar.(x);
@@ -458,12 +515,22 @@ for i = 1:numel(lv)
                     f = fm;
                 end
             case 'rule'
-                f = rule_value(ty, x, getVal);
+                f = rule_value(ty, x, S, getVal, fv, ~model);
                 if model
                     fm = getVal(fv, 0);
                     if ~(abs(f - fm) < 1e-9 * max(1, abs(fm)))
                         error('hetlearn:engine:timing', ['Period %s: %s from the model (%.12g) differs from the ' ...
                             'rule of type %s evaluated on the data (%.12g).'], char(dat2str(t)), fv, fm, k, f);
+                    end
+                    f = fm;
+                end
+            case 'level'
+                f = hetlearn.engine.levels('value', ctx, S, b.types(jj), x, Z);
+                if model
+                    fm = getVal(fv, 0);
+                    if ~(abs(f - fm) < 1e-9 * max(1, abs(fm)))
+                        error('hetlearn:engine:timing', ['Period %s: %s from the model (%.12g) differs from the forecast ' ...
+                            'of level %d with the coefficients in force (%.12g).'], char(dat2str(t)), fv, fm, ty.k, f);
                     end
                     f = fm;
                 end
@@ -489,8 +556,9 @@ end
 end
 
 
-function f = rule_value(ty, x, getVal)
-% a rule type's forecast: its expression on the databank (terms 'var' and 'param', hetlearn.plm.rule_terms)
+function f = rule_value(ty, x, S, getVal, fv, history)
+% a rule type's forecast: its expression on the databank and the type's own past forecasts and mean belief
+% (hetlearn.plm.rule_terms)
 R = ty.rule.(x);
 v = zeros(max(1, numel(R.terms)), 1);
 for j = 1:numel(R.terms)
@@ -498,6 +566,10 @@ for j = 1:numel(R.terms)
     switch tm.kind
         case 'var'
             v(j) = getVal(tm.name, -tm.lag);
+        case 'self'
+            v(j) = own_forecast(ty, x, S, getVal, fv, tm.lag, history);
+        case 'mean'
+            v(j) = S.phi.([x '__' ty.name])(1);
         case 'param'
             v(j) = R.param_values.(tm.name);
     end
@@ -506,13 +578,40 @@ f = ty.fn.(x)(v);
 end
 
 
+function f = own_forecast(ty, x, S, getVal, fv, lag, history)
+% the forecast that the type made lag quarters ago. Before its first one in the run: the value of the rule in the
+% databank (the filter runs it from its first quarter on); without one the last x known at that time. history = true: the
+% databank of the RE filter, whose rules have a mean belief of zero (S.fh0 corrects for it); 'seed' has put the corrected values
+% into the databank of the forecast
+h = S.fh.(x).(ty.name);
+if numel(h) >= lag && isfinite(h(lag))
+    f = h(lag);
+    return
+end
+f = getVal(fv, -lag);
+if history && isfield(S, 'fh0') && isfield(S.fh0, x) && isfield(S.fh0.(x), ty.name)
+    f = f + S.fh0.(x).(ty.name);
+end
+if ~isfinite(f)
+    f = getVal(x, -(lag + strcmp(ty.info, 'lagged')));
+end
+end
+
+
 % =========================================================================
-function S = store(~, S, F, X)
+function S = store(ctx, S, F, X)
 % S.f = F (the forecasts as they enter the aggregate); S.fb = the forecasts before the transforms
-% (X.base, = F without transforms)
+% (X.base, = F without transforms); S.fh = the last ones of the rules that use their own forecasts
 Fb = F;
 if nargin >= 4 && isstruct(X) && isfield(X, 'base')
     Fb = X.base;
+end
+for x = reshape(fieldnames(S.fh), 1, [])
+    for k = reshape(fieldnames(S.fh.(x{1})), 1, [])
+        n = ctx.nt.types(strcmp(ctx.nt.names, k{1})).self_maxlag;
+        h = [Fb.(x{1}).(k{1}); S.fh.(x{1}).(k{1})];
+        S.fh.(x{1}).(k{1}) = h(1:min(n, numel(h)));
+    end
 end
 S.f = F;
 S.fb = Fb;
@@ -531,6 +630,17 @@ for i = 1:numel(lv)
     if any(arrayfun(@(j) strcmp(nt.types(j).kind, 're_mean'), b.types)) && isfield(S, 'fb') ...
             && isfield(S.fb, x) && isfield(S.fb.(x), 'RE') && isfinite(S.fb.(x).RE)
         d.([x '_exp1_RE'])(t0) = S.fb.(x).RE;
+    end
+    if ~isfield(S.fh, x)
+        continue
+    end
+    getVal = @(name, j) d.(name)(t0 + 1 + j);
+    for k = reshape(fieldnames(S.fh.(x)), 1, [])
+        ty = nt.types(strcmp(nt.names, k{1}));
+        fv = b.fvars{strcmp(b.names, k{1})};
+        for lag = 1:ty.self_maxlag           % the forecasts that the rule reads in t0+1, made in t0+1-lag
+            d.(fv)(t0 + 1 - lag) = own_forecast(ty, x, S, getVal, fv, lag, true);
+        end
     end
 end
 end
