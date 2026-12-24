@@ -4,8 +4,8 @@ function ref = option_path(name)
 %   ref = hetlearn.estimation.option_path(name)
 %
 %   Input
-%     name  path of a number in gain, switching, shares or expectations.transforms,
-%           e.g. 'gain.value', 'gain.by_var.pinf', 'expectations.transforms(1).value'
+%     name  path of a number in gain, switching, shares, beliefs.kf or expectations.transforms,
+%           e.g. 'gain.value', 'gain.by_var.pinf', 'beliefs.kf.rho', 'expectations.transforms(1).value'
 %
 %   Output
 %     ref   index for subsref and subsasgn; [] if name is no such path
@@ -13,7 +13,7 @@ function ref = option_path(name)
 %   See also hetlearn.estimation.problem.
 
 ref = struct('type', {}, 'subs', {});
-roots = {'gain.', 'switching.', 'shares.', 'expectations.transforms('};
+roots = {'gain.', 'switching.', 'shares.', 'beliefs.kf.', 'expectations.transforms('};
 if ~any(cellfun(@(r) startsWith(name, r), roots))
     ref = [];
     return
