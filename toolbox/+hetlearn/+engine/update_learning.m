@@ -71,15 +71,19 @@ function [S, out, ev] = update_learning(ctx, S, t, getVal, fRE, fBR, first, A)
 %   the struct F.<x>.<type> of hetlearn.engine.ntypes('forecasts', ...) and
 %   fBR is ignored. (1) FE^k_t(x) = (x_t - f^k_{t-1}(x))^2 for every type
 %   (out.FE.<x>.<type>); per share group the population types' sums over G go
-%   to hetlearn.switching.discrete_choice_n with switching.memory and the
-%   group's intensity (two types, RE first: hetlearn.switching.discrete_choice,
-%   as in the two-type code) -> S.U{g}, S.n{g} (event 'shares_nan' as
-%   before). (2) S.f = F (hetlearn.engine.ntypes 'store'). (3) RLS on every
+%   to hetlearn.switching.discrete_choice_n with switching.memory, .inertia and the
+%   group's intensity (two types, RE first, without inertia:
+%   hetlearn.switching.discrete_choice, as in the two-type code) -> S.U{g}, S.n{g}
+%   (event 'shares_nan' as before). switching.performance = 'score' takes
+%   100/(1 + |error|) of each variable in place of minus the squared error;
+%   switching.rule = 'bayes' the density that each type gives to the group's
+%   errors (hetlearn.switching.bayes). (2) S.f = F (hetlearn.engine.ntypes 'store'). (3) RLS on every
 %   equation of every learning type whose update is 'rls' (ctx.sys keyed by
 %   <target>__<type>), each type with its own gain rule and state
 %   S.gain.<type> (its errors: its residuals and its signed forecast errors),
-%   then the projection facility on the keyed system and the ALM check as
-%   before. (4) Each type's gain update; its events name the keyed targets.
+%   then the projection facility on the keyed system; the forecasts of level-k types
+%   from the new beliefs of their level 0 (hetlearn.engine.levels); and the ALM check
+%   as before. (4) Each type's gain update; its events name the keyed targets.
 %   Forecast transforms: fRE holds the forecasts as they enter the aggregate (after the
 %   transforms; fitness and errors use them), fBR the second output of
 %   hetlearn.engine.ntypes('forecasts') (forecasts before the transforms).
@@ -144,14 +148,15 @@ end
 S.fRE = fRE;
 S.fBR = fBR;
 
-% ---- (3) RLS and the projection facility (DESIGN 4.4) ---------------------------------
-doRLS = strcmp(o.beliefs.update, 'rls');
-S.prev = struct('phi', S.phi, 'R', S.R);        % beliefs before this period's update
+% ---- (3) new beliefs and the projection facility (DESIGN 4.4) ------------------------------
+how = o.beliefs.update;                         % 'rls', 'sac', 'kf' or 'fixed'
+moves = ~strcmp(how, 'fixed');
+S = keep_beliefs(S);                            % beliefs before this period's update
 nE = numel(sys.eq);
 for i = 1:nE
     out.gain.(sys.eq(i).target) = NaN;
 end
-if doRLS
+if moves
     [Z, Y, S, errs, G] = gain_of_period(o, sys, lv, S, t, getVal, feF, first);
     cand = S.phi;
     Rcand = S.R;
@@ -159,13 +164,19 @@ if doRLS
     for i = 1:nE
         tg = sys.eq(i).target;
         if ~all(isfinite([Z{i}; Y(i)]))
-            ev(end+1) = mkev(t, 'rls_missing', tg, 'missing data; beliefs kept'); %#ok<AGROW>
+            ev(end+1) = mkev(t, 'rls_missing', tg, missing_note(how)); %#ok<AGROW>
             continue
+        end
+        upd(i) = true;
+        if strcmp(how, 'kf')
+            continue                            % all equations together, below
         end
         g = G.(tg);
         out.gain.(tg) = g;
-        [cand.(tg), Rcand.(tg)] = hetlearn.rls.update(S.phi.(tg), S.R.(tg), Z{i}, Y(i), g);
-        upd(i) = true;
+        [cand.(tg), Rcand.(tg)] = one_step(how, S.phi.(tg), S.R.(tg), Z{i}, Y(i), g);
+    end
+    if strcmp(how, 'kf') && nE > 0
+        [cand, Rcand, S, upd] = filter_step(cand, Rcand, S, 'BR', Z, Y, upd, 1:nE);
     end
     if strcmp(hetlearn.engine.facility('name', o), 'plm_alm')
         [S, e] = hetlearn.engine.facility('plm', ctx, S, cand, Rcand, upd, t);   % PLM blocks, case by case
@@ -187,9 +198,52 @@ for i = 1:nE
 end
 
 % ---- (4) gain update, after the RLS and projection step (DESIGN 18) ----------------
-if doRLS
+if moves && ~strcmp(how, 'kf')
     [S, ev] = gain_update(o, S, errs, ev);
 end
+end
+
+
+% =========================================================================
+function S = keep_beliefs(S)
+% S.prev: the beliefs in force in t, to which the projection facility returns
+S.prev = struct('phi', S.phi, 'R', S.R);
+for f = {'kf', 'levels'}
+    if isfield(S, f{1})
+        S.prev.(f{1}) = S.(f{1});
+    end
+end
+end
+
+
+function s = missing_note(how)
+% the detail of an event 'rls_missing'
+s = 'missing data; beliefs kept';
+if strcmp(how, 'kf')
+    s = 'missing data; the equation adds no information, and the beliefs move toward the initial ones';
+end
+end
+
+
+function [phi, R] = one_step(how, phi, R, z, y, g)
+% new beliefs of one PLM equation
+if strcmp(how, 'sac')
+    [phi, R] = hetlearn.rls.sac(phi, R, z, y, g);
+else
+    [phi, R] = hetlearn.rls.update(phi, R, z, y, g);
+end
+end
+
+
+function [cand, Rcand, S, upd] = filter_step(cand, Rcand, S, k, Z, Y, upd, ix)
+% new beliefs of the Kalman-filter learners of type k, all equations ix together. Without any data the beliefs
+% still move back toward the initial ones.
+[cand, S.kf.(k), Rk] = hetlearn.rls.kf('step', S.kf.(k), cand, Z, Y);
+f = fieldnames(Rk);
+for i = 1:numel(f)
+    Rcand.(f{i}) = Rk.(f{i});
+end
+upd(ix) = true;
 end
 
 
@@ -219,12 +273,16 @@ for i = 1:nE
         rls.(tg) = NaN;
     end
 end
+errs = struct('t', t, 'first', logical(first), 'targets', {tgs}, 'rls', rls, ...
+    'forecast', feF, 'fe_hist', S.fe_hist, 'phi_hist', S.phi_hist);
+if strcmp(o.beliefs.update, 'kf')
+    G = struct();                       % the filter has its own gain
+    return
+end
 rule = ['hetlearn.gain.' o.gain.rule];
 if ~isfield(S, 'gain') || isempty(S.gain)
     S.gain = feval(rule, 'init', sys, lv, o.gain);   % states built without hetlearn.engine.state_init
 end
-errs = struct('t', t, 'first', logical(first), 'targets', {tgs}, 'rls', rls, ...
-    'forecast', feF, 'fe_hist', S.fe_hist, 'phi_hist', S.phi_hist);
 G = feval(rule, 'gain', S.gain, errs, o.gain);
 end
 
@@ -296,20 +354,41 @@ if ~first
     for g = 1:numel(ctx.groups)
         gr = ctx.groups(g);
         names = {nt.types(gr.types).name};
-        FEg = zeros(1, numel(names));
-        for v = gr.G
+        E = zeros(numel(gr.G), numel(names));      % errors of the group's variables by type
+        for v = 1:numel(gr.G)
             for q = 1:numel(names)
-                FEg(q) = FEg(q) + out.FE.(v{1}).(names{q});
+                E(v, q) = feF.(gr.G{v}).(names{q});
             end
         end
-        if numel(names) == 2 && gr.types(1) == nt.re
+        if strcmp(sw.rule, 'bayes')
+            [lp, V] = hetlearn.switching.bayes('density', S.V{g}, E, sw.bayes.forgetting);
+            [n, U] = hetlearn.switching.bayes('weights', S.U{g}, lp, sw.bayes.forgetting);
+            if any(~isfinite(n))
+                ev(end+1) = mkev(t, 'shares_nan', strjoin(gr.members, ','), ...
+                    'non-finite density; previous weights and shares kept'); %#ok<AGROW>
+            else
+                S.n{g} = n;
+                S.U{g} = U;
+                S.V{g} = V;
+            end
+            continue
+        end
+        if strcmp(sw.performance, 'score')
+            FEg = -sum(100./(1 + abs(E)), 1);
+        else
+            FEg = zeros(1, numel(names));
+            for v = 1:numel(gr.G)
+                FEg = FEg + E(v, :).^2;
+            end
+        end
+        if numel(names) == 2 && gr.types(1) == nt.re && sw.inertia == 0
             % the two-type case of hetlearn.switching.discrete_choice (RE first)
             [n1, zRE, zBR] = feval(['hetlearn.switching.' sw.rule], FEg(1), FEg(2), S.U{g}(1), ...
                 S.U{g}(2), gr.chi, sw.memory);
             n = [n1, 1 - n1];
             U = [zRE, zBR];
         else
-            [n, U] = hetlearn.switching.discrete_choice_n(FEg, S.U{g}, gr.chi, sw.memory);
+            [n, U] = hetlearn.switching.discrete_choice_n(FEg, S.U{g}, gr.chi, sw.memory, sw.inertia, S.n{g});
         end
         if any(~isfinite(n))
             ev(end+1) = mkev(t, 'shares_nan', strjoin(gr.members, ','), ...
@@ -324,8 +403,8 @@ end
 % ---- (2) forecasts made in t ---------------------------------------------------------------
 S = hetlearn.engine.ntypes('store', ctx, S, F, X);
 
-% ---- (3) RLS of every learning type and the projection facility ---------------------------------
-S.prev = struct('phi', S.phi, 'R', S.R);
+% ---- (3) new beliefs of every learning type and the projection facility -------------------------
+S = keep_beliefs(S);
 nE = numel(sys.eq);
 for i = 1:nE
     out.gain.(sys.eq(i).target) = NaN;
@@ -341,10 +420,11 @@ if nE > 0
 end
 for j = 1:numel(nt.types)
     ty = nt.types(j);
-    if isempty(ty.sys) || ~strcmp(ty.update, 'rls')
+    if isempty(ty.sys) || strcmp(ty.update, 'fixed')
         continue
     end
     anyRLS = true;
+    filt = strcmp(ty.update, 'kf');
     k = ty.name;
     ix = find(strcmp(eqType, k));
     tgs = cell(1, numel(ix));
@@ -367,6 +447,15 @@ for j = 1:numel(nt.types)
         fh.(e.var) = S.fe_hist.(e.target);
         ph.(e.var) = S.phi_hist.(e.target);
     end
+    if filt                                      % Kalman filter: all equations of the type together
+        for q = 1:numel(ix)
+            if ~isfinite(rls.(tgs{q}))
+                ev(end+1) = mkev(t, 'rls_missing', sys.eq(ix(q)).target, missing_note('kf')); %#ok<AGROW>
+            end
+        end
+        [cand, Rcand, S, upd] = filter_step(cand, Rcand, S, k, Z, Y, upd, ix);
+        continue
+    end
     fk = struct();
     for v = ty.vars
         fk.(v{1}) = feF.(v{1}).(k);
@@ -383,12 +472,12 @@ for j = 1:numel(nt.types)
     for q = 1:numel(ix)
         e = sys.eq(ix(q));
         if ~all(isfinite([Z{q}; Y(q)]))
-            ev(end+1) = mkev(t, 'rls_missing', e.target, 'missing data; beliefs kept'); %#ok<AGROW>
+            ev(end+1) = mkev(t, 'rls_missing', e.target, missing_note(ty.update)); %#ok<AGROW>
             continue
         end
         g = G.(e.var);
         out.gain.(e.target) = g;
-        [cand.(e.target), Rcand.(e.target)] = hetlearn.rls.update(S.phi.(e.target), S.R.(e.target), Z{q}, Y(q), g);
+        [cand.(e.target), Rcand.(e.target)] = one_step(ty.update, S.phi.(e.target), S.R.(e.target), Z{q}, Y(q), g);
         upd(ix(q)) = true;
     end
 end
@@ -400,6 +489,10 @@ if anyRLS
         S.phi = cand;
         S.R = Rcand;
     end
+end
+if hetlearn.engine.levels('on', ctx)
+    [S, e] = hetlearn.engine.levels('compute', ctx, S, t);     % level-k types, from the beliefs of level 0
+    ev = [ev, e];
 end
 S.n1m_keep = [];
 if ~isempty(A)
