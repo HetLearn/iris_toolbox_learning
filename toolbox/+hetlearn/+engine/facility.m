@@ -4,7 +4,7 @@ function varargout = facility(cmd, varargin)
 %   [S, ev] = hetlearn.engine.facility('plm', ctx, S, cand, Rcand, upd, t)
 %   [m, S, r, ev] = hetlearn.engine.facility('alm', ctx, m, S, t, stage)
 %   [m, S, r, ev] = hetlearn.engine.facility('solve', ctx, m, S, n1m, t, stage)
-%   P   = hetlearn.engine.facility('params', sys, phi, learnVars, n1m)
+%   P   = hetlearn.engine.facility('params', sys, phi, learnVars, n1m, lev)
 %   [B, rho] = hetlearn.engine.facility('block_roots', ctx, phi)
 %   name = hetlearn.engine.facility('name', opts)
 %
@@ -47,7 +47,9 @@ function varargout = facility(cmd, varargin)
 %   blocks are per type, an ALM revert reverts every type's beliefs, and
 %   'params' sets the share parameters of sys.nt.share_names from the share
 %   vectors of hetlearn.engine.shares_for_mode; the ALM check is skipped when
-%   every share is on the RE type.
+%   every share is on the RE type. With level-k types lev holds the coefficients
+%   of their forecasts (hetlearn.engine.levels('of', S)), further parameters of the
+%   model, which go back with the beliefs in an ALM revert.
 %
 %   Calls
 %     'plm'    PLM part, from hetlearn.engine.update_learning: cand, Rcand
@@ -127,6 +129,8 @@ function [S, ev] = plm_check(ctx, S, cand, Rcand, upd, t)
 ev = empty_ev();
 sys = ctx.sys;
 B = get_blocks(ctx);
+refused = false(1, numel(sys.eq));
+where = {};                                % the equations of every event
 for b = 1:numel(B)
     ix = B(b).eqs;
     if ~any(upd(ix))
@@ -145,6 +149,7 @@ for b = 1:numel(B)
         cand.(tg) = S.phi.(tg);
         Rcand.(tg) = S.R.(tg);
     end
+    refused(ix) = true;
     if isfinite(rho)
         det = sprintf('PLM block {%s}: largest root %.6g > 1 with the candidate beliefs; phi and R of its %d equation(s) kept', ...
             B(b).label, rho, numel(ix));
@@ -153,9 +158,37 @@ for b = 1:numel(B)
             B(b).label, numel(ix));
     end
     ev(end+1) = mkev(t, 'projection_plm', B(b).label, det); %#ok<AGROW>
+    where{end+1} = {sys.eq(ix).target}; %#ok<AGROW>
+end
+if any(refused) && isfield(S, 'kf')
+    % Kalman-filter learners have one covariance matrix for all their equations: one refused block refuses
+    % the update of the whole type
+    for k = fieldnames(S.kf)'
+        tgs = S.kf.(k{1}).targets;
+        if ~any(ismember(tgs, {sys.eq(refused).target}))
+            continue
+        end
+        for i = 1:numel(tgs)
+            cand.(tgs{i}) = S.phi.(tgs{i});
+            Rcand.(tgs{i}) = S.R.(tgs{i});
+        end
+        S.kf.(k{1}) = S.prev.kf.(k{1});
+        for j = find(cellfun(@(w) any(ismember(tgs, w)), where))
+            ev(j).detail = sprintf('%s; type %s learns with one Kalman filter: the beliefs of all its %d equation(s) kept', ...
+                ev(j).detail, k{1}, numel(tgs));
+        end
+    end
 end
 S.phi = cand;
 S.R = Rcand;
+end
+
+
+function S = back_to_prev(S)
+% the beliefs in force before this period's update, with what belongs to them (hetlearn.engine.update_learning)
+for f = reshape(fieldnames(S.prev), 1, [])
+    S.(f{1}) = S.prev.(f{1});
+end
 end
 
 
@@ -192,7 +225,7 @@ ev = empty_ev();
 sys = ctx.sys;
 lv = ctx.learnVars;
 fac = facility_name(ctx.opts);
-P = make_params(sys, S.phi, lv, n1m);
+P = make_params(sys, S.phi, lv, n1m, hetlearn.engine.levels('of', S));
 [m, stable, si] = try_solve(m, P, ctx, fac);
 r.n_solve = 1;
 r.flag = si.flag;
@@ -220,10 +253,9 @@ reason1 = flag_text(si);
 reason2 = '';
 % (2) every belief back to its value before this period's update, shares as they are
 if isfield(S, 'prev') && isstruct(S.prev) && ~isempty(fieldnames(S.prev)) && differs(S, sys)
-    S.phi = S.prev.phi;
-    S.R = S.prev.R;
+    S = back_to_prev(S);
     r.reverted = true;
-    P = make_params(sys, S.phi, lv, n1m);
+    P = make_params(sys, S.phi, lv, n1m, hetlearn.engine.levels('of', S));
     [m, stable, si] = try_solve(m, P, ctx, fac);
     r.n_solve = r.n_solve + 1;
     if stable
@@ -240,7 +272,7 @@ end
 n1k = [];
 if isfield(S, 'n1m_last') && isstruct(S.n1m_last) && ~isequal(S.n1m_last, n1m)
     n1k = S.n1m_last;
-    P = make_params(sys, S.phi, lv, n1k);
+    P = make_params(sys, S.phi, lv, n1k, hetlearn.engine.levels('of', S));
     [m, stable, si] = try_solve(m, P, ctx, fac);
     r.n_solve = r.n_solve + 1;
     if stable
@@ -364,7 +396,8 @@ end
 end
 
 
-function P = make_params(sys, phi, lv, n1m)
+function P = make_params(sys, phi, lv, n1m, lev)
+% lev: the coefficients of level-k types (hetlearn.engine.levels 'of'), [] without
 P = struct();
 if ~isempty(sys.eq)
     P = hetlearn.plm.param_values(sys, phi);
@@ -378,6 +411,9 @@ if isfield(sys, 'nt') && ~isempty(sys.nt)
         for j = 1:numel(nm)
             P.(nm{j}) = v(j);
         end
+    end
+    if nargin > 4 && ~isempty(lev)
+        P = hetlearn.engine.levels('put', P, lev, sys.nt.level_names);
     end
     return
 end
