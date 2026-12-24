@@ -6,9 +6,12 @@ outputs the learners carry the suffix BR, for bounded rationality.
 
 | Option | Values (default first) | Meaning |
 |---|---|---|
-| `switching.rule` | `'discrete_choice'` | The switching rule; a function in `toolbox/+hetlearn/+switching/` |
+| `switching.rule` | `'discrete_choice'`, `'bayes'` | The discrete choice below, or [Bayesian weights](further-expectation-rules.md#bayesian-weights): the shares are the probabilities that Bayes' rule gives to the forecasts. Another name is a function in `toolbox/+hetlearn/+switching/` |
 | `switching.intensity` | `0.51` | Intensity of choice \(\chi\), >= 0. Project baseline: 2 |
 | `switching.memory` | `0.6` | Memory \(\omega\) of the fitness measure, in [0, 1). Project baseline: 0.8 |
+| `switching.inertia` | `0` | Fraction of agents who keep their type in a quarter whatever its fitness, in [0, 1) ([formula](further-expectation-rules.md#shares-over-n-types)) |
+| `switching.performance` | `'squared_error'`, `'score'` | Fitness from squared errors, or from the score \(100/(1 + \lvert e \rvert)\) of the forecast error \(e\) used in laboratory experiments ([formula](further-expectation-rules.md#shares-over-n-types)) |
+| `switching.bayes.forgetting`, `switching.bayes.prior_obs` | `1`, `10` | `'bayes'` only: how fast old errors lose weight, and the weight of the initial variance ([Bayesian weights](further-expectation-rules.md#bayesian-weights)) |
 | `shares.structure` | `'per_variable'`, `'universal'` | One learners' share per learning variable, or one share for all |
 | `shares.master` | name or cellstr | `'universal'` only (required there): the variables whose squared errors drive the share |
 | `shares.init_n2` | `0.5` | Learners' share at `beliefs.init.date` |
@@ -55,6 +58,10 @@ res = hetlearn.run(cfg, 'save', false);
 % Start the share recursion at 0.3 learners
 cfg = a1_learn(); cfg.id = 'a1_init03';
 cfg.shares.init_n2 = 0.3;
+
+% Half of the agents keep their type in every quarter
+cfg = a1_learn(); cfg.id = 'a1_inertia';
+cfg.switching.inertia = 0.5;
 
 % Fixed shares: 30% learners in every quarter
 cfg = a1_learn(); cfg.id = 'a1_fixed30';
@@ -104,6 +111,9 @@ L.n2(qq(2022, 2))              % 0.591, computed at the end of 2022Q2
 1 - L.n1_model(qq(2022, 3))    % 0.591, in force in 2022Q3
 ```
 
+With `switching.inertia`, `'score'` or `'bayes'` the series are named after the types instead, for example
+`n_BR` and `U_BR` ([outputs](further-expectation-rules.md#outputs)).
+
 In modes other than `'switching'`, `n1` and `n2` are still computed as a diagnostic; the
 model uses the fixed shares.
 
@@ -130,6 +140,15 @@ With no shocks over the forecast, both types' errors shrink and both fitness mea
 toward zero, so the shares drift back toward 0.5 by construction. There is no cost term that
 would favor one type. In Application 1 the learners' share falls from its peak of 0.685
 toward 0.516 by 2026Q2 for this reason.
+
+## Bayesian weights
+
+The discrete choice compares recent errors. Bayes' rule compares the whole record of each forecast: every
+quarter it multiplies the weight of a forecast by the density that the forecast gave to the data. Without
+forgetting the evidence adds up, and in a long sample one forecast ends up with all the weight. The
+equations and options are under
+[Further expectation rules](further-expectation-rules.md#bayesian-weights), an example is Bayesian averaging in
+[Application 7](../applications/app7-rules.md#bayesian-averaging).
 
 ## More than two types
 
