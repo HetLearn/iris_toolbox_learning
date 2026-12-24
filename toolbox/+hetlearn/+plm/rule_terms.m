@@ -5,8 +5,8 @@ function R = rule_terms(rule, x, k, info, tvars)
 %
 %   Inputs
 %     rule   the type's rule (expectations.types(i).rule): an expression,
-%            e.g. '0' or '0.5*x{-1}', or struct('expr', <expression>,
-%            'params', struct of numbers)
+%            e.g. '0' or '0.65*x{-1} + 0.35*self{-1}', or struct('expr',
+%            <expression>, 'params', struct of numbers)
 %     x      the learning variable the type forecasts
 %     k      the type name
 %     info   'lagged' (data up to t-1: every data term needs a lag >= 1) |
@@ -16,21 +16,27 @@ function R = rule_terms(rule, x, k, info, tvars)
 %   Terms of the expression (linear in them; numbers, + - * / and
 %   parentheses otherwise; lags written v{-k}):
 %     x          the variable itself (x{-1}, x{-2}, ...; x = period t under 'current')
+%     self       the type's own forecast, with a lag of 1 or more: self{-1} is the
+%                forecast of x_t made in t-1 (adaptive expectations)
+%     mean       the mean of x that the type learns: parameter alpha_<x>__<k>, updated
+%                every quarter by least squares on a constant with the type's gain
+%                (with gain.rule = 'decreasing' the average of the data so far); no lag
 %     <param>    a constant of struct(..., 'params', ...): model parameter
 %                <param>__<k>, no lag
 %     <name>     any other transition variable of the model, with a lag
-%   Functions are errors. The terms self, mean, dn and re1(...) are not
-%   supported.
+%   Functions are errors, and so are the terms dn and re1(...) of earlier versions.
 %
 %   Output R (struct)
 %     .text          IRIS right-hand side of <x>_exp1_<k> = ...
 %     .mexpr         MATLAB expression in v(j), one j per term (engine
 %                    evaluation: f = str2func(['@(v) ' R.mexpr]))
-%     .terms         struct array, one per term: kind ('var' | 'param'), name
-%                    (variable or parameter), lag (>= 0)
+%     .terms         struct array, one per term: kind ('var' | 'self' | 'mean' |
+%                    'param'), name (variable, parameter or ''), lag (>= 0)
 %     .param_names   struct: param -> model parameter name '<param>__<k>'
 %     .param_values  struct: param -> value
 %     .maxlag        largest data lag
+%     .self_maxlag   largest lag of self (0 = no own forecast in the rule)
+%     .mean_param    'alpha_<x>__<k>' with the term mean, '' without
 %     .expr          the expression as given
 %
 %   Errors hetlearn:types:rule (syntax, unknown names, timing, nonlinear
@@ -56,7 +62,7 @@ end
 pn = fieldnames(params)';
 
 R = struct('text', '', 'mexpr', '', 'terms', struct('kind', {}, 'name', {}, 'lag', {}), ...
-    'param_names', struct(), 'param_values', struct(), 'maxlag', 0, 'expr', expr);
+    'param_names', struct(), 'param_values', struct(), 'maxlag', 0, 'self_maxlag', 0, 'mean_param', '', 'expr', expr);
 for i = 1:numel(pn)
     R.param_names.(pn{i}) = sprintf('%s__%s', pn{i}, k);
     R.param_values.(pn{i}) = double(params.(pn{i}));
@@ -105,6 +111,20 @@ while p <= n
         case 'x'
             [R, j] = add_term(R, 'var', x, check_lag(lag, minLag, nm, where, info));
             [txt, mx] = put(txt, mx, var_text(x, lag), j);
+        case 'self'
+            if ~tk.braced || lag < 1
+                error(ID, '%s: self needs a lag of 1 or more (self{-1} = the forecast made last period).', where);
+            end
+            [R, j] = add_term(R, 'self', '', lag);
+            R.self_maxlag = max(R.self_maxlag, lag);
+            [txt, mx] = put(txt, mx, var_text(sprintf('%s_exp1_%s', x, k), lag), j);
+        case 'mean'
+            if tk.braced
+                error(ID, '%s: mean is the belief in force in t and takes no lag.', where);
+            end
+            R.mean_param = sprintf('alpha_%s__%s', x, k);
+            [R, j] = add_term(R, 'mean', '', 0);
+            [txt, mx] = put(txt, mx, R.mean_param, j);
         otherwise
             if any(strcmp(pn, nm))
                 if tk.braced
@@ -116,8 +136,8 @@ while p <= n
                 [R, j] = add_term(R, 'var', nm, check_lag(lag, minLag, nm, where, info));
                 [txt, mx] = put(txt, mx, var_text(nm, lag), j);
             else
-                error(ID, ['%s: unknown name %s (terms: x, the constants in params, or a transition variable of ' ...
-                    'the model; self, mean, dn and re1 are not supported).'], where, nm);
+                error(ID, ['%s: unknown name %s (terms: x, self{-k}, mean, the constants in params, or a transition ' ...
+                    'variable of the model).'], where, nm);
             end
     end
 end
