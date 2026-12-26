@@ -11,7 +11,7 @@ Diebold-Mariano; RMSE, root-mean-square error; SW07, the Smets and Wouters (2007
 | `setup_paths()` | Starts IRIS unless started; adds the toolbox, the IRIS patch (first on the path), `config/` and `scenarios/` with subfolders |
 | `L = run_applications(groups, ...)` | Runs groups `'app1'`-`'app6'`, `'var1'`-`'var5'`, `'eval'`, `'all'` (default), a scenario id, or a cell of these; `'decompose'`; `'eval_part', variants, parts [, K]`; `'eval_merge'`. Logs every run in `results/run_log.csv` and returns this call's rows |
 | `o = master_options()` | The project-wide partial option tree (`config/master_options.m`) |
-| `run_br_app1(cmd)` | The twelve [further expectation rules](../applications/app7-rules.md) in Application 1: `'check'`, `'run'`, `'csv'`, `'ids'` |
+| `run_br_app1(cmd)` | The thirteen [further expectation rules](../applications/app7-rules.md) in Application 1: `'check'`, `'run'`, `'csv'`, `'ids'` |
 | `run_br_portfolio(cmd)` | Their impulse responses and Kalman RMSE: `'irf'`, `'rmse'`, `'check'`, `'csv'`, `'ids'` |
 | `run_tests(only)` | Test suites (in `tests/`; `addpath('tests')` first) |
 
@@ -59,7 +59,8 @@ Diebold-Mariano; RMSE, root-mean-square error; SW07, the Smets and Wouters (2007
 
 `res.learning.<x>` holds IRIS Series: the beliefs named like the model parameters
 (`alpha_<x>`, `beta_<x>`, or `beta_<x>__<u>_l<lag>`), `R_<param>` (diagonal of the RLS moment
-matrix, or with Kalman-filter learning the variances of the coefficients), `gain` (and `gain_R` with the
+matrix; with Kalman-filter learning the variances of the coefficients, with social learning their variances
+across agents), `gain` (NaN with these two; and `gain_R` with the
 endogenous gain), and for learning variables `n1`, `n2`,
 `n1_model`, `zetaRE`, `zetaBR`, `FE_RE`, `FE_BR`, `fRE`, `fBR`. Runs with several agent types name these series after the types
 ([Further expectation rules](../options/further-expectation-rules.md#outputs)).
@@ -92,7 +93,7 @@ endogenous gain), and for learning variables `n1`, `n2`,
 | `projection_alm_shares` | Still unstable: last quarter's model shares stayed in force |
 | `projection_level` | An economy of a [level-k type](../options/further-expectation-rules.md#level-k-agents) had no unique stable solution: every belief went back to its value before the update |
 | `explosive` | A model without leads was simulated without a stable solution |
-| `rls_missing` | Missing data for a PLM equation; that equation kept its beliefs, and its gain stays for the next quarter with data. With Kalman-filter learning the beliefs still move back toward the initial ones |
+| `rls_missing` | Missing data for a PLM equation; that equation kept its beliefs, and its gain stays for the next quarter with data. With Kalman-filter learning the beliefs still move back toward the initial ones; with social learning there is no news and no copying |
 | `shares_nan` | Non-finite shares; the previous fitness and shares were kept |
 | `gain_bound` | The endogenous gain hit a bound |
 
