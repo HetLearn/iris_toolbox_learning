@@ -77,7 +77,7 @@
 \large Heterogeneous expectations with adaptive learning and switching\\ in IRIS models}
 \author{Tolga \"Ozden\thanks{Code and documentation:
   \url{https://github.com/HetLearn/iris_toolbox_learning}, released under the MIT License.}}
-\date{Version of 24 December 2026. Tested with IRIS 20230622 and MATLAB R2025a.}
+\date{Version of 26 December 2026. Tested with IRIS 20230622 and MATLAB R2025a.}
 
 \begin{document}
 \maketitle
@@ -119,7 +119,7 @@ IRIS-readable database, the observables and a filter range. The toolbox
   \item runs an RE Kalman filter and smoother over the data (Section~\ref{sec:history});
   \item lets the learners form beliefs over the history, by recursive least squares (RLS) on
         a perceived law of motion (PLM), the reduced-form forecasting rule they estimate, or by sample
-        autocorrelations or a Kalman filter, while the population shares follow a discrete-choice
+        autocorrelations, a Kalman filter or social learning, while the population shares follow a discrete-choice
         rule on past squared forecast errors (Sections~\ref{sec:plm}--\ref{sec:switching});
   \item forecasts one quarter at a time from a forecast origin: in each quarter the model is
         solved with the beliefs and shares in force and simulated for that quarter only, and the
@@ -176,9 +176,9 @@ none of them takes the two-type code described here.
 
 The time-varying Kalman history (\code{history.mode = 'kalman'}) belongs to the
 extensions but works with two types, so Section~\ref{sec:kalman} documents its two-type form.
-Sample autocorrelation learning and Kalman-filter learning (\code{beliefs.update = 'sac'} and
-\code{'kf'}) are recursions of the learners and work with two types and in every stage; they are in
-Sections~\ref{sec:sac} and~\ref{sec:kf}.
+Sample autocorrelation learning, Kalman-filter learning and social learning (\code{beliefs.update = 'sac'},
+\code{'kf'} and \code{'social'}) are recursions of the learners and work with two types and in every stage; they are in
+Sections~\ref{sec:sac}, \ref{sec:kf} and~\ref{sec:social}.
 
 \subsection{How an option is documented}
 
@@ -215,7 +215,7 @@ the scenario's \code{cfg}, each layer overriding the previous one field by field
         without \code{dr} gives \code{dr} weight 0);
   \item \emph{free-form}, merged without name checks: \code{param_values}, \code{beliefs.init.values},
         \code{beliefs.plm.by_var}, \code{beliefs.plm.derived} (must hold strings),
-        \code{gain.by_var}, \code{shares.fixed_n2} (as a struct), \code{shocks.add},
+        \code{beliefs.social.by_var}, \code{gain.by_var}, \code{shares.fixed_n2} (as a struct), \code{shocks.add},
         \code{report};
   \item strings become char; a char where a cellstr is expected becomes a one-element cellstr
         (\code{expectations.variables} other than \code{'all'}, \code{shares.master},
@@ -275,7 +275,7 @@ $\fBR_t(x)$ & learners' forecast of $x_{t+1}$ made in $t$ & \code{x_exp1_BR} \\
 $n_{1,t}$, $n_{2,t}$ & discrete-choice RE and learner shares computed at the end of $t$ & \code{res.learning.<x>.n1}, \code{n2} \\
 $n^{m}_{1,t}$ & RE share in the model in quarter $t$ & parameter \code{n1_x}; \code{n1_model} \\
 $\phi_t$ & PLM coefficients at the end of $t$ (in force in $t+1$) & \code{S.phi.<target>} \\
-$R_t$ & RLS second-moment matrix (with \code{'kf'} the covariance matrix of the coefficients) & \code{S.R.<target>} \\
+$R_t$ & RLS second-moment matrix (with \code{'kf'} the covariance matrix of the coefficients, with \code{'social'} the one across agents) & \code{S.R.<target>} \\
 $z_{t-1}$ & regressor vector of a PLM equation, entries dated $t-1$ or earlier & \code{Z} in \code{update_learning.m} \\
 $g_t$ & gain of the RLS update at the end of $t$ & \code{res.learning.<target>.gain} \\
 $\gamma_0$ & constant gain & \code{gain.value} \\
@@ -1197,24 +1197,27 @@ RLS update uses the data of that quarter.
 \subsubsection{\texorpdfstring{\codem{beliefs.update}}{beliefs.update}}\label{opt:beliefs-update}
 \begin{optspec}
   \item[Default] \code{'rls'}.
-  \item[Values] \code{'rls'}, \code{'sac'}, \code{'kf'}, \code{'fixed'}.
+  \item[Values] \code{'rls'}, \code{'sac'}, \code{'kf'}, \code{'social'}, \code{'fixed'}.
   \item[Math] \code{'rls'}: \eqref{eq:rlsR}--\eqref{eq:rlsphi}. \code{'sac'}:
         \eqref{eq:sac}--\eqref{eq:sacphi}. \code{'kf'}: \eqref{eq:kfbelief}--\eqref{eq:kfstart}.
+        \code{'social'}: \eqref{eq:socialnews}--\eqref{eq:socialint}.
         \code{'fixed'}: $\phi_t = \phi_0$, $R_t = R_0$ for all $t$.
   \item[Assumptions] \code{'rls'}: constant and slopes are free regression coefficients.
         \code{'sac'}: learners match the mean and the first-order autocorrelation of each
         variable. \code{'kf'}: learners believe that the coefficients move around their initial
-        values. \code{'fixed'}: learners keep their initial rule; forecasts still move with
+        values. \code{'social'}: every learner has coefficients of its own, receives news and copies
+        others whose coefficients would have forecast better. \code{'fixed'}: learners keep their initial rule; forecasts still move with
         the data and shares still switch.
   \item[Interactions] \code{'sac'} needs an AR(1) PLM with a constant for every equation
         (\code{hetlearn:rls:sacPlm}) and uses the gain rules of Section~\ref{sec:gain}. \code{'kf'}
-        takes any PLM, reads \code{beliefs.kf} and none of the options \code{gain.*}. With \code{'fixed'} no gain is computed, the gain state stays unchanged, and the
+        takes any PLM, reads \code{beliefs.kf} and none of the options \code{gain.*}; so does
+        \code{'social'} with \code{beliefs.social}. With \code{'fixed'} no gain is computed, the gain state stays unchanged, and the
         PLM part of the facility has nothing to check; the ALM check can still keep the
         previous model shares (the belief revert is skipped because nothing changed).
         \code{'fixed'} with \code{beliefs.init.method = 'user'} gives a run with given
         forecasting rules.
   \item[Code] \code{+engine/update_learning.m}, \code{+engine/start_beliefs.m},
-        \code{+rls/update.m}, \code{+rls/sac.m}, \code{+rls/kf.m}.
+        \code{+rls/update.m}, \code{+rls/sac.m}, \code{+rls/kf.m}, \code{+rls/social.m}.
   \item[Example]
 \begin{lstlisting}
 cfg.beliefs.update = 'fixed';
@@ -1386,6 +1389,253 @@ cfg.beliefs.kf.errors = 'separate';
 \end{lstlisting}
 \end{optspec}
 
+\subsection{Social learning}\label{sec:social}
+
+With \code{beliefs.update = 'social'} every learner has PLM coefficients of its own, and nobody runs a
+regression \citep{arifovic2013,grimaud2025}. In every quarter, separately for the PLM of each variable:
+\begin{enumerate}[nosep]
+  \item \emph{News.} A share $p$ of the agents changes its coefficients by a random amount (mutation).
+  \item \emph{Comparison.} The coefficients of an agent are judged by the errors that they would have made
+        in the past, with less weight on older errors (fitness).
+  \item \emph{Copying.} The agents meet in pairs, and both leave with the more accurate coefficients of the
+        two (tournament selection).
+\end{enumerate}
+The model uses the average belief. If $\phi^{i}_{v,t}$ are the coefficients of agent $i$ at the end of $t$,
+$\phi_{v,t}$ is their mean over $i$ and
+$V_{v,t}$ their covariance matrix across agents, the disagreement. The code is in \code{+rls/social.m}. The words in parentheses are
+those of the literature on genetic algorithms. The authors of the second paper provide a toolbox for Dynare
+(\url{https://data.mendeley.com/datasets/fzmx3vkt66}).
+
+\paragraph{News.} Let $k$ be the number of coefficients that the agents learn, $R_{v,0}$ the second moments of
+their regressors behind the initial beliefs (Section~\ref{sec:init}) and $\nu_v$ the size of the news. The
+news is normal with mean zero and covariance matrix
+\begin{equation}\label{eq:socialnews}
+  N_v = \frac{\nu_v^2}{k}\, R_{v,0}^{-1}, \qquad
+  \nu_v = \codem{size}\cdot\sqrt{E\bigl[(v_t - \phi_{v,0}\transp z_{v,t-1})^2\bigr]} .
+\end{equation}
+News $\xi$ changes the forecast by $\xi\transp z$, and $E[z\transp N_v z] = \mathrm{tr}(N_v R_{v,0}) = \nu_v^2$. So
+$\nu_v$ is the standard deviation of this change for regressors of typical size. The change does not depend on the units
+or the origin of the regressors: with $Az$ in place of $z$ the same forecast has the coefficients
+$(A\transp)^{-1}\phi$, and $N_v$ becomes $(A\transp)^{-1}N_vA^{-1}$, the covariance matrix of the
+transformed news. The expectation in~\eqref{eq:socialnews} is taken over the economy or the sample behind the
+initial beliefs, as for the Kalman filter (Section~\ref{sec:kf}).
+
+\paragraph{Accuracy.} With $\psi$ = \code{beliefs.social.memory} the loss of the coefficients $\phi$ at the end of
+$t$ is
+\begin{equation}\label{eq:socialloss}
+  \Lambda_{v,t}(\phi) = \sum_{j\ge0}\psi^{\,j}\bigl(v_{t-j} - \phi\transp z_{v,t-1-j}\bigr)^2
+   = \frac{1}{1-\psi}\,(\phi-b_{v,t})\transp B_{v,t}\,(\phi-b_{v,t}) + \text{const},
+\end{equation}
+where $b_{v,t}$ and $B_{v,t}$ are the coefficients and the second moments of a regression with the constant
+gain $1-\psi$, that is~\eqref{eq:rlsR}--\eqref{eq:rlsphi} with $g_{v,t} = 1-\psi$. This follows from
+$\Lambda_{v,t}(\phi) = \psi\Lambda_{v,t-1}(\phi) + (v_t-\phi\transp z_{v,t-1})^2$, because the recursions for $B_{v,t}$
+and $B_{v,t}b_{v,t}$ have the same weights. They start at $b_{v,0} = \phi_{v,0}$ and
+$B_{v,0} = R_{v,0}$, which stand for the quarters before the first one. So no past data are stored, only $B_{v,t}$ and $B_{v,t}b_{v,t}$, and the agents move
+toward $b_{v,t}$. The target of social learning is a constant-gain regression. What differs from least
+squares is how, and how fast, the beliefs get there.
+
+\paragraph{Very many agents} (\code{agents = Inf}). No random numbers are drawn. All agents receive news in every
+quarter, with the covariance matrix $pN_v$. This gives the same variance in the population as news $N_v$ for a share $p$. The
+beliefs before copying are treated as normally distributed, with mean $m = \phi_{v,t-1}$ and covariance matrix
+$\tilde V = V_{v,t-1} + pN_v = CC\transp$. The subscripts are left out here. For one coefficient, with $\Delta = (m-b)/\sqrt{\tilde V}$,
+\begin{equation}\label{eq:socialone}
+  \phi_{t} = m - \sqrt{\tilde V/\pi}\;\mathrm{erf}(\Delta), \qquad
+  V_{t} = \tilde V\Bigl(1 - \tfrac1\pi\bigl[2e^{-\Delta^2} + \mathrm{erf}(\Delta)^2\bigr]\Bigr) .
+\end{equation}
+For several coefficients, with $u$ a standard normal vector of length $k$,
+\begin{equation}\label{eq:socialmany}
+\begin{gathered}
+  q = \frac{a}{|a|}, \qquad a = C\transp B\,\bigl(\sqrt2\,(m - b) + Cu\bigr), \qquad \bar q = E[q],\quad H = E[u\,q\transp],\\
+  \phi_{t} = m - \tfrac{1}{\sqrt\pi}\,C\bar q, \qquad
+  V_{t} = C\Bigl(I - \tfrac{1}{\sqrt{2\pi}}(H+H\transp) - \tfrac1\pi\,\bar q\bar q\transp\Bigr)C\transp .
+\end{gathered}
+\end{equation}
+
+\emph{Derivation.} Two agents who meet have coefficients $\phi^1$ and $\phi^2$, independent draws from
+$\mathcal N(m,\tilde V)$. Write $\phi^1 = c+h$ and $\phi^2 = c-h$. The midpoint $c\sim\mathcal N(m,\tilde V/2)$ and half
+the difference $h\sim\mathcal N(0,\tilde V/2)$ are independent. By~\eqref{eq:socialloss} the difference of the losses
+$\Lambda(\phi^1)-\Lambda(\phi^2)$ is proportional to $(c-b)\transp Bh$, so the more accurate coefficients are
+$\phi^{*} = c - \mathrm{sign}\bigl((c-b)\transp Bh\bigr)\,h$. For a given $c$, let $w = B(c-b)$. As $h$ is
+normal,
+\begin{equation*}
+  E\bigl[\mathrm{sign}(w\transp h)\,h \,\big|\, c\bigr] = \frac{\tilde Vw}{\sqrt{\pi\,w\transp\tilde Vw}}
+   = \frac{1}{\sqrt\pi}\,C\,\frac{C\transp w}{|C\transp w|} .
+\end{equation*}
+With $c = m + Cu/\sqrt2$ the last fraction is $q$, and the expectation over $u$ gives $\phi_t = E[\phi^{*}]$. The sign
+drops out of $hh\transp$, so
+\begin{equation*}
+  E[\phi^{*}\phi^{*\prime}] = E[cc\transp] + E[hh\transp]
+     - \tfrac{1}{\sqrt\pi}\bigl(E[c\,q\transp]\,C\transp + C\,E[q\,c\transp]\bigr),
+\end{equation*}
+with $E[cc\transp]+E[hh\transp] = \tilde V + mm\transp$ and $E[c\,q\transp] = m\bar q\transp + CH/\sqrt2$. Subtracting $\phi_t\phi_t\transp$ gives
+$V_t$. For $k=1$, $q = \mathrm{sign}(c-b)$, $\bar q = \mathrm{erf}(\Delta)$ and
+$H = 2e^{-\Delta^2}/\sqrt{2\pi}$, which is~\eqref{eq:socialone}.
+
+\emph{The expectations} $\bar q$ and $H$ are one-dimensional integrals. Let $C\transp BC = Q\,\mathrm{diag}(\lambda_1,\dots,\lambda_k)\,Q\transp$
+with the matrix of eigenvectors $Q$. The components of $Q\transp a$ are $\mu_i + \lambda_i u_i$, with
+$\mu = \sqrt2\,Q\transp C\transp B(m-b)$ and independent standard normal $u_i$ (the elements of $Q\transp u$). With $\rho_i(\tau) = 1/(1+2\tau^2\lambda_i^2)$ and
+$F(\tau) = \prod_i\rho_i(\tau)^{1/2}\exp\bigl(-\tau^2\sum_i\mu_i^2\rho_i(\tau)\bigr)$, let
+\begin{equation}\label{eq:socialint}
+\begin{gathered}
+  I_i = \frac{2}{\sqrt\pi}\int_0^\infty F\rho_i\,d\tau, \qquad
+  J_{ij} = \frac{2}{\sqrt\pi}\int_0^\infty 2\tau^2F\rho_i\rho_j\,d\tau, \\
+  (Q\transp\bar q)_i = \mu_iI_i, \qquad
+  \bigl(Q\transp(H+H\transp)Q\bigr)_{ij} = 2\lambda_iI_i\,1_{\{i=j\}} - (\lambda_i+\lambda_j)\,\mu_i\mu_jJ_{ij} .
+\end{gathered}
+\end{equation}
+These follow from $1/|a| = (2/\sqrt\pi)\int_0^\infty e^{-\tau^2|a|^2}d\tau$. For a given $\tau$ the expectation $E[e^{-\tau^2|a|^2}]$ is $F(\tau)$. Under the
+weight $e^{-\tau^2|a|^2}/F(\tau)$ the elements stay independent and normal, $u_i$ with the variance $\rho_i$ and the mean
+$-2\tau^2\lambda_i\mu_i\rho_i$. So $\mu_i+\lambda_iu_i$ has the mean $\mu_i\rho_i$, and
+$E[u_i(\mu_i+\lambda_iu_i)] = \lambda_i\rho_i - 2\tau^2\lambda_i\mu_i^2\rho_i^2$. Integration over $\tau$ gives~\eqref{eq:socialint}. The code
+uses the trapezoidal rule after a substitution $\tau\propto\sinh(\cdot)$, with an error below $10^{-10}$. The result does not depend on the order, the units or the
+origin of the regressors. It is a smooth function of the parameters, which an estimation needs (Section~\ref{sec:posterior}).
+
+\paragraph{Quiet times and the start.} Suppose that the average belief is the best one, $m = b$, and that
+$\tilde V$ is proportional to $B^{-1}$. Copying then takes away the same share of the variance in every direction,
+\begin{equation}\label{eq:socialquiet}
+  \bar c_k = \frac{2\,\Gamma\bigl(\frac{k+1}{2}\bigr)}{k\sqrt\pi\;\Gamma\bigl(\frac k2\bigr)}, \qquad
+  \bar c_1 = \tfrac2\pi, \quad \bar c_2 = \tfrac12, \qquad\text{and}\qquad
+  V = \frac{1-\bar c_k}{\bar c_k}\,p\,N_v
+\end{equation}
+is the disagreement at which news and copying balance. The beliefs start with $\phi_{v,0}$ on average and this
+$V$ as $V_{v,0}$. With a finite number of agents the first coefficients are drawn from this distribution and
+shifted so that their mean is exactly $\phi_{v,0}$.
+
+\paragraph{Speed limit.} Take one coefficient. After a large shift $|\Delta|$ is large. By~\eqref{eq:socialone} the average belief then moves by
+$\sqrt{\tilde V/\pi}$ and the variance falls to $\tilde V(1-1/\pi)$, so $\tilde V$ settles at $\pi pN_v$ and the step
+at $\sqrt{pN_v}$ a quarter: $\sqrt p$ times the size of the news, however large the errors are. Least squares moves
+in proportion to the error. Under social learning an outlier therefore moves the beliefs little, and a lasting shift is learned
+slowly.
+
+\paragraph{A finite number of agents.} The three steps are simulated. Each agent receives news with probability $p$, the
+pairs are random, and in a tie the coefficients of the first agent are kept. The random numbers depend only on
+\code{seed}, on the PLM equation and on the number of quarters since learning began. Runs with the same options, for example with and
+without a shock, thus use the same news, and so do all draws of a density forecast.
+
+\paragraph{How close the two are.} When all agents receive news ($p=1$), the average belief from~\eqref{eq:socialone} or~\eqref{eq:socialmany} is
+about ten times closer to that of 100,000 simulated agents than the average of 300 agents is. When news is rare, most simulated agents stay close to
+the best beliefs and few are far away, so the distribution is not normal. The agents then disagree less than the formula says: with
+one coefficient and $p=0.3$ the variance in quiet times is about a quarter of~\eqref{eq:socialquiet}. The average beliefs of the two still
+move closely together.
+
+\paragraph{Learning only the long-run values.} The agents of \citet{grimaud2025} know the RE solution except for the
+long-run values of the forecast variables. In the toolbox this is one agent type of kind \code{'re_mean'}, the anchored RE
+forecast plus a learned mean of its error (user guide, Section~7.2):
+\begin{lstlisting}
+cfg.expectations.mode = 'learning';         % no RE agents
+cfg.expectations.variables = {'y', 'pi'};   % the variables that the agents forecast
+cfg.expectations.types = {struct('name', 'SL', 'kind', 're_mean')};
+cfg.beliefs.update = 'social';
+cfg.beliefs.social = struct('agents', 300, 'unit', 'model', 'size', 0.3);
+\end{lstlisting}
+Take one forward-looking variable, $x_t = \beta\Eagg_t x_{t+1} + w_t$ with exogenous $w_t$. In the paper agent $i$ believes that the
+long-run value differs from the steady state by $a^i$ and forecasts as if everybody shared this belief. Let $D$ be the effect of a common belief on
+$x$, so that agent $i$ forecasts $\fRE_t(x) + (1+D)a^i$. Then $D = \beta(1+D)$, hence $D = \beta/(1-\beta)$. With the average belief $\bar a$ the outcome is
+$x_t = x^{\RE}_t + \beta(1+D)\bar a = x^{\RE}_t + D\bar a$. An agent of the toolbox forecasts $\fRE_t(x) + \alpha^i$. With
+$\alpha^i = (1+D)a^i$ the forecasts, the past errors, the outcomes of all comparisons and the average forecast are the same.
+The two versions therefore agree agent by agent if the news about $\alpha$ is larger by the factor $1+D$. With several forward-looking variables the solution for given beliefs is still
+the same, but a forecast in the paper depends on the agent's beliefs about all variables, which are copied one variable at a
+time. Results are then close, not identical.
+
+\paragraph{Missing data.} An equation with a missing value logs \code{rls_missing}. Its beliefs stay as they are: no news, no
+copying, and the quarter does not enter~\eqref{eq:socialloss}.
+
+\paragraph{Projection facility.} When the PLM part of the facility (Section~\ref{sec:facilitysettings}) refuses a block,
+all agents keep their beliefs of $t-1$ about the variables of the block, and those about other variables move on. The revert of the ALM check restores
+the beliefs of all agents about every variable.
+
+\paragraph{Records.} \code{R_<param>} is the diagonal of $V_{v,t}$, the variance of the coefficient across agents. \code{gain} is
+NaN. The options \code{gain.*} are not used.
+
+\paragraph{Tests.} \code{test_social} compares the simulation with the algorithm written out agent by agent, squared errors summed over the
+whole past (S1), \eqref{eq:socialone} with numerical integrals (S2), and~\eqref{eq:socialmany} with integrals over the plane for two coefficients and with two million
+simulated pairs for three and eight (S3). It also checks~\eqref{eq:socialquiet} and the speed limit (S5), and that the units, the origin and the order of the regressors do not matter (S6). Three checks compare with
+\citet{grimaud2025}: the solution of their economy for given beliefs (S15), the factor $1+D$ with one forward-looking variable (S16), and variances of their
+Table~1 (S17).
+
+\subsubsection{\texorpdfstring{\codem{beliefs.social.agents}, \codem{.seed}}{beliefs.social.agents, .seed}}\label{opt:beliefs-social-agents}
+\begin{optspec}
+  \item[Default] \code{Inf}, \code{0}.
+  \item[Values] an even whole number of at least 2, or \code{Inf}; a whole number from 0 to $2^{32}-1$.
+  \item[Math] \code{Inf}: \eqref{eq:socialone}--\eqref{eq:socialint}. A finite number: the three steps, simulated.
+  \item[Assumptions] \code{Inf}: very many agents whose beliefs are normally distributed before they copy.
+        \citet{grimaud2025} use 300 agents.
+  \item[Interactions] read only under \code{beliefs.update = 'social'}, like every option \code{beliefs.social.*}; a
+        value without it gives the warning \code{hetlearn:options:noEffect}. \code{seed} matters only with a finite number. An
+        estimation needs \code{Inf} (Section~\ref{sec:posterior}; warning \code{hetlearn:estimate:agents}).
+  \item[Code] \code{+rls/social.m}, \code{load_options.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.update = 'social';
+cfg.beliefs.social.agents = 300;
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{beliefs.social.probability}}{beliefs.social.probability}}\label{opt:beliefs-social-probability}
+\begin{optspec}
+  \item[Default] \code{0.3} \citep{grimaud2025}.
+  \item[Values] a number in $(0, 1]$.
+  \item[Math] $p$, the share of the agents who receive news about a variable in a quarter.
+  \item[Assumptions] the draws are independent across agents, variables and quarters.
+  \item[Interactions] with \code{agents = Inf} only $pN_v$ enters, that is the product of the probability and the squared size. A
+        probability of 0.3 with the size 0.3 is then the same as a probability of 1 with the size
+        $0.3\sqrt{0.3}$, and an estimation can identify only one of the two. With simulated agents the two differ.
+  \item[Code] \code{+rls/social.m}, \code{load_options.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.social.probability = 1;    % news for everybody
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{beliefs.social.size}, \codem{.by_var}, \codem{.unit}}{beliefs.social.size, .by\_var, .unit}}\label{opt:beliefs-social-size}
+\begin{optspec}
+  \item[Default] \code{0.3} \citep{grimaud2025}, \code{struct()}, \code{'error'}.
+  \item[Values] a finite number $> 0$; \code{by_var.<x> = s} with $s > 0$; \code{'error'}, \code{'model'}.
+  \item[Math] $\nu_v$ in~\eqref{eq:socialnews}, the standard deviation of the change that the news makes in the forecast.
+        \code{by_var.<x>} replaces \code{size} for the variable $x$. \code{'error'}: the size is measured in standard deviations of
+        the forecast error at the initial beliefs. \code{'model'}: $\nu_v$ is the number itself, in the units of the model.
+  \item[Assumptions] a larger value makes the average belief follow the data faster and the agents disagree more.
+  \item[Interactions] see \code{beliefs.social.probability}. A name in \code{by_var} that is not a learned variable gives the
+        warning \code{hetlearn:options:noEffect}. With \code{'error'} the run stops with \code{hetlearn:rls:socialNews}
+        when the initial beliefs make no errors. Linearly dependent regressors are \code{hetlearn:rls:socialMoments}.
+  \item[Code] \code{+engine/start_beliefs.m}, \code{+rls/social.m}, \code{load_model.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.social.by_var.pinf = 0.5;
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{beliefs.social.memory}}{beliefs.social.memory}}\label{opt:beliefs-social-memory}
+\begin{optspec}
+  \item[Default] \code{0.8} \citep{grimaud2025}.
+  \item[Values] a number in $[0, 1)$.
+  \item[Math] $\psi$ in~\eqref{eq:socialloss}.
+  \item[Assumptions] the best beliefs are those of a regression with the constant gain $1-\psi$. At 0 the agents compare the
+        errors of the last quarter only.
+  \item[Interactions] independent of \code{switching.memory}, which weighs the past errors in the choice between RE and learning.
+  \item[Code] \code{+rls/social.m}, \code{load_options.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.social.memory = 0.95;      % regression gain 0.05
+\end{lstlisting}
+\end{optspec}
+
+\subsubsection{\texorpdfstring{\codem{beliefs.social.coefficients}}{beliefs.social.coefficients}}\label{opt:beliefs-social-coefficients}
+\begin{optspec}
+  \item[Default] \code{'all'}.
+  \item[Values] \code{'all'}, \code{'constant'}.
+  \item[Math] \code{'constant'}: the slopes keep their values in $\phi_{v,0}$, $k=1$, and the target in~\eqref{eq:socialloss} is $v_t$ minus
+        the part of the forecast that the slopes give. The regressor is 1, so $R_{v,0}$ is 1 as well.
+  \item[Assumptions] \code{'constant'}: the agents know how the variable moves around its mean and learn from each other about its level.
+  \item[Interactions] \code{'constant'} needs a PLM with a constant for every equation (\code{hetlearn:rls:socialPlm}).
+  \item[Code] \code{+rls/social.m}.
+  \item[Example]
+\begin{lstlisting}
+cfg.beliefs.update = 'social';
+cfg.beliefs.social.coefficients = 'constant';
+\end{lstlisting}
+\end{optspec}
+
 \subsection{Gain rules}\label{sec:gain}
 
 The gain $g_{v,t}$ of each equation comes from the function \code{hetlearn.gain.<rule>} named by
@@ -1411,7 +1661,7 @@ $g_{v,t} = \gamma_0$ (or the \code{gain.by_var} value of the equation). With
   \item[Interactions] \code{gain.value} is the constant gain and the KOZ start value, and is
         not used by \code{'decreasing'}; \code{gain.koz.*} matter only for \code{'koz'} and
         \code{gain.decreasing.t0} only for \code{'decreasing'}; with
-        \code{beliefs.update = 'fixed'} or \code{'kf'} no rule is called.
+        \code{beliefs.update = 'fixed'}, \code{'kf'} or \code{'social'} no rule is called.
   \item[Code] \code{+gain/constant.m}, \code{+gain/koz.m}, \code{+gain/decreasing.m},
         \code{+engine/update_learning.m}.
   \item[Example]
@@ -1733,8 +1983,8 @@ RLS update uses that quarter's data.
         \code{'presample'} (\code{+engine/kalman_history.m}): the same regressions over the quarters
         before \code{beliefs.init.date}, with the filtered values $x_{s|s}$ of each quarter $s$.
         \code{'user'} (\code{+init/user.m}): the values given, the RE moments for anything not
-        given. With \code{beliefs.update = 'sac'} and \code{'kf'} the state of the recursion is
-        started from the same beliefs and moments (Sections~\ref{sec:sac} and~\ref{sec:kf}).
+        given. With \code{beliefs.update = 'sac'}, \code{'kf'} and \code{'social'} the state of the recursion is
+        started from the same beliefs and moments (Sections~\ref{sec:sac}, \ref{sec:kf} and~\ref{sec:social}).
   \item[Assumptions] \code{'re_moments'}: learners start at the least-squares projection that the
         moments of the RE economy imply. The model is the loaded model of
         the run at $n_1=1$: the RE model of the scenario, the RE(t-1) model under
@@ -3426,6 +3676,11 @@ function of $\theta$ as long as the set of these quarters stays the same, and it
 changes. The code records the set as a text, the signature of $\theta$, and the methods below compare
 signatures.
 
+\paragraph{Social learning} (Section~\ref{sec:social}) needs \code{beliefs.social.agents = Inf} in an estimation. The beliefs are then
+a smooth function of $\theta$. With simulated agents other agents win the comparisons when $\theta$ changes a little,
+and the likelihood jumps at many points. No signature records these jumps, so the search for the mode and the Hessian are not
+reliable (warning \code{hetlearn:estimate:agents}).
+
 \subsection{Priors}\label{sec:priors}
 
 \begin{center}
@@ -3578,10 +3833,12 @@ $\tau = 0.1,\dots,0.9$; the values by $\tau$ and the largest weight of a single 
   \item[Default] \code{{}} (nothing to estimate: \code{hetlearn.estimate} stops).
   \item[Values] a cell array with one row per parameter: name, prior, its two numbers, lower and upper bound, start value; the
         last three may be \code{[]} or left out. Names: parameters of the package, \code{std_<shock>}, or paths of
-        numbers in \code{gain}, \code{switching}, \code{shares}, \code{beliefs.kf} and \code{expectations.transforms}.
+        numbers in \code{gain}, \code{switching}, \code{shares}, \code{beliefs.kf}, \code{beliefs.social} and
+        \code{expectations.transforms}.
   \item[Math] equation~\eqref{eq:posterior} and the table of Section~\ref{sec:priors}.
   \item[Interactions] an option without effect in the scenario's \code{expectations.mode} is an error; the bounds of an option must
-        lie inside the values \code{hetlearn.load_options} accepts. \code{hetlearn.run} does not read the block
+        lie inside the values \code{hetlearn.load_options} accepts. Of \code{beliefs.social.size} and
+        \code{.probability} only one can be estimated (Section~\ref{opt:beliefs-social-probability}). \code{hetlearn.run} does not read the block
         \code{estimation}.
   \item[Code] \code{+estimation/problem.m}, \code{prior.m}, \code{option_path.m}.
   \item[Example]
@@ -3686,7 +3943,7 @@ Field & Content \\
 \code{paths} & databank over [filter start, $T_0+H$] of every transition and measurement variable and shock: the history to the origin (RE-smoothed, backed out over the inversion, or filtered under the Kalman history), the scenario after it. \code{x_exp1_BR} holds the learners' forecasts over the record dates and NaN before \\
 \code{learning} & struct by PLM target (Section~\ref{sec:learningfields}) \\
 \code{events} & table: \code{date}, \code{type}, \code{variable}, \code{detail}, \code{stage} (Section~\ref{sec:events}) \\
-\code{state} & the learning state at the end of the horizon: \code{phi}, \code{R}, \code{zetaRE}, \code{zetaBR}, \code{n1}, \code{fRE}, \code{fBR}, \code{fe_hist}, \code{phi_hist}, \code{gain}, \code{prev}, \code{n1m_last}, \code{n1m_keep}, and \code{kf} with \code{beliefs.update = 'kf'} \\
+\code{state} & the learning state at the end of the horizon: \code{phi}, \code{R}, \code{zetaRE}, \code{zetaBR}, \code{n1}, \code{fRE}, \code{fBR}, \code{fe_hist}, \code{phi_hist}, \code{gain}, \code{prev}, \code{n1m_last}, \code{n1m_keep}, and \code{kf} or \code{social} with \code{beliefs.update = 'kf'} or \code{'social'} \\
 \code{dates} & \code{origin}, \code{horizon}, \code{init_date}, \code{record} ($t_0,\dots,T_0+H$, or $T_0,\dots$ without history learning), \code{full} \\
 \code{meta} & model, folder, learning variables, name lists, extended file and its MD5, collapse-test results, RE filter hash, fit error, end date and real-time flag, IRIS version, \code{history_mode}, \code{engine_step}, \code{projection_facility}, \code{history_runtime_s}, \code{history_alm_check_s}, \code{history_alm_n_check}, \code{history_alm_n_solve}, \code{forecast_n_solve}, \code{started}, \code{finished}, \code{runtime_s} \\
 \code{loss} & the policy loss (Section~\ref{sec:loss}); empty without \code{spec.policy} \\
@@ -3705,8 +3962,8 @@ auxiliary ones included:
   \item one series per belief parameter (\code{alpha_pinf}, \code{beta_pinf},
         \code{beta_pinf__ygap_l1}, \dots): $\phi_t$, the beliefs at the end of $t$, in force in
         $t+1$ (after the facility, reverted ones included);
-  \item \code{R_<param>}: the diagonal of $R_t$ (of $P^{\phi}_t$ with \code{'kf'});
-  \item \code{gain}: the gain used in $t$ (NaN where there was no update, and with \code{'kf'}); \code{gain_R} under KOZ;
+  \item \code{R_<param>}: the diagonal of $R_t$ (of $P^{\phi}_t$ with \code{'kf'}, of $V_t$ with \code{'social'});
+  \item \code{gain}: the gain used in $t$ (NaN where there was no update, and with \code{'kf'} and \code{'social'}); \code{gain_R} under KOZ;
   \item \code{isAux}, \code{params} (the parameter names).
 \end{itemize}
 For learning variables also: \code{n1}, \code{n2} (discrete-choice shares at the end of $t$),
@@ -3830,6 +4087,14 @@ Option & Default & Section & Page \\
 \code{beliefs.kf.sigma_v} & \code{0.003} & \ref{opt:beliefs-kf-sigma-v} & \pageref{opt:beliefs-kf-sigma-v} \\
 \code{beliefs.kf.sigma_0} & \code{0.03} & \ref{opt:beliefs-kf-sigma-0} & \pageref{opt:beliefs-kf-sigma-0} \\
 \code{beliefs.kf.errors} & \code{'joint'} & \ref{opt:beliefs-kf-errors} & \pageref{opt:beliefs-kf-errors} \\
+\code{beliefs.social.agents} & \code{Inf} & \ref{opt:beliefs-social-agents} & \pageref{opt:beliefs-social-agents} \\
+\code{beliefs.social.probability} & \code{0.3} & \ref{opt:beliefs-social-probability} & \pageref{opt:beliefs-social-probability} \\
+\code{beliefs.social.size} & \code{0.3} & \ref{opt:beliefs-social-size} & \pageref{opt:beliefs-social-size} \\
+\code{beliefs.social.by_var} & \code{struct()} & \ref{opt:beliefs-social-size} & \pageref{opt:beliefs-social-size} \\
+\code{beliefs.social.unit} & \code{'error'} & \ref{opt:beliefs-social-size} & \pageref{opt:beliefs-social-size} \\
+\code{beliefs.social.memory} & \code{0.8} & \ref{opt:beliefs-social-memory} & \pageref{opt:beliefs-social-memory} \\
+\code{beliefs.social.coefficients} & \code{'all'} & \ref{opt:beliefs-social-coefficients} & \pageref{opt:beliefs-social-coefficients} \\
+\code{beliefs.social.seed} & \code{0} & \ref{opt:beliefs-social-agents} & \pageref{opt:beliefs-social-agents} \\
 \code{beliefs.info} & \code{'lagged'} & \ref{opt:beliefs-info} & \pageref{opt:beliefs-info} \\
 \code{beliefs.plm.default} & \code{'ar1'} & \ref{opt:beliefs-plm-default} & \pageref{opt:beliefs-plm-default} \\
 \code{beliefs.plm.by_var} & \code{struct()} & \ref{opt:beliefs-plm-by-var} & \pageref{opt:beliefs-plm-by-var} \\
