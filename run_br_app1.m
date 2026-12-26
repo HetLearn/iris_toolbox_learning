@@ -1,18 +1,19 @@
 function out = run_br_app1(cmd, varargin)
 %RUN_BR_APP1  Application 1 for the bounded-rationality portfolio: runs and the CSV tables of its report.
 %
-%   run_br_app1('check')          load the options of the 14 scenarios (no run): syntax and validation
-%   run_br_app1('run')            run the references a1_re, a1_learn, then the 12 variants of
+%   run_br_app1('check')          load the options of the 15 scenarios (no run): syntax and validation
+%   run_br_app1('run')            run the references a1_re, a1_learn, then the 13 variants of
 %                                 scenarios/sw07/br_portfolio/, in this session
 %   run_br_app1('run', ids)       only these scenario ids (cellstr), in the order given
 %   run_br_app1('csv')            write results/br_portfolio/app1_*.csv from the saved runs
-%   ids = run_br_app1('ids')      the 14 ids in report order (references first)
+%   ids = run_br_app1('ids')      the 15 ids in report order (references first)
 %
-%   The twelve variants (docs/USER_GUIDE.md section 7.7): 1 level-k agents, 5b cognitive
+%   The thirteen variants (docs/USER_GUIDE.md section 7.7): 1 level-k agents, 5b cognitive
 %   discounting on the learning set, 7 myopia and anchoring, 10 diagnostic expectations,
 %   17 four heuristics, 19 target believers, 20 sample autocorrelation learning,
 %   23 intercept learning on the RE forecast error, 24 mean-only learners, 25 AR(2) learners
-%   with the Kalman filter, 26 constant gain 0.018, 27 Bayesian averaging of the RE and the AR(1) forecast.
+%   with the Kalman filter, 26 constant gain 0.018, 27 Bayesian averaging of the RE and the AR(1) forecast,
+%   28 social learning.
 %
 %   Run from the project root (it calls setup_paths if IRIS is not started). Each run is
 %   hetlearn.run(feval(id)) and saves results/<id>/ like any scenario (the references
@@ -30,7 +31,7 @@ function out = run_br_app1(cmd, varargin)
 %   with the beliefs and shares in force, so that run has the same path and shares up to
 %   the last quarter that solves; the tables use it for the shares at the origin and the
 %   path up to the stop, flagged complete = 0.
-%   Sessions: the 14 runs take about 3 minutes in total, so one session is
+%   Sessions: the 15 runs take about 3 minutes in total, so one session is
 %   enough. To split them, run the references first (the variants compare with them), then
 %   give each session its own variants.
 %
@@ -116,7 +117,7 @@ end
 
 
 function V = variant_table()
-% Report order: the references, then the twelve variants grouped by family (docs/USER_GUIDE.md
+% Report order: the references, then the thirteen variants grouped by family (docs/USER_GUIDE.md
 % section 7.7); the name of 26 is set from its gain in describe.
 F = {'ref', 'References'; 'disc', 'Discounting and horizons'; 'info', 'Information frictions'; ...
     'learn', 'Learning variants'; 'dist', 'Belief distortions'};
@@ -132,6 +133,7 @@ C = {
 'br26_experience',         '26',  'learn', 'Constant gain (MN-calibrated)'
 'br20_sample_autocorrelation', '20', 'learn', 'Sample autocorrelation learning'
 'br25_kalman_filter',      '25',  'learn', 'AR(2) learners with the Kalman filter'
+'br28_social_learning',    '28',  'learn', 'Social learning'
 'br27_model_averaging',    '27',  'learn', 'Bayesian averaging of the RE and the AR(1) forecast'
 'br19_target_believers',   '19',  'dist',  'Target believers'
 'br17_heuristics',         '17',  'dist',  'Four heuristics'
@@ -575,6 +577,14 @@ switch id
         par = sprintf('persistence of the coefficients %s; scale of their shocks %s and of the initial uncertainty %s', ...
             g(o.beliefs.kf.rho), g(o.beliefs.kf.sigma_v), g(o.beliefs.kf.sigma_0));
         src = 'Slobodyan and Wouters (2012)';
+        pop = 'RE, BR';
+    case 'br28_social_learning'
+        mech = ['AR(1) learners with coefficients of their own, who receive news and in pairs keep the coefficients that ' ...
+            'would have forecast inflation better in the past'];
+        q = o.beliefs.social;
+        par = sprintf(['news for %s of the learners in a quarter, its size %s standard deviations of the forecast errors; past ' ...
+            'errors weigh %s^k after k quarters'], g(q.probability), g(q.size), g(q.memory));
+        src = 'Arifovic, Bullard and Kostyshyna (2013); Grimaud, Salle and Vermandel (2025)';
         pop = 'RE, BR';
     case 'br27_model_averaging'
         mech = ['The expectation is an average of the RE forecast and the learned AR(1) forecast, weighted with the ' ...
