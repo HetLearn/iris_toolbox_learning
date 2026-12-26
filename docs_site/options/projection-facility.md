@@ -38,6 +38,9 @@ underneath, and the next quarter tries the new shares again
 [Kalman-filter learners](gains.md#kalman-filter-learning) share one covariance matrix. If one of their PLM blocks
 is refused, none of their equations updates; the detail of the event says so.
 
+**Social learners.** When a PLM block is refused, all agents who [learn socially](gains.md#social-learning) keep
+their beliefs about its variables. Their beliefs about other variables move on.
+
 **Level-k agents.** The forecast of [each level](further-expectation-rules.md#level-k-agents) comes from the
 solution of an economy of its own. If one of these economies has no unique stable solution with the new
 beliefs, every belief goes back to its value before this quarter's update, and the forecasts of the levels
@@ -95,7 +98,7 @@ shares are held for many quarters is mostly the facility's doing.
 ## In the project
 
 With learning on inflation only, the facility never acts in Applications 1 to 4 and 6, nor with other
-gains or learners' models. In Application 7 it acts in one of the twelve rules,
+gains or learners' models. In Application 7 it acts in one of the thirteen rules,
 [Bayesian averaging](../applications/app7-rules.md#bayesian-averaging). It matters when all twelve forward-looking variables of the model are learned.
 The figure shows Application 1 in that case, under the two settings of the facility.
 
