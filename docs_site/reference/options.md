@@ -42,11 +42,19 @@ of motion.
 
 | Option | Default | Values | Meaning | Page |
 |---|---|---|---|---|
-| `beliefs.update` | `'rls'` | `'rls'`, `'sac'`, `'kf'`, `'fixed'` | Least squares, sample autocorrelation or Kalman-filter learning, or hold the initial beliefs | [Gains](../options/gains.md#other-ways-to-update-beliefs) |
+| `beliefs.update` | `'rls'` | `'rls'`, `'sac'`, `'kf'`, `'social'`, `'fixed'` | Least squares, sample autocorrelation, Kalman-filter or social learning, or hold the initial beliefs | [Gains](../options/gains.md#other-ways-to-update-beliefs) |
 | `beliefs.kf.rho` | `0.97` | [0, 1] | `'kf'`: persistence of the coefficients around their initial values | [Gains](../options/gains.md#kalman-filter-learning) |
 | `beliefs.kf.sigma_v` | `0.003` | >= 0 | `'kf'`: size of the shocks to the coefficients | |
 | `beliefs.kf.sigma_0` | `0.03` | > 0 | `'kf'`: uncertainty about the initial beliefs | |
 | `beliefs.kf.errors` | `'joint'` | `'joint'`, `'separate'` | `'kf'`: one filter for all equations, or one per equation | |
+| `beliefs.social.agents` | `Inf` | even whole number >= 2, or `Inf` | `'social'`: number of simulated agents, or very many agents by a formula | [Gains](../options/gains.md#social-learning) |
+| `beliefs.social.probability` | `0.3` | (0, 1] | `'social'`: share of the agents who get news in a quarter | |
+| `beliefs.social.size` | `0.3` | > 0 | `'social'`: size of the news | |
+| `beliefs.social.by_var.<x>` | none | > 0 | `'social'`: size of the news about one variable (free-form) | |
+| `beliefs.social.unit` | `'error'` | `'error'`, `'model'` | `'social'`: size in standard deviations of the forecast errors at the initial beliefs, or in model units | |
+| `beliefs.social.memory` | `0.8` | [0, 1) | `'social'`: weight memory^k of the squared error k quarters ago | |
+| `beliefs.social.coefficients` | `'all'` | `'all'`, `'constant'` | `'social'`: coefficients that the agents learn | |
+| `beliefs.social.seed` | `0` | whole number >= 0 | `'social'`: random numbers of simulated agents | |
 | `beliefs.info` | `'lagged'` | `'lagged'`, `'current'` | Learners' information | [Timing](../options/timing.md) |
 | `beliefs.plm.default` | `'ar1'` | `'ar1'`, `'ar2'`, `'ar1_noconst'`, `'var1'` | Default PLM | [PLMs](../options/plm.md) |
 | `beliefs.plm.by_var.<x>` | none | shorthand or `struct('regressors', {...}, 'constant', true)` | PLM of one variable (free-form) | [PLMs](../options/plm.md) |
@@ -195,4 +203,4 @@ Read by `hetlearn.estimate` only.
 | `hetlearn:options:unsupported` | A combination that is not supported, e.g. Ramsey with `re_info = 'lagged'`, or level-k agents with transforms |
 | `hetlearn:options:removed` | An option name that the toolbox no longer has; the message names the replacement |
 | `hetlearn:options:types`, `hetlearn:options:transforms` | An invalid `expectations.types` or `expectations.transforms` entry |
-| `hetlearn:options:noEffect` (a warning) | A setting that the other options leave unread, e.g. `beliefs.kf` without `'kf'`, or `switching.inertia` with `'bayes'` |
+| `hetlearn:options:noEffect` (a warning) | A setting that the other options leave unread, e.g. `beliefs.kf` without `'kf'`, `beliefs.social` without `'social'`, or `switching.inertia` with `'bayes'` |
