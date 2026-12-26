@@ -36,7 +36,7 @@ res = hetlearn.run(cfg, 'save', false);
 Some groups are replaced as a whole rather than merged: `conditions`, `policy.loss`,
 `expectations.types`, `expectations.transforms`, `shares.init`, `shares.fixed`. Free-form
 subtrees are merged without name checks: `beliefs.init.values`, `beliefs.plm.by_var`,
-`beliefs.plm.derived`, `gain.by_var`, `shares.fixed_n2` (as a struct), `shocks.add`, `param_values`,
+`beliefs.plm.derived`, `beliefs.social.by_var`, `gain.by_var`, `shares.fixed_n2` (as a struct), `shocks.add`, `param_values`,
 `report`.
 
 The options a scenario ends up with:
@@ -56,7 +56,7 @@ One page per group of options (RE: rational expectations):
 | [RE agents](re-agents.md) | `expectations.re_variant`, `expectations.re_info` |
 | [Timing and information](timing.md) | `beliefs.info`, `expectations.re_info`, `history.re_states`, `history.realtime` |
 | [Perceived laws of motion](plm.md) | `beliefs.plm.default`, `.by_var`, `.derived`, `.var` |
-| [Gains](gains.md), with sample autocorrelation and Kalman-filter learning | `gain.rule`, `gain.value`, `gain.by_var`, `gain.koz.*`, `gain.decreasing.t0`, `beliefs.update`, `beliefs.kf.*` |
+| [Gains](gains.md), with sample autocorrelation, Kalman-filter and social learning | `gain.rule`, `gain.value`, `gain.by_var`, `gain.koz.*`, `gain.decreasing.t0`, `beliefs.update`, `beliefs.kf.*`, `beliefs.social.*` |
 | [Initial beliefs](initial-beliefs.md) | `beliefs.init.*`, `history.learn` |
 | [Shares and switching](switching.md) | `shares.*`, `switching.*` |
 | [Projection facility](projection-facility.md) | `projection.facility` |
