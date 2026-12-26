@@ -1,0 +1,26 @@
+% nk3_targets.model: three-equation New Keynesian model with a history-dependent inflation target (tests/test_social.m).
+% Grimaud, Salle and Vermandel (2025, Journal of Economic Dynamics and Control 172), section 4.1: omega = 1 is inflation
+% targeting (no lagged endogenous variable), omega = 0 price-level targeting.
+
+!transition_variables
+    "Output gap" y
+    "Inflation" pi
+    "Policy rate" i
+    "Weighted sum of past inflation" tau
+    "Demand process" g
+    "Cost-push process" u
+
+!transition_shocks
+    "Demand shock" e_g
+    "Cost-push shock" e_u
+
+!parameters
+    bet, sig, kap, fpi, fy, omega, rho_g, rho_u
+
+!transition_equations
+    "IS curve" y = y{+1} - (i - pi{+1})/sig + g;
+    "Phillips curve" pi = kap*y + bet*pi{+1} + u;
+    "Policy rule" i = fpi*tau + fy*y;
+    "Target variable" tau = pi + (1 - omega)*tau{-1};
+    g = rho_g*g{-1} + e_g;
+    u = rho_u*u{-1} + e_u;
