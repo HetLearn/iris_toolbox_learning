@@ -44,6 +44,7 @@ br_portfolio,br24_mean_only,a1_learn,"beliefs.plm.by_var.pinf = struct('regresso
 br_portfolio,br25_kalman_filter,a1_learn,beliefs.plm.default = 'ar2'; beliefs.update = 'kf',"{'a1_learn', 'a1_re'}",true,BR 25: AR(2) learners with the Kalman filter
 br_portfolio,br26_experience,a1_learn,gain.rule = 'constant'; gain.value = 0.018,"{'a1_learn', 'a1_re'}",true,"BR 26: experience-based learning in aggregate, constant gain 0.018"
 br_portfolio,br27_model_averaging,a1_learn,switching.rule = 'bayes'; projection.facility = 'plm_alm',"{'a1_learn', 'a1_re'}",true,BR 27: Bayesian averaging of the RE and the AR(1) forecast
+br_portfolio,br28_social_learning,a1_learn,beliefs.update = 'social',"{'a1_learn', 'a1_re'}",true,BR 28: social learning
 eval,e01_re,sw07_re,,{},true,Evaluation variant: rational expectations (the benchmark)
 eval,e02_learn,sw07_learn,,{},true,Evaluation variant: learning on inflation
 eval,e03_learn_mc,v1_mc_learn,,{},true,"Evaluation variant: learning on inflation, model-consistent RE agents"
