@@ -94,7 +94,7 @@ and two estimations on smaller models.
 <a class="hl-card" href="applications/app4-ramsey/"><span class="hl-spark" data-chart="ramsey" data-panel="learn_gap"></span><strong>Ramsey policy</strong><span>What would optimal policy have done from the peak?</span></a>
 <a class="hl-card" href="applications/app5-density/"><span class="hl-spark" data-chart="density" data-panel="markup_inflation"></span><strong>Density forecasts</strong><span>How much wider is the range of outcomes with learners?</span></a>
 <a class="hl-card" href="applications/app6-history/"><span class="hl-spark" data-chart="inversion" data-panel="share"></span><strong>History and decompositions</strong><span>Which shocks drove inflation according to the learning model?</span></a>
-<a class="hl-card" href="applications/app7-rules/"><span class="hl-spark" data-chart="rules" data-panel="br10_diagnostic"></span><strong>Further expectation rules</strong><span>How do twelve other rules change the forecast?</span></a>
+<a class="hl-card" href="applications/app7-rules/"><span class="hl-spark" data-chart="rules" data-panel="br10_diagnostic"></span><strong>Further expectation rules</strong><span>How do thirteen other rules change the forecast?</span></a>
 <a class="hl-card" href="applications/app8-estimation/"><span class="hl-spark" data-chart="est_fit" data-panel="fit"></span><strong>Estimated expectations</strong><span>Which expectations do the data prefer when every parameter is estimated?</span></a>
 <a class="hl-card" href="applications/app9-published-posterior/"><span class="hl-spark" data-chart="published" data-panel="psi1"></span><strong>A published posterior</strong><span>Does the estimation reproduce a posterior computed elsewhere?</span></a>
 </div>
@@ -127,8 +127,8 @@ settings reach a run.
 ### Learning
 
 - [Perceived laws of motion](options/plm.md): AR(1), AR(2), regressions, vector autoregressions
-- [Gains](options/gains.md): constant, decreasing or endogenous; sample autocorrelation and Kalman-filter
-  learning
+- [Gains](options/gains.md): constant, decreasing or endogenous; sample autocorrelation, Kalman-filter and
+  social learning
 - [Initial beliefs](options/initial-beliefs.md) from the model, the data or the user
 - [Shares and switching](options/switching.md) between the groups
 - [Projection facility](options/projection-facility.md), which keeps the model stable
