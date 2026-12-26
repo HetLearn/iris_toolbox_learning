@@ -23,6 +23,10 @@ RE stands for rational expectations, SW07 for the Smets and Wouters (2007) model
 | `hetlearn:engine:levelNoSolution` | Level-k agents: the economy of a lower level has no unique stable solution, with the initial beliefs or under facility `'none'` | Other initial beliefs, fewer levels, or facility `'plm_alm'` |
 | `hetlearn:rls:sacPlm` | `beliefs.update = 'sac'` and a perceived law of motion that is not an AR(1) with a constant | `beliefs.plm.default = 'ar1'`, or another `beliefs.update` |
 | `hetlearn:rls:kfErrors` | `beliefs.update = 'kf'` and learned variables whose forecast errors are linearly dependent, as in a model with fewer shocks than learned variables | `beliefs.kf.errors = 'separate'` |
+| `hetlearn:rls:socialPlm` | `beliefs.social.coefficients = 'constant'` and a perceived law of motion without a constant | A perceived law of motion with a constant, or `beliefs.social.coefficients = 'all'` |
+| `hetlearn:rls:socialMoments` | `beliefs.update = 'social'` and regressors that are linearly dependent at the moments of the initial beliefs | Fewer regressors, or another `beliefs.init.method` |
+| `hetlearn:rls:socialNews` | `beliefs.update = 'social'` and initial beliefs that make no forecast errors, so that the news has no size | `beliefs.social.unit = 'model'` and a size in the units of the model |
+| `hetlearn:estimate:agents` (a warning) | An estimation of social learning with a finite number of agents, whose likelihood is not smooth | `beliefs.social.agents = Inf` |
 | `hetlearn:init:equilibrium` | `beliefs.init.method = 'equilibrium'` and no equilibrium found: the iteration leads to beliefs without a stable solution, or does not settle | Other initial shares, a smaller learning set or another perceived law of motion; or `'re_moments'` |
 | `hetlearn:init:shortSample` | `'training_ols'` or `'presample'` with fewer quarters than coefficients (Kalman-filter learning: than twice the number of regressors and targets) | A longer training range, or a later `beliefs.init.date` (`estimation.presample` in an estimation) |
 | `hetlearn:engine:master` | A `shares.master` variable that does not learn | Add it to `expectations.variables` |
