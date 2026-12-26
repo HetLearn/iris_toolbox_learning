@@ -31,7 +31,7 @@ nine applications and the [technical appendix](docs_site/assets/technical_append
 |---|---|
 | Expectations | Heterogeneous expectations for any subset of forward-looking variables; all-RE, all-learner, fixed-share and switching modes |
 | RE agents | Anchored (pure-RE forecast) or model-consistent; information up to t or t-1 |
-| Learners | AR(1), AR(2), AR(1) without constant, regressions on other variables, vector autoregressive PLMs; derived regressors; data up to t or t-1; coefficients updated by recursive least squares, from the sample mean and autocorrelation, or with a Kalman filter |
+| Learners | AR(1), AR(2), AR(1) without constant, regressions on other variables, vector autoregressive PLMs; derived regressors; data up to t or t-1; coefficients updated by recursive least squares, from the sample mean and autocorrelation, with a Kalman filter, or by copying learners who forecast better (social learning) |
 | Gains | Constant gain, decreasing gain or the endogenous gain of Kostyshyna, Özden and Zhang (2024) |
 | Initial beliefs | From the RE model's moments, ordinary least squares on a training sample, or given values |
 | Switching | Discrete choice on discounted squared forecast errors, per variable or one share for several variables; inertia; weights from Bayesian model averaging |
@@ -42,7 +42,7 @@ nine applications and the [technical appendix](docs_site/assets/technical_append
 | Uncertainty | Density forecasts (normal or bootstrapped shocks), with learning re-run in every draw |
 | Diagnostics | Shock decompositions with time-varying beliefs; recursive real-time forecast evaluation with Diebold-Mariano tests |
 | Estimation | Posterior mode, Markov chains and marginal likelihoods for parameters of the model, standard deviations of its shocks and learning parameters, on the likelihood of the time-varying Kalman filter |
-| Further rules | Twelve bounded-rationality rules: cognitive discounting, myopia and anchoring, diagnostic expectations, target believers, intercept-only learners, mean-only learners, experience-based gain, sample autocorrelation learning, Kalman-filter learning, Bayesian averaging, four heuristics, level-k agents |
+| Further rules | Thirteen bounded-rationality rules: cognitive discounting, myopia and anchoring, diagnostic expectations, target believers, intercept-only learners, mean-only learners, experience-based gain, sample autocorrelation learning, Kalman-filter learning, social learning, Bayesian averaging, four heuristics, level-k agents |
 
 Every option is checked by name and value, and every result stores the options that made it.
 
@@ -134,7 +134,7 @@ inflation as explosive and extrapolate the peak. The full walkthrough:
 | [4. Ramsey policy](https://hetlearn.github.io/iris_toolbox_learning/applications/app4-ramsey/) | Optimal policy under commitment vs the rule | 80-quarter loss 127.7 vs 230.1 (RE), 184.5 vs 359.4 (learning) |
 | [5. Density forecasts](https://hetlearn.github.io/iris_toolbox_learning/applications/app5-density/) | 500 draws of mark-up or demand shocks | 90% inflation band 14.6 vs 4.8 percentage points (learning vs RE) with mark-up shocks |
 | [6. History](https://hetlearn.github.io/iris_toolbox_learning/applications/app6-history/) | The history backed out with the learning model; decompositions; Kalman likelihood | learners' share 0.811 (inversion) vs 0.591 at 2022Q2 |
-| [7. Further expectation rules](https://hetlearn.github.io/iris_toolbox_learning/applications/app7-rules/) | Twelve bounded-rationality rules in Application 1 | average inflation from 2.88% (sample autocorrelation learning) to 8.79% (Bayesian averaging) |
+| [7. Further expectation rules](https://hetlearn.github.io/iris_toolbox_learning/applications/app7-rules/) | Thirteen bounded-rationality rules in Application 1 | average inflation from 2.54% (social learning) to 8.79% (Bayesian averaging) |
 | [8. Estimated expectations](https://hetlearn.github.io/iris_toolbox_learning/applications/app8-estimation/) | Which expectations do the data prefer in the three-equation model? | learning: the version in which every agent learns fits best, switching comes second, rational expectations last |
 | [9. A published posterior](https://hetlearn.github.io/iris_toolbox_learning/applications/app9-published-posterior/) | Does the estimation reproduce Herbst and Schorfheide (2016)? | the same posterior density at each of their 250 stored draws, and the same mode |
 
@@ -166,7 +166,7 @@ run_tests({'test_options', 'test_rls', 'test_switching'})   % a subset, seconds
 run_tests()                                                  % every suite, up to an hour
 ```
 
-The 29 suites (listed in `tests/run_tests.m`; 563 checks) cover the options, the learning and
+The 30 suites (listed in `tests/run_tests.m`; 580 checks) cover the options, the learning and
 switching code, the model generator, the engine, every history mode, Ramsey policy, the
 further expectation rules and the estimation; several compare against references made with Dynare,
 hand-written models or published results. The tests use their own option file (the toolbox defaults) and run in a
