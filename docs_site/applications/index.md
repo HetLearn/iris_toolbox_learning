@@ -18,7 +18,7 @@ two smaller models.
 | [4. Ramsey policy](app4-ramsey.md) | What would optimal policy under commitment have done, for four sets of loss weights? | 2.5 min |
 | [5. Density forecasts](app5-density.md) | How uncertain is the forecast when mark-up or demand shocks can hit? | 14 min |
 | [6. History and decompositions](app6-history.md) | What history does the learning model find in the data, and which shocks drove inflation? | 40 s |
-| [7. Further expectation rules](app7-rules.md) | How do twelve rules from the bounded-rationality literature change Application 1? | 3 min |
+| [7. Further expectation rules](app7-rules.md) | How do thirteen rules from the bounded-rationality literature change Application 1? | 3 min |
 | [8. Estimated expectations](app8-estimation.md) | Which expectations do the data prefer when every parameter is estimated? | 0.5 to 19 hours |
 | [9. A published posterior](app9-published-posterior.md) | Does the estimation reproduce a posterior computed elsewhere? | 15 min |
 
