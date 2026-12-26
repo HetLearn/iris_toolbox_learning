@@ -41,7 +41,9 @@ function E = problem(cfg)
 %   Not supported: nonlinear models, policy.mode = 'ramsey', beliefs.init.method =
 %   'training_ols' and history.kalman.init = 'smoothed' (both need a smoothed
 %   history, which changes with the parameters and uses later data). To estimate the
-%   initial beliefs on the quarters before learning starts use 'presample'.
+%   initial beliefs on the quarters before learning starts use 'presample'. Social
+%   learning needs beliefs.social.agents = Inf: with simulated agents the likelihood
+%   is not a smooth function of the parameters (warning hetlearn:estimate:agents).
 %
 %   See also hetlearn.estimate, hetlearn.estimation.posterior.
 
@@ -68,6 +70,12 @@ if ~rational
         error(ID, 'history.kalman.init = ''smoothed'' starts from a smoothed state; the likelihood needs ''stochastic''.');
     elseif ~logical(opts.history.learn)
         error(ID, 'history.learn = false: the likelihood of a model with learning needs history.learn = true.');
+    end
+    how = [{opts.beliefs.update}, {opts.expectations.types.update}];
+    if any(strcmp(how(~cellfun(@isempty, how)), 'social')) && isfinite(opts.beliefs.social.agents)
+        warning('hetlearn:estimate:agents', ['beliefs.social.agents = %d: with simulated agents the likelihood jumps when a ' ...
+            'parameter changes a little, because other agents win the comparisons, and the search for the mode and the ' ...
+            'Hessian are not reliable. Use beliefs.social.agents = Inf for the estimation.'], opts.beliefs.social.agents);
     end
 end
 
@@ -305,8 +313,8 @@ function [ref, x] = option_ref(opts, name, where)
 ID = 'hetlearn:estimation:params';
 ref = hetlearn.estimation.option_path(name);
 if isempty(ref)
-    error(ID, ['%san option that is estimated must be a number in gain, switching, shares, beliefs.kf or ' ...
-        'expectations.transforms, e.g. gain.value or expectations.transforms(1).value. The fields of a single agent ' ...
+    error(ID, ['%san option that is estimated must be a number in gain, switching, shares, beliefs.kf, ' ...
+        'beliefs.social or expectations.transforms, e.g. gain.value or expectations.transforms(1).value. The fields of a single agent ' ...
         'type (expectations.types) cannot be estimated.'], where);
 end
 try
