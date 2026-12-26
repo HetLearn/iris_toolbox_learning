@@ -149,7 +149,7 @@ S.fRE = fRE;
 S.fBR = fBR;
 
 % ---- (3) new beliefs and the projection facility (DESIGN 4.4) ------------------------------
-how = o.beliefs.update;                         % 'rls', 'sac', 'kf' or 'fixed'
+how = o.beliefs.update;                         % 'rls', 'sac', 'kf', 'social' or 'fixed'
 moves = ~strcmp(how, 'fixed');
 S = keep_beliefs(S);                            % beliefs before this period's update
 nE = numel(sys.eq);
@@ -168,15 +168,15 @@ if moves
             continue
         end
         upd(i) = true;
-        if strcmp(how, 'kf')
+        if own_state(how)
             continue                            % all equations together, below
         end
         g = G.(tg);
         out.gain.(tg) = g;
         [cand.(tg), Rcand.(tg)] = one_step(how, S.phi.(tg), S.R.(tg), Z{i}, Y(i), g);
     end
-    if strcmp(how, 'kf') && nE > 0
-        [cand, Rcand, S, upd] = filter_step(cand, Rcand, S, 'BR', Z, Y, upd, 1:nE);
+    if own_state(how) && nE > 0
+        [cand, Rcand, S, upd] = state_step(how, cand, Rcand, S, 'BR', Z, Y, upd, 1:nE);
     end
     if strcmp(hetlearn.engine.facility('name', o), 'plm_alm')
         [S, e] = hetlearn.engine.facility('plm', ctx, S, cand, Rcand, upd, t);   % PLM blocks, case by case
@@ -198,7 +198,7 @@ for i = 1:nE
 end
 
 % ---- (4) gain update, after the RLS and projection step (DESIGN 18) ----------------
-if moves && ~strcmp(how, 'kf')
+if moves && ~own_state(how)
     [S, ev] = gain_update(o, S, errs, ev);
 end
 end
@@ -208,11 +208,17 @@ end
 function S = keep_beliefs(S)
 % S.prev: the beliefs in force in t, to which the projection facility returns
 S.prev = struct('phi', S.phi, 'R', S.R);
-for f = {'kf', 'levels'}
+for f = {'kf', 'social', 'levels'}
     if isfield(S, f{1})
         S.prev.(f{1}) = S.(f{1});
     end
 end
+end
+
+
+function yes = own_state(how)
+% rules with a state of their own (S.kf, S.social), in which the gain options have no place
+yes = any(strcmp(how, {'kf', 'social'}));
 end
 
 
@@ -235,15 +241,20 @@ end
 end
 
 
-function [cand, Rcand, S, upd] = filter_step(cand, Rcand, S, k, Z, Y, upd, ix)
-% new beliefs of the Kalman-filter learners of type k, all equations ix together. Without any data the beliefs
-% still move back toward the initial ones.
-[cand, S.kf.(k), Rk] = hetlearn.rls.kf('step', S.kf.(k), cand, Z, Y);
+function [cand, Rcand, S, upd] = state_step(how, cand, Rcand, S, k, Z, Y, upd, ix)
+% new beliefs of the learners of type k who use the Kalman filter or learn socially, all equations ix together.
+% With the filter the beliefs still move back toward the initial ones when there are no data.
+if strcmp(how, 'kf')
+    [cand, S.kf.(k), Rk] = hetlearn.rls.kf('step', S.kf.(k), cand, Z, Y);
+    upd(ix) = true;
+else
+    [cand, S.social.(k), Rk] = hetlearn.rls.social('step', S.social.(k), cand, Z, Y);
+    upd(ix) = cellfun(@(z) all(isfinite(z)), Z) & isfinite(Y);
+end
 f = fieldnames(Rk);
 for i = 1:numel(f)
     Rcand.(f{i}) = Rk.(f{i});
 end
-upd(ix) = true;
 end
 
 
@@ -275,8 +286,8 @@ for i = 1:nE
 end
 errs = struct('t', t, 'first', logical(first), 'targets', {tgs}, 'rls', rls, ...
     'forecast', feF, 'fe_hist', S.fe_hist, 'phi_hist', S.phi_hist);
-if strcmp(o.beliefs.update, 'kf')
-    G = struct();                       % the filter has its own gain
+if own_state(o.beliefs.update)
+    G = struct();                       % the rule does not use the gain options
     return
 end
 rule = ['hetlearn.gain.' o.gain.rule];
@@ -424,7 +435,7 @@ for j = 1:numel(nt.types)
         continue
     end
     anyRLS = true;
-    filt = strcmp(ty.update, 'kf');
+    filt = own_state(ty.update);
     k = ty.name;
     ix = find(strcmp(eqType, k));
     tgs = cell(1, numel(ix));
@@ -447,13 +458,13 @@ for j = 1:numel(nt.types)
         fh.(e.var) = S.fe_hist.(e.target);
         ph.(e.var) = S.phi_hist.(e.target);
     end
-    if filt                                      % Kalman filter: all equations of the type together
+    if filt                                      % Kalman filter, social learning: all equations of the type together
         for q = 1:numel(ix)
             if ~isfinite(rls.(tgs{q}))
-                ev(end+1) = mkev(t, 'rls_missing', sys.eq(ix(q)).target, missing_note('kf')); %#ok<AGROW>
+                ev(end+1) = mkev(t, 'rls_missing', sys.eq(ix(q)).target, missing_note(ty.update)); %#ok<AGROW>
             end
         end
-        [cand, Rcand, S, upd] = filter_step(cand, Rcand, S, k, Z, Y, upd, ix);
+        [cand, Rcand, S, upd] = state_step(ty.update, cand, Rcand, S, k, Z, Y, upd, ix);
         continue
     end
     fk = struct();
