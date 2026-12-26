@@ -426,7 +426,7 @@ end
 
 % =========================================================================
 function warn_unused_names(opts, info)
-% names in gain.by_var and shares.fixed_n2 that no learned variable has (hetlearn.load_options merges
+% names in gain.by_var, beliefs.social.by_var and shares.fixed_n2 that no learned variable has (hetlearn.load_options merges
 % them unchecked, because it does not know the model)
 if strcmp(opts.expectations.mode, 'rational')
     return
@@ -440,6 +440,7 @@ if ~isempty(info.sys.eq)
     end
 end
 warn(opts.gain.by_var, 'gain.by_var', [tg, info.learnVars]);
+warn(opts.beliefs.social.by_var, 'beliefs.social.by_var', [tg, info.learnVars]);
 T = opts.expectations.types;
 for i = 1:numel(T)
     if isstruct(T(i).gain) && isfield(T(i).gain, 'by_var')
