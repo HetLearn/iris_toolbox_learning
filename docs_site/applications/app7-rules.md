@@ -1,7 +1,7 @@
 # Application 7: further expectation rules
 
 Rational expectations (RE) agents and AR(1) learners are one pair among many in the literature on bounded
-rationality. How do twelve other expectation rules change the forecast from the 2022Q2 inflation peak, and
+rationality. How do thirteen other expectation rules change the forecast from the 2022Q2 inflation peak, and
 how well does each fit the history?
 { .lead }
 
@@ -20,6 +20,7 @@ are on the [Further expectation rules](../options/further-expectation-rules.md) 
 | Experience-based gain | `br26_experience` | the AR(1) learners use a constant gain of 0.018 | Malmendier and Nagel (2016), Nagel and Xu (2022) |
 | Sample autocorrelation learning | `br20_sample_autocorrelation` | the AR(1) learners use the sample mean and the first-order autocorrelation of inflation | baseline gain; Hommes and Zhu (2014), Hommes, Mavromatis, Özden and Zhu (2023) |
 | Kalman-filter learning | `br25_kalman_filter` | the learners use an AR(2) and update it with a Kalman filter | persistence of the coefficients 0.97, Slobodyan and Wouters (2012) |
+| Social learning | `br28_social_learning` | every AR(1) learner has coefficients of its own and copies those of better forecasters | news for 30% of the learners a quarter, its size 0.3 standard deviations of the forecast errors, memory 0.8; Arifovic, Bullard and Kostyshyna (2013), Grimaud, Salle and Vermandel (2025) |
 | Bayesian averaging | `br27_model_averaging` | the shares become the posterior probabilities of the RE and the AR(1) forecast | 1/2 each at the start; Evans, Honkapohja, Sargent and Williams (2013) |
 | Four heuristics | `br17_heuristics` | four simple rules replace the RE agents and the learners | coefficients and switching from Assenza, Heemeijer, Hommes and Massaro (2021); Anufriev and Hommes (2012) |
 | Level-k agents | `br01_level_k` | four types beside the RE agents: a learned mean, and levels 1 to 3 on it | 1/5 each at the start; Evans, Gibbs and McGough (2025) |
@@ -33,7 +34,7 @@ flexible-price economy behind potential output keeps its RE expectations.
 Each panel shows one rule against the two reference paths of [Application 1](app1-peak.md).
 
 <figure class="hl-figure" markdown>
-<figcaption markdown>**Figure 1.** Inflation from the 2022Q2 peak under twelve expectation rules</figcaption>
+<figcaption markdown>**Figure 1.** Inflation from the 2022Q2 peak under thirteen expectation rules</figcaption>
 <div class="hl-chart" data-chart="rules"></div>
 <p class="hl-figure__note" markdown>No shocks after 2022Q2. The two reference paths are the same in every panel.</p>
 </figure>
@@ -55,6 +56,10 @@ they never come to see inflation as persistent. Sample autocorrelation learning 
 These learners' slope is an autocorrelation and remains below one here, while the slope of the baseline
 learners is above one at the peak.
 
+Social learning gives the path closest to RE, and it is the only rule with a lower average than RE. The
+beliefs of these learners move by a limited step in a quarter, so at the peak they had taken in the surge of
+2021-22 only in part. Their forecasts had missed it, and most agents had changed to the RE forecast.
+
 The forecast from one quarter says little about which rule describes the data. Figure 2 ranks them by
 their one-quarter-ahead forecast errors for inflation over the whole sample, using the Kalman filter of
 each model.
@@ -68,9 +73,11 @@ each model.
 Every rule beats rational expectations one quarter ahead except the intercept-only learners, whose
 errors are about the same. Level-k agents fit best, followed by cognitive discounting, target believers
 and mean-only learners. What they have in common is that they pull forecasts back toward a mean; for the
-level-k agents it is the learned mean of level 0. A good fit one quarter ahead does not carry over to
-longer horizons: Bayesian averaging also improves on the baseline, and its path from the peak is the farthest
-from the data.
+level-k agents it is the learned mean of level 0. Among the ways to update the learners' coefficients,
+social learning has the smallest errors, ahead of sample autocorrelation learning; the
+experience-based gain and Kalman-filter learning do slightly worse than the baseline. A good fit one quarter
+ahead does not carry over to longer horizons: Bayesian averaging also improves on the baseline, and its path
+from the peak is the farthest from the data.
 
 <div class="numbers" markdown>
 
@@ -87,20 +94,21 @@ from the data.
 | Experience-based gain | 3.06 | 2.11 (2022Q4) | RE 0.425, BR 0.575 | 1.247 | 0.841 | −1857.6 |
 | Sample autocorrelation learning | 2.88 | 0.79 (2023Q1) | RE 0.615, BR 0.385 | 1.184 | 0.798 | −1774.6 |
 | Kalman-filter learning | 3.06 | 2.29 (2022Q4) | RE 0.392, BR 0.608 | 1.264 | 0.853 | −1877.1 |
+| Social learning | 2.54 | −0.26 (2022Q3) | RE 0.836, BR 0.164 | 1.166 | 0.786 | −1748.3 |
 | Bayesian averaging | 8.79 | 8.74 (2024Q1) | RE 0.000, BR 1.000 | 1.137 | 0.767 | −1738.1 |
 | Four heuristics | 6.79 | 6.66 (2023Q4) | ADA 0.440, WTR 0.459, STR 0.002, LAA 0.100 | 1.226 | 0.827 | −1864.1 |
 | Level-k agents | 4.22 | 2.24 (2024Q1) | RE 0.284, L0 0.116, L1 0.163, L2 0.202, L3 0.234 | 1.096 | 0.739 | −1667.4 |
 
 </div>
 
-The peak gap is the largest difference from the RE path, in percentage points (pp). The root-mean-square
+The peak gap is the largest difference from the RE path in either direction, in percentage points (pp). The root-mean-square
 error (RMSE) is of annualized inflation, from the Kalman history (`history.mode = 'kalman'`) over
 1966Q1-2026Q2; RE(t-1) is the RE model with t-1 information for inflation. The labels of the types are
 explained with each rule below. The [projection facility](../options/projection-facility.md) acts in one of
 these runs, Bayesian averaging: it refuses an explosive AR(1) in three quarters of the history and in
 three of the forecast. The values come from `results/br_portfolio/app1_summary.csv` and `rmse_long.csv`.
 
-## The twelve rules
+## The thirteen rules
 
 ### Cognitive discounting on the learning set
 
@@ -284,6 +292,37 @@ cfg.compare_with = {'a1_learn', 'a1_re'};
 end
 ```
 
+### Social learning
+
+The learners use an AR(1), but each of them has a constant and a slope of its own, and nobody runs a
+regression (Arifovic, Bullard and Kostyshyna 2013). In every quarter some learners receive news that changes
+their two coefficients by a random amount. The learners then meet in pairs, compare the squared errors that their
+coefficients would have made in the past, and both keep the better ones. The model uses the average belief.
+
+The squared error of k quarters ago has the weight \(\lambda^k\), \(\lambda = 0.8\), so the learners move toward the
+coefficients of least squares with a constant gain of \(1 - \lambda\). They do not jump there: however large the
+errors are, the average belief moves in a quarter by about
+
+\[
+\sqrt{p}\, s,
+\]
+
+with \(p\) the share of learners who receive news and \(s\) the size of the news. This makes the beliefs
+robust to outliers and slow after a lasting change.
+
+The scenario has very many learners, whose average belief follows a formula without random numbers
+([Social learning](../options/gains.md#social-learning)). In Grimaud, Salle and Vermandel (2025) the agents learn
+only the long-run values of the variables; the same page shows how to set this up.
+
+```matlab
+function cfg = br28_social_learning()
+cfg = a1_learn();
+cfg.id = 'br28_social_learning';
+cfg.beliefs.update = 'social';
+cfg.compare_with = {'a1_learn', 'a1_re'};
+end
+```
+
 ### Bayesian averaging
 
 The RE forecast and the learned AR(1) forecast are treated as two statistical models of inflation. Each
@@ -378,10 +417,10 @@ end
 
 ## Running the rules
 
-All twelve and the two references:
+All thirteen and the two references:
 
 ```matlab
-run_br_app1('run')          % a1_re, a1_learn, then the twelve rules; about 3 minutes
+run_br_app1('run')          % a1_re, a1_learn, then the thirteen rules; about 3 minutes
 run_br_app1('csv')          % results/br_portfolio/app1_*.csv
 run_br_portfolio('irf')     % impulse responses from each rule's own 2019Q4 state
 run_br_portfolio('rmse')    % Kalman histories: one-step RMSE and log likelihood, 1966Q1-2026Q2
