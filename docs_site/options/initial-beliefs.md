@@ -11,7 +11,7 @@ Beliefs can also be imposed directly at the origin.
 | `beliefs.init.date` | `[]` | Date of the initial beliefs; `[]` = first filter date + 4 quarters |
 | `beliefs.init.values.<x>` | `.alpha`, `.beta` (or `.phi`), optional `.R` | Given values (`'user'`); anything missing comes from the RE moments |
 | `beliefs.init.training_range` | `[start, end]` | Required for `'training_ols'` |
-| `beliefs.update` | `'rls'`, `'sac'`, `'kf'`, `'fixed'` | Learn by recursive least squares or in [one of two other ways](gains.md#other-ways-to-update-beliefs), or hold the beliefs at their initial values (`'fixed'`) |
+| `beliefs.update` | `'rls'`, `'sac'`, `'kf'`, `'social'`, `'fixed'` | Learn by recursive least squares or in [one of three other ways](gains.md#other-ways-to-update-beliefs), or hold the beliefs at their initial values (`'fixed'`) |
 | `history.learn` | `true`, `false` | Learn over the history; `false` = the initial beliefs and shares apply at the origin |
 | `shares.init_n2` | `0.5` | Learners' share at `beliefs.init.date` ([Shares and switching](switching.md)) |
 
@@ -60,6 +60,13 @@ chosen method. They matter in the whole run, because the learners expect the coe
 The covariance matrices of the filter come from the same moments as the beliefs, and from the RE moments
 under `'user'`; a given `.R` is not used. A training sample needs at least twice as many quarters as there
 are regressors and targets (`hetlearn:init:shortSample`).
+
+**[Social learning](gains.md#social-learning)** starts with agents whose average belief is the one of the chosen
+method. They disagree as much as news and copying lead to in quiet times. The moments \(R_0\) behind the beliefs,
+or a given `.R`, stand for the past before the first quarter, against which the agents compare their
+coefficients, and they set the scale of the news. Two starts stop the run: regressors that are linearly
+dependent (`hetlearn:rls:socialMoments`), and beliefs that make no errors, since the news is measured in units of
+these errors (`hetlearn:rls:socialNews`; `beliefs.social.unit = 'model'` avoids this).
 
 ## Examples
 
