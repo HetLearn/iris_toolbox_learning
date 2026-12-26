@@ -8,7 +8,7 @@ R_t = R_{t-1} + g_t\left(z_{t-1} z_{t-1}' - R_{t-1}\right), \qquad
 \phi_t = \phi_{t-1} + g_t R_t^{-1} z_{t-1}\left(v_t - \phi_{t-1}' z_{t-1}\right),
 \]
 
-equation by equation, each with its own \(R\). [Two other ways](#other-ways-to-update-beliefs) to update the
+equation by equation, each with its own \(R\). [Three other ways](#other-ways-to-update-beliefs) to update the
 beliefs can take its place. A constant gain \(g\) means the learners weight
 past data with a geometric decay; \(1/g\) is roughly their memory in quarters (0.05: about five
 years).
@@ -27,8 +27,9 @@ years).
 | `gain.koz.structure` | `'common'`, `'per_variable'` | One gain process for every equation of the perceived laws of motion, or one per equation driven by its own error |
 | `gain.koz.master` | `''` | `'common'` only: the variable whose error drives the gain; `''` = the first learning variable; a list = the mean of their errors, so a quarter in which any of them is missing skips the gain update |
 | `gain.decreasing.t0` | `0` | `'decreasing'` only: the initial beliefs count as `t0 + 1` observations; >= 0 |
-| `beliefs.update` | `'rls'`, `'sac'`, `'kf'`, `'fixed'` | Update by least squares, by [sample autocorrelations](#sample-autocorrelation-learning) or with a [Kalman filter](#kalman-filter-learning), or hold the beliefs at their [initial values](initial-beliefs.md) |
+| `beliefs.update` | `'rls'`, `'sac'`, `'kf'`, `'social'`, `'fixed'` | Update by least squares, by [sample autocorrelations](#sample-autocorrelation-learning), with a [Kalman filter](#kalman-filter-learning) or by [social learning](#social-learning), or hold the beliefs at their [initial values](initial-beliefs.md) |
 | `beliefs.kf.*` | | Settings of the [Kalman filter](#kalman-filter-learning) |
+| `beliefs.social.*` | | Settings of [social learning](#social-learning) |
 
 ## The endogenous gain
 
@@ -162,6 +163,108 @@ matrix of the errors that \(\beta_0\) makes. The defaults are the values of Slob
 - `rho`, `sigma_v` and `sigma_0` are hard to tell apart in an [estimation](estimation.md). Slobodyan and
   Wouters estimate `rho` and fix the other two.
 
+### Social learning
+
+With `beliefs.update = 'social'` the learners run no regressions. Each of them has coefficients of its own for
+the same kind of PLM, and they copy each other (Arifovic, Bullard and Kostyshyna 2013). In every quarter,
+separately for the PLM of each variable:
+
+1. **News** (mutation). Some of the agents change their coefficients by a random amount.
+2. **Comparison** (fitness). The coefficients of an agent are judged by the squared errors that they would
+   have made in the past, with less weight on older errors.
+3. **Copying** (tournament selection). The agents meet in random pairs, and both leave with the more accurate
+   coefficients of the two.
+
+The model uses the average belief of all agents. Over time the agents move toward coefficients that would have
+forecast well.
+
+| Option | Values (default first) | Meaning |
+|---|---|---|
+| `beliefs.social.agents` | `Inf`, even whole number | Number of agents. `Inf` stands for very many agents, whose average belief and disagreement follow a formula without random numbers; a finite number is simulated |
+| `beliefs.social.probability` | `0.3` | Share \(p\) of the agents who get news about a variable in a quarter, in (0, 1] |
+| `beliefs.social.size` | `0.3` | Size of the news, > 0: the standard deviation of the change that it makes in the forecast |
+| `beliefs.social.by_var.<x>` | number | Size of the news about one variable, in place of `size` |
+| `beliefs.social.unit` | `'error'`, `'model'` | Unit of the size: the standard deviation of the forecast errors that the initial beliefs make, or the units of the model |
+| `beliefs.social.memory` | `0.8` | Memory \(\lambda\) in [0, 1): the squared error of k quarters ago has the weight \(\lambda^k\) |
+| `beliefs.social.coefficients` | `'all'`, `'constant'` | The coefficients that the agents learn; with `'constant'` the others keep their initial values |
+| `beliefs.social.seed` | `0` | Random numbers, with a finite number of agents only |
+
+The numbers 0.3, 0.3 and 0.8 are those of Grimaud, Salle and Vermandel (2025), who simulate 300 agents and
+measure the size in the units of their model.
+
+**News.** With \(n\) learned coefficients, \(R_0\) the second moments of the regressors at the
+[initial beliefs](initial-beliefs.md) and \(s\) the size of the news in the units of the model, the news has the
+covariance matrix
+
+\[
+N = \frac{s^2}{n}\, R_0^{-1} .
+\]
+
+For regressors of typical size it changes the forecast by a random amount with standard deviation \(s\), whatever
+their units are.
+
+**Comparison.** The accuracy of coefficients \(\theta\) is
+
+\[
+F_t(\theta) = -\sum_{k \ge 0} \lambda^k \left(v_{t-k} - \theta' z_{t-1-k}\right)^2
+= \text{constant} - \frac{(\theta - b_t)' M_t\, (\theta - b_t)}{1-\lambda},
+\]
+
+with \(b_t\) and \(M_t\) the coefficients and moments of least squares with the constant gain
+\(1-\lambda\). The agents therefore move toward the beliefs of a constant-gain regression. What differs from
+least squares is how they get there, and how fast.
+
+**Very many agents.** The beliefs are described by their average \(m\) and their covariance matrix \(V\) across
+agents, and are treated as normally distributed before the copying. All agents get news in every quarter, with
+the covariance matrix \(pN\), so \(\tilde V = V + pN\). For one coefficient and
+\(d = (m - b)/\sqrt{\tilde V}\), the beliefs after the copying have
+
+\[
+m^{new} = m - \sqrt{\tilde V/\pi}\;\operatorname{erf}(d), \qquad
+V^{new} = \tilde V \left(1 - \frac{2 e^{-d^2} + \operatorname{erf}(d)^2}{\pi}\right).
+\]
+
+For several coefficients the same moments are one-dimensional integrals, whose formulas are in the
+[technical appendix](../reference/technical-appendix.md). Nothing is random, and the result does not depend on the
+order, the units or the origin of the regressors. Only the product of `probability` and the square of `size`
+matters.
+
+**Simulated agents.** With a finite `beliefs.social.agents` the three steps are carried out agent by agent. When
+news is rare, most agents stay close to the best beliefs and few are far away, so they disagree less than the
+formula says. The average beliefs of the two versions move together. The random numbers depend on the seed, the
+quarter and the equation only, so two runs that differ in a shock have the same news, and so do all draws of a
+density forecast.
+
+- After a large shift the average belief moves by about \(\sqrt p\) times the size of the news in a quarter,
+  however large the errors are. Under least squares it moves in proportion to the error. An outlier therefore
+  moves the beliefs little, and a lasting shift is learned slowly.
+- The `gain` options are not used.
+- Any PLM can be used. `coefficients = 'constant'` needs one with a constant (`hetlearn:rls:socialPlm`).
+- In a quarter without data for a PLM its beliefs stay as they are.
+- `R_<param>` in the results is the variance of a coefficient across agents, a measure of their disagreement.
+- [Agent types](further-expectation-rules.md#agent-types-expectationstypes) that learn socially share the values
+  of `beliefs.social`, and each type has agents of its own.
+- An [estimation](estimation.md#what-the-likelihood-measures) needs `agents = Inf`.
+
+In Grimaud, Salle and Vermandel (2025) the agents know everything about the economy except the long-run values
+of the variables that they forecast. In the toolbox this is a population with one type, the rational
+expectations (RE) forecast plus a learned mean of its error:
+
+```matlab
+cfg = a1_learn(); cfg.id = 'a1_social_long_run';
+cfg.expectations.mode = 'learning';            % every agent learns
+cfg.expectations.re_info = 'current';          % RE forecasts with the data of the quarter
+cfg.expectations.types = {struct('name', 'SL', 'kind', 're_mean', 'update', 'social')};
+cfg.beliefs.social.agents = 300;
+res = hetlearn.run(cfg, 'save', false);
+```
+
+For given beliefs the model then has the solution of the paper, as long as the RE forecasts are
+[anchored](re-agents.md), which is the default. The agents of the paper copy a belief about the long-run value
+of a variable, those of the toolbox a belief about the mean error of its RE forecast. With one forward-looking
+variable the two are the same up to the size of the news; with several they are close. The authors have their own
+[Dynare toolbox](https://data.mendeley.com/datasets/fzmx3vkt66).
+
 ## Examples
 
 ```matlab
@@ -215,6 +318,16 @@ cfg.beliefs.plm.default = 'ar2';
 cfg.beliefs.update = 'kf';
 cfg.beliefs.kf.rho = 0.99;
 
+% Social learning with very many AR(1) learners
+cfg = a1_learn(); cfg.id = 'a1_social';
+cfg.beliefs.update = 'social';
+
+% The same with 300 simulated learners who learn the constant only
+cfg = a1_learn(); cfg.id = 'a1_social_300';
+cfg.beliefs.update = 'social';
+cfg.beliefs.social.agents = 300;
+cfg.beliefs.social.coefficients = 'constant';
+
 % KOZ's initial moment matrix R0 = 0.001*I (AR(1): two coefficients)
 cfg = a1_learn(); cfg.id = 'a1_koz_R0';
 cfg.beliefs.init.method = 'user';
@@ -260,5 +373,5 @@ jumps with the surge of 2021-2022. Under the decreasing gain it settles and move
 first two decades. At the 2022Q2 origin it is 0.91, against 1.06 under the endogenous gain: these learners do not
 take the surge as a new regime. Average inflation over 2022Q3-2026Q2 is 3.12% instead of 3.45%.
 
-Sample autocorrelation and Kalman-filter learning are compared with least squares in
+Sample autocorrelation, Kalman-filter and social learning are compared with least squares in
 [Application 7](../applications/app7-rules.md#results).
