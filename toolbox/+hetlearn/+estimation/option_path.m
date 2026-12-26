@@ -4,7 +4,7 @@ function ref = option_path(name)
 %   ref = hetlearn.estimation.option_path(name)
 %
 %   Input
-%     name  path of a number in gain, switching, shares, beliefs.kf or expectations.transforms,
+%     name  path of a number in gain, switching, shares, beliefs.kf, beliefs.social or expectations.transforms,
 %           e.g. 'gain.value', 'gain.by_var.pinf', 'beliefs.kf.rho', 'expectations.transforms(1).value'
 %
 %   Output
@@ -13,7 +13,7 @@ function ref = option_path(name)
 %   See also hetlearn.estimation.problem.
 
 ref = struct('type', {}, 'subs', {});
-roots = {'gain.', 'switching.', 'shares.', 'beliefs.kf.', 'expectations.transforms('};
+roots = {'gain.', 'switching.', 'shares.', 'beliefs.kf.', 'beliefs.social.', 'expectations.transforms('};
 if ~any(cellfun(@(r) startsWith(name, r), roots))
     ref = [];
     return
