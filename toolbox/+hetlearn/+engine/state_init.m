@@ -30,9 +30,9 @@ function [S, ctx] = state_init(ctx, m, H)
 %   beliefs.init.training_range), 'presample' (OLS on the filtered values of the
 %   quarters before beliefs.init.date; hetlearn.engine.kalman_history puts them
 %   in when learning starts, and S holds the RE moments until then) or 'user'
-%   (hetlearn.init.user with re_moments as fallback). Agents who learn sample autocorrelations or
-%   with the Kalman filter (beliefs.update 'sac', 'kf') then get the state of their recursion from the same
-%   beliefs and moments (hetlearn.engine.start_beliefs). Initial fitness:
+%   (hetlearn.init.user with re_moments as fallback). Agents who learn sample autocorrelations,
+%   with the Kalman filter or socially (beliefs.update 'sac', 'kf', 'social') then get the state of their recursion
+%   from the same beliefs and moments (hetlearn.engine.start_beliefs). Initial fitness:
 %   hetlearn.switching.init_fitness (shares.init_n2, switching.intensity);
 %   initial n1 = 1 - shares.init_n2.
 %
