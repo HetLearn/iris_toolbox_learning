@@ -179,6 +179,12 @@ if any(refused) && isfield(S, 'kf')
         end
     end
 end
+if any(refused) && isfield(S, 'social')
+    % social learning: the agents keep the beliefs about these variables that they had before the quarter
+    for k = fieldnames(S.social)'
+        S.social.(k{1}) = hetlearn.rls.social('keep', S.social.(k{1}), S.prev.social.(k{1}), {sys.eq(refused).target});
+    end
+end
 S.phi = cand;
 S.R = Rcand;
 end
@@ -186,8 +192,14 @@ end
 
 function S = back_to_prev(S)
 % the beliefs in force before this period's update, with what belongs to them (hetlearn.engine.update_learning)
+now = S;
 for f = reshape(fieldnames(S.prev), 1, [])
     S.(f{1}) = S.prev.(f{1});
+end
+if isfield(S, 'social')                            % simulated agents: the quarter is over, the next one has its own random numbers
+    for k = fieldnames(S.social)'
+        S.social.(k{1}).n = now.social.(k{1}).n;
+    end
 end
 end
 
