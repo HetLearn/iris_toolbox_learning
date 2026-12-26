@@ -29,7 +29,7 @@ est = hetlearn.estimate(cfg);           % writes results/my_estimation/
 A row holds a name, a prior with its two numbers, bounds and a start value; the last three can be left
 out. A name is a parameter of the model file, `std_<shock>`, or the path of a number in the options, for
 example `'gain.value'` or `'switching.intensity'`. Numbers in `gain`, `switching` (with `switching.bayes`),
-`shares`, `beliefs.kf` and `expectations.transforms` can be estimated, the settings of a single agent type
+`shares`, `beliefs.kf`, `beliefs.social` and `expectations.transforms` can be estimated, the settings of a single agent type
 cannot. Everything else in the scenario stays as it is: the
 model, the parameters that are not estimated, and who has which expectations.
 
@@ -69,6 +69,12 @@ Two features come from learning:
   where that changes. The search and the second derivatives take this into account.
 - **Speed.** The model is solved once per quarter of the sample for every parameter value. A solver of
   its own replaces IRIS for these solutions and gives the same result to rounding error.
+
+[Social learning](gains.md#social-learning) can be estimated with very many agents, `beliefs.social.agents = Inf`,
+the default. With simulated agents a small change of a parameter lets other agents win the comparisons, so
+the likelihood jumps everywhere, and the search and the Hessian are not reliable (warning
+`hetlearn:estimate:agents`). The options are `beliefs.social.size` (or `.by_var.<x>`), `.memory` and
+`.probability`. Size and probability cannot be told apart, so one of them stays fixed.
 
 Nonlinear models, Ramsey policy and `beliefs.init.method = 'training_ols'` are not supported.
 
