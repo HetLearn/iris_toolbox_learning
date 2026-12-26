@@ -332,8 +332,9 @@ RULES = [("br05b_cd_learn", "Cognitive discounting"), ("br07_myopia_anchoring", 
          ("br10_diagnostic", "Diagnostic expectations"), ("br19_target_believers", "Target believers"),
          ("br23_intercept_only", "Intercept-only learners"), ("br24_mean_only", "Mean-only learners"),
          ("br26_experience", "Experience-based gain"), ("br20_sample_autocorrelation", "Sample autocorrelation"),
-         ("br25_kalman_filter", "Kalman-filter learning"), ("br27_model_averaging", "Bayesian averaging"),
-         ("br17_heuristics", "Four heuristics"), ("br01_level_k", "Level-k agents")]
+         ("br25_kalman_filter", "Kalman-filter learning"), ("br28_social_learning", "Social learning"),
+         ("br27_model_averaging", "Bayesian averaging"), ("br17_heuristics", "Four heuristics"),
+         ("br01_level_k", "Level-k agents")]
 
 
 def rules():
