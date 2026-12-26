@@ -86,6 +86,8 @@ Each of them runs with `hetlearn.run(cfg)`.
   by its largest root.
 - **Sample autocorrelation learning** (`beliefs.update = 'sac'`) needs an AR(1) with a constant for every
   PLM, auxiliary ones included (`hetlearn:rls:sacPlm`).
+- **[Social learning](gains.md#social-learning)** (`beliefs.update = 'social'`) of the constant only,
+  `beliefs.social.coefficients = 'constant'`, needs a constant in every PLM (`hetlearn:rls:socialPlm`).
 - **Generated files.** The default AR(1) PLM uses `generated/<name>_ext_ar1.model`; any other
   PLM spec gets its own file, tagged with a hash of the spec (`<name>_ext_p<8 hex>.model`), and
   its own rational expectations (RE) filter cache.
