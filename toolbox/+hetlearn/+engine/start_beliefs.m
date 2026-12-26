@@ -1,6 +1,6 @@
 function S = start_beliefs(ctx, S, m, H, db, range)
-%START_BELIEFS  What belongs to the initial beliefs: states of SAC and Kalman-filter learning, level-k forecasts,
-%               the first past forecasts of rules.
+%START_BELIEFS  What belongs to the initial beliefs: states of SAC, Kalman-filter and social learning, level-k
+%               forecasts, the first past forecasts of rules.
 %
 %   S = hetlearn.engine.start_beliefs(ctx, S, m, H)
 %   S = hetlearn.engine.start_beliefs(ctx, S, m, H, db, range)
@@ -18,13 +18,16 @@ function S = start_beliefs(ctx, S, m, H, db, range)
 %          coefficients. The joint moments of the PLM equations are those of the economy or the
 %          sample behind the initial beliefs: the RE solution m ('re_moments', 'user'), the model at the
 %          learning equilibrium ('equilibrium') or the training sample.
+%   'social'  S.social.<type>, the beliefs of the agents (hetlearn.rls.social), and S.R, their covariance matrices
+%          across agents. With beliefs.social.unit = 'error' the size of the news about a variable is measured in standard
+%          deviations of the forecast error that the initial beliefs make in the same economy or sample as under 'kf'.
 %   Level-k types: S.levels, their forecasts from the initial beliefs of level 0 (hetlearn.engine.levels).
 %   Rules with both terms self{-k} and mean: S.fh0.<x>.<type>. Before its first forecast in the run a rule
 %          takes its own past forecasts from the databank of the RE filter, in which every belief is
 %          zero. S.fh0 is what the initial mean belief adds to them, a constant because the rule is linear.
 %          Not with history.mode = 'kalman', whose filter runs the rule with the belief itself.
 %
-%   See also hetlearn.engine.state_init, hetlearn.rls.sac, hetlearn.rls.kf, hetlearn.init.joint_moments,
+%   See also hetlearn.engine.state_init, hetlearn.rls.sac, hetlearn.rls.kf, hetlearn.rls.social, hetlearn.init.joint_moments,
 %   hetlearn.engine.levels.
 
 if nargin < 5
@@ -86,7 +89,7 @@ end
 
 % =========================================================================
 function S = recursions(ctx, S, m, H, db, range)
-% the states of the types that learn sample autocorrelations or with the Kalman filter
+% the states of the types that learn sample autocorrelations, with the Kalman filter or by social learning
 o = ctx.opts;
 if isfield(ctx, 'nt') && ~isempty(ctx.nt)
     T = ctx.nt.types;
@@ -104,7 +107,7 @@ else
         return
     end
 end
-if ~any(ismember(how, {'sac', 'kf'}))
+if ~any(ismember(how, {'sac', 'kf', 'social'}))
     return
 end
 method = o.beliefs.init.method;
@@ -116,6 +119,7 @@ range = reshape(range, 1, []);
 if numel(range) == 2
     range = range(1):range(2);
 end
+offset = 0;                               % PLMs of the social learners before this type
 for j = 1:numel(sy)
     tg = {sy{j}.eq.target};
     key = strcat(tg, tag{j});
@@ -144,7 +148,51 @@ for j = 1:numel(sy)
             for q = 1:numel(key)
                 S.R.(key{q}) = R.(key{q});
             end
+        case 'social'
+            if isempty(db) && strcmp(method, 'equilibrium')
+                m = at_beliefs(ctx, S, m);
+                method = '';                      % once for all types
+            end
+            so = o.beliefs.social;
+            news = news_size(so, sy{j}, key, S.phi, m, db, range);
+            [S.social.(names{j}), R] = hetlearn.rls.social('start', S.phi, S.R, key, news, [sy{j}.eq.constant], so, offset);
+            offset = offset + numel(key);
+            for q = 1:numel(key)
+                S.R.(key{q}) = R.(key{q});
+            end
     end
+end
+end
+
+
+function s = news_size(o, sys, key, phi, m, db, range)
+% size of the news about every variable of a type, in the units of the model
+tg = {sys.eq.target};
+s = o.size*ones(1, numel(tg));
+for q = 1:numel(tg)
+    x = regexprep(tg{q}, '_feRE$', '');           % the variable whose forecast has the learned mean
+    if isfield(o.by_var, x)
+        s(q) = o.by_var.(x);
+    end
+end
+if strcmp(o.unit, 'model')
+    return
+end
+if isempty(db)
+    M = hetlearn.init.joint_moments(m, sys);
+end
+for q = 1:numel(tg)
+    b = phi.(key{q})(:);
+    if isempty(db)
+        ix = M.ix{q};
+        v = M.yy(q, q) - 2*b'*M.zy(ix, q) + b'*M.zz(ix, ix)*b;
+    else                                          % one equation at a time: short samples are enough
+        one = sys;
+        one.eq = sys.eq(q);
+        D = hetlearn.init.joint_moments(db, one, range);
+        v = D.yy - 2*b'*D.zy + b'*D.zz*b;
+    end
+    s(q) = s(q)*sqrt(max(v, 0));
 end
 end
 
