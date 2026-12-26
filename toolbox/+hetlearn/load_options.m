@@ -20,7 +20,7 @@ function opts = load_options(cfg, master)
 %       'Unknown option "beliefs.plm.defualt"'.
 %     - Free-form subtrees are merged without checking names:
 %       param_values, beliefs.init.values, beliefs.plm.by_var,
-%       beliefs.plm.derived, gain.by_var, shares.fixed_n2 (when a struct),
+%       beliefs.plm.derived, beliefs.social.by_var, gain.by_var, shares.fixed_n2 (when a struct),
 %       shocks.add, report.
 %       Replaced as a whole, not merged: conditions (struct array),
 %       policy.loss, expectations.types, expectations.transforms,
@@ -68,10 +68,10 @@ function opts = load_options(cfg, master)
 %
 %   Warnings (hetlearn:options:noEffect): settings that this combination of
 %     options never reads, e.g. shares.fixed_n2 with mode 'switching' or the
-%     gain of a type that learns with the Kalman filter, and a learning mode
-%     without learning variables. hetlearn.load_model warns the same way for
-%     names in gain.by_var (of all agents or of one type) and shares.fixed_n2
-%     that are not learned variables.
+%     gain of a type that learns with the Kalman filter or by social learning, and a
+%     learning mode without learning variables. hetlearn.load_model warns the same way for
+%     names in gain.by_var (of all agents or of one type), beliefs.social.by_var and
+%     shares.fixed_n2 that are not learned variables.
 %
 %   Bounded-rationality extensions (the further expectation rules,
 %   docs/USER_GUIDE.md section 7; every option defaults to off)
@@ -157,7 +157,7 @@ end
 
 
 function drop = removed_br_option(full, val)
-% Bounded-rationality options that are no longer supported (only the machinery of the twelve further
+% Bounded-rationality options that are no longer supported (only the machinery of the thirteen further
 % expectation rules stays). A merged tree saved by an earlier version (res.cfg) holds them at their
 % old defaults: those are dropped (drop = true). Any other value is an error naming the option.
 old = struct('switching_costs', [], 'switching_fitness', 'normalized', ...
@@ -201,7 +201,7 @@ end
 % -------------------------------------------------------------------------
 function base = merge(base, over, path)
 % Recursive merge with name checking.
-FREE = {'param_values', 'beliefs.init.values', 'beliefs.plm.by_var', 'beliefs.plm.derived', 'gain.by_var', ...
+FREE = {'param_values', 'beliefs.init.values', 'beliefs.plm.by_var', 'beliefs.plm.derived', 'beliefs.social.by_var', 'gain.by_var', ...
     'shares.fixed_n2', 'shocks.add', 'report'};
 REPLACE = {'conditions', 'policy.loss', ...
     'expectations.types', 'expectations.transforms', 'shares.init', 'shares.fixed'};   % BR options
@@ -292,6 +292,8 @@ o.expectations.variables = v;
 o.beliefs.update = tochar(o.beliefs.update, 'beliefs.update');
 o.beliefs.info = tochar(o.beliefs.info, 'beliefs.info');
 o.beliefs.kf.errors = tochar(o.beliefs.kf.errors, 'beliefs.kf.errors');
+o.beliefs.social.unit = tochar(o.beliefs.social.unit, 'beliefs.social.unit');
+o.beliefs.social.coefficients = tochar(o.beliefs.social.coefficients, 'beliefs.social.coefficients');
 if ischar(o.beliefs.plm.default) || isstring(o.beliefs.plm.default)
     o.beliefs.plm.default = char(o.beliefs.plm.default);
 end
@@ -569,11 +571,12 @@ if strcmp(o.expectations.re_info, 'lagged')
             'derived or tested (DESIGN 19). Use policy.mode = ''rule'' or re_info = ''current''.']);
     end
 end
-enum(o.beliefs.update, {'rls', 'sac', 'kf', 'fixed'}, 'beliefs.update');
+enum(o.beliefs.update, {'rls', 'sac', 'kf', 'social', 'fixed'}, 'beliefs.update');
 num(o.beliefs.kf.rho, @(x) x >= 0 && x <= 1, 'beliefs.kf.rho', 'in [0, 1]');
 num(o.beliefs.kf.sigma_v, @(x) x >= 0 && isfinite(x), 'beliefs.kf.sigma_v', '>= 0');
 num(o.beliefs.kf.sigma_0, @(x) x > 0 && isfinite(x), 'beliefs.kf.sigma_0', '> 0');
 enum(o.beliefs.kf.errors, {'joint', 'separate'}, 'beliefs.kf.errors');
+validate_social(o.beliefs.social);
 enum(o.beliefs.info, {'lagged', 'current'}, 'beliefs.info');
 validate_plm(o.beliefs.plm);
 enum(o.beliefs.init.method, {'re_moments', 'equilibrium', 'training_ols', 'presample', 'user'}, 'beliefs.init.method');
@@ -766,6 +769,9 @@ if ~strcmp(mode, 'rational')
     if ~any(strcmp(how, 'kf')) && ~isequal(o.beliefs.kf, d.beliefs.kf)
         c{end+1} = sprintf('beliefs.kf is read with beliefs.update = ''kf'' only (it is ''%s'')', o.beliefs.update);
     end
+    if ~any(strcmp(how, 'social')) && ~isequal(o.beliefs.social, d.beliefs.social)
+        c{end+1} = sprintf('beliefs.social is read with beliefs.update = ''social'' only (it is ''%s'')', o.beliefs.update);
+    end
     for i = 1:numel(T)
         if isempty(T(i).gain)
             continue
@@ -775,7 +781,7 @@ if ~strcmp(mode, 'rational')
             u = o.beliefs.update;
         end
         q = hetlearn.agent_types('gain', o.gain, T(i).gain);
-        if any(strcmp(u, {'kf', 'fixed'}))
+        if any(strcmp(u, {'kf', 'social', 'fixed'}))
             c{end+1} = sprintf('the gain of type %s is not read by its update ''%s''', T(i).name, char(u)); %#ok<AGROW>
         elseif strcmp(q.rule, 'decreasing') && any(isfield(T(i).gain, {'value', 'by_var'}))
             c{end+1} = sprintf('the gain of type %s has the rule ''decreasing'', which does not read value and by_var', ...
@@ -889,9 +895,9 @@ for i = 1:numel(T)
         check_level(o, T, t, p, ID);
     end
     if ~isempty(t.update)
-        ups = {'rls', 'kf', 'fixed'};
+        ups = {'rls', 'kf', 'social', 'fixed'};
         if strcmp(t.kind, 'plm')
-            ups = {'rls', 'sac', 'kf', 'fixed'};
+            ups = {'rls', 'sac', 'kf', 'social', 'fixed'};
         end
         if ~(ischar(t.update) && any(strcmp(t.update, ups)))
             error(ID, 'Option "%s.update" must be one of: %s.', p, strjoin(ups, ', '));
@@ -1170,6 +1176,29 @@ if isempty(which(['hetlearn.' pkg '.' rule]))
     error('hetlearn:options:value', ...
         'Option "%s.rule" = ''%s'': no function hetlearn.%s.%s found.', pkg, rule, pkg, rule);
 end
+end
+
+
+function validate_social(s)
+% beliefs.social.*; the names in by_var are checked by hetlearn.load_model
+a = s.agents;
+if ~(isnumeric(a) && isscalar(a) && isreal(a) && (a == Inf || (isfinite(a) && a >= 2 && a == 2*round(a/2))))
+    error('hetlearn:options:value', ['Option "beliefs.social.agents" must be an even number of agents (they meet in pairs) ' ...
+        'or Inf (very many agents).']);
+end
+num(s.probability, @(x) x > 0 && x <= 1, 'beliefs.social.probability', 'in (0, 1]');
+num(s.size, @(x) x > 0 && isfinite(x), 'beliefs.social.size', '> 0');
+if ~isstruct(s.by_var)
+    error('hetlearn:options:type', 'Option "beliefs.social.by_var" must be a struct.');
+end
+v = struct2cell(s.by_var);
+for i = 1:numel(v)
+    num(v{i}, @(x) x > 0 && isfinite(x), 'beliefs.social.by_var.<x>', '> 0');
+end
+enum(s.unit, {'error', 'model'}, 'beliefs.social.unit');
+num(s.memory, @(x) x >= 0 && x < 1, 'beliefs.social.memory', 'in [0, 1)');
+enum(s.coefficients, {'all', 'constant'}, 'beliefs.social.coefficients');
+num(s.seed, @(x) x >= 0 && x == round(x) && x < 2^32, 'beliefs.social.seed', 'a whole number of 0 or more');
 end
 
 
