@@ -5,7 +5,7 @@ function R = test_options()
 %
 %   29 checks: defaults, removed and unknown options, enumerations and ranges, merge
 %   order, free-form subtrees; BR1-BR5 the bounded-rationality options of the
-%   twelve further expectation rules: defaults, the
+%   thirteen further expectation rules: defaults, the
 %   rules and their scenario files load, malformed and removed settings are
 %   rejected, Ramsey and the inversion refuse the N-type path, what a type sets
 %   itself goes before what it inherits.
@@ -157,7 +157,7 @@ catch err
     R = add(R, 'opt: free-form subtrees merge unvalidated; strings converted', false, err.message);
 end
 
-% bounded-rationality extensions (the twelve further expectation rules, docs/USER_GUIDE.md section 7)
+% bounded-rationality extensions (the thirteen further expectation rules, docs/USER_GUIDE.md section 7)
 R = br_schema(R);
 end
 
@@ -166,7 +166,7 @@ end
 function R = br_schema(R)
 % BR1 defaults off and idempotent; BR2 the settings of the portfolio variants written out here (with
 % other values for the learning rules, the heuristics, the averaging and the level-k agents than in the
-% scenario files), the RE/BR pair spelled out, and the twelve scenario files pass validation and load; BR3 bad values, and the options, kinds, fields and values that are no longer supported, are
+% scenario files), the RE/BR pair spelled out, and the thirteen scenario files pass validation and load; BR3 bad values, and the options, kinds, fields and values that are no longer supported, are
 % rejected by the validation; BR4 Ramsey and the inversion with the N-type path stop with hetlearn:options:unsupported.
 nm = 'opt BR1: BR options present and off by default; load_options(struct()) passes and is idempotent';
 try
@@ -247,15 +247,15 @@ for i = 1:size(V, 1)
         bad{end+1} = sprintf('%s: %s %s', V{i, 1}, err.identifier, err.message); %#ok<AGROW>
     end
 end
-% the scenario files: scenarios/sw07/br_portfolio holds exactly the twelve variants, and each loads
+% the scenario files: scenarios/sw07/br_portfolio holds exactly the thirteen variants, and each loads
 keep = {'br05b_cd_learn', 'br07_myopia_anchoring', 'br10_diagnostic', 'br19_target_believers', ...
     'br23_intercept_only', 'br24_mean_only', 'br26_experience', 'br20_sample_autocorrelation', ...
-    'br25_kalman_filter', 'br27_model_averaging', 'br17_heuristics', 'br01_level_k'};
+    'br25_kalman_filter', 'br28_social_learning', 'br27_model_averaging', 'br17_heuristics', 'br01_level_k'};
 pf = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'scenarios', 'sw07', 'br_portfolio');
 f = dir(fullfile(pf, 'br*.m'));
 have = sort(regexprep({f.name}, '\.m$', ''));
 if ~isequal(have, sort(keep))
-    bad{end+1} = sprintf('scenarios/sw07/br_portfolio holds {%s}, not the twelve variants', strjoin(have, ', '));
+    bad{end+1} = sprintf('scenarios/sw07/br_portfolio holds {%s}, not the thirteen variants', strjoin(have, ', '));
 end
 for i = 1:numel(keep)
     if exist(fullfile(pf, [keep{i} '.m']), 'file') ~= 2
