@@ -3,7 +3,7 @@
 Beyond the baseline pair of rational expectations (RE) agents and learners, four groups of
 options build further expectation rules: more than two types of agents, shares over those
 types, other ways to move the shares, and transforms of the expectations as they enter the model.
-All are off by default. [Application 7](../applications/app7-rules.md) has twelve rules from the
+All are off by default. [Application 7](../applications/app7-rules.md) has thirteen rules from the
 bounded-rationality literature, with the code and results of each.
 
 | Options | What they do |
@@ -13,9 +13,9 @@ bounded-rationality literature, with the code and results of each.
 | `switching.inertia`, `switching.performance`, `switching.rule = 'bayes'` | agents who keep their type, a score as fitness, Bayesian weights in place of the discrete choice |
 | `expectations.transforms` | transforms of the expectations as they enter the model |
 
-Four of the twelve rules need none of these options. Mean-only learners and the experience-based gain use
-the [perceived law of motion](plm.md) and [gain](gains.md) options; sample autocorrelation learning
-and Kalman-filter learning are [values of `beliefs.update`](gains.md#other-ways-to-update-beliefs). A
+Five of the thirteen rules need none of these options. Mean-only learners and the experience-based gain use
+the [perceived law of motion](plm.md) and [gain](gains.md) options; sample autocorrelation, Kalman-filter
+and social learning are [values of `beliefs.update`](gains.md#other-ways-to-update-beliefs). A
 scenario that sets none of the four groups runs the two-type code unchanged; the test
 `tests/test_br_regression.m` checks that its results do not change (to 1e-9).
 
@@ -29,7 +29,7 @@ A cell array of structs, one per type:
 | `kind` | `'re'`, `'plm'`, `'rule'`, `'re_mean'`, `'level'`; required | The RE forecast (only the type named `RE`); a learned perceived law of motion (PLM); a linear rule; the RE forecast plus a learned mean of its own error; [level-k agents](#level-k-agents) |
 | `rule` | text, or `struct('expr', <text>, 'params', struct(...))` | `'rule'` only, required: a linear expression in the terms below |
 | `plm` | a shorthand such as `'ar2'`, or a struct with fields of `beliefs.plm` | `'plm'` only: the type's own PLM. A shorthand replaces `beliefs.plm`, a struct is merged over it; its `default` also goes before an inherited `by_var` and `var` |
-| `update` | `'rls'`, `'sac'` (`'plm'` only), `'kf'`, `'fixed'` | Types that learn: their own [`beliefs.update`](gains.md#other-ways-to-update-beliefs) |
+| `update` | `'rls'`, `'sac'` (`'plm'` only), `'kf'`, `'social'`, `'fixed'` | Types that learn: their own [`beliefs.update`](gains.md#other-ways-to-update-beliefs). Types with [social learning](gains.md#social-learning) share the values of `beliefs.social` |
 | `gain` | struct with fields of `gain`, e.g. `struct('rule', 'decreasing')` | Types that learn: their own gain options, merged over `gain`; a `value` also goes before an inherited `by_var` and `koz.gamma0` |
 | `base` | name of a type | `'level'` only, required: the type that is level 0 |
 | `k` | whole number >= 1 | `'level'` only, required: the level |
@@ -254,7 +254,7 @@ agents and learners.
 | Ramsey policy | not supported (`hetlearn:options:unsupported`) |
 | `hetlearn.estimate` | supported; the numbers that can be estimated are on the [Estimation](estimation.md#an-estimation-scenario) page |
 
-`beliefs.update = 'sac'` and `'kf'` with the two default types work in every stage.
+`beliefs.update = 'sac'`, `'kf'` and `'social'` with the two default types work in every stage.
 
 ## Outputs
 
@@ -274,4 +274,4 @@ The generated model of a run with types or transforms is
 - `docs/USER_GUIDE.md`, section 7: every option of this page with its checks, and the equations of the
   types, shares and transforms.
 - [Technical appendix](../reference/technical-appendix.md): the formulas and timing of least-squares, sample
-  autocorrelation and Kalman-filter learning.
+  autocorrelation, Kalman-filter and social learning.
