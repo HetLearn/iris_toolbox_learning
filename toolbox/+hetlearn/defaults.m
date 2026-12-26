@@ -23,7 +23,7 @@ function o = defaults()
 %
 %   Free-form subtrees (merged without name checks by load_options):
 %     param_values, beliefs.init.values, beliefs.plm.by_var,
-%     beliefs.plm.derived (checked to hold strings), gain.by_var,
+%     beliefs.plm.derived (checked to hold strings), beliefs.social.by_var, gain.by_var,
 %     shares.fixed_n2 (when a struct), shocks.add, report.
 %
 %   Replaced as a whole, not merged (the scenario's value replaces the
@@ -31,7 +31,7 @@ function o = defaults()
 %   load_options), policy.loss, and the BR options listed below.
 %
 %   Bounded-rationality extensions (the options marked "BR" below, used by
-%   the twelve further expectation rules of scenarios/sw07/br_portfolio/).
+%   the thirteen further expectation rules of scenarios/sw07/br_portfolio/).
 %   Every one defaults to off, so results are unchanged. load_options validates them; the engine reads all of them.
 %   Not supported with N agent types or forecast transforms (an error
 %   naming the combination): policy.mode = 'ramsey' and history.mode =
@@ -80,7 +80,7 @@ o.expectations = struct( ...
 %              of x, learned with the type's gain), the constants in params; lags >= 1 under 'lagged' information
 %   plm        'plm' only: the type's own PLM, a shorthand ('ar2') or the fields of beliefs.plm that
 %              differ (a default also goes before an inherited by_var and var); [] = beliefs.plm
-%   update     'plm', 're_mean' and rules with the term mean: 'rls' | 'sac' ('plm' only) | 'kf' | 'fixed';
+%   update     'plm', 're_mean' and rules with the term mean: 'rls' | 'sac' ('plm' only) | 'kf' | 'social' | 'fixed';
 %              [] = beliefs.update ('rls' for a mean when beliefs.update is 'sac': the recursion is the same)
 %   gain       the same types: the fields of gain that differ, e.g. struct('rule', 'decreasing') (a value also
 %              goes before an inherited by_var and koz.gamma0); [] = gain
@@ -106,7 +106,8 @@ o.expectations.transforms = struct('kind', {}, 'types', {}, 'scope', {}, 'exclud
 % Beliefs
 o.beliefs = struct();
 o.beliefs.update = 'rls';      % 'rls' (least squares) | 'sac' (sample mean and autocorrelation, AR(1) PLMs) |
-                               %   'kf' (Kalman filter, beliefs.kf) | 'fixed' (beliefs never change)
+                               %   'kf' (Kalman filter, beliefs.kf) | 'social' (social learning, beliefs.social) |
+                               %   'fixed' (beliefs never change)
 o.beliefs.info = 'lagged';     % BR information set: 'lagged' (data up to t-1) | 'current' (period t, IJCB eq. 12)
 o.beliefs.plm = struct( ...
     'default', 'ar1', ...      % 'ar1' | 'ar2' | 'ar1_noconst' | 'var1' (VAR(1) over the learning set)
@@ -125,6 +126,17 @@ o.beliefs.kf = struct( ...     % beliefs.update = 'kf': Slobodyan and Wouters (2
     'sigma_0', 0.03, ...       % uncertainty about the initial beliefs, > 0
     'errors', 'joint');        % forecast errors of the learned variables: 'joint' (their covariance matrix) |
                                %   'separate' (every equation filtered on its own)
+o.beliefs.social = struct( ... % beliefs.update = 'social': Arifovic, Bullard and Kostyshyna (2013); gain.* is not used
+    'agents', Inf, ...         % number of agents, even (300 in Grimaud, Salle and Vermandel 2025) | Inf: very many, whose
+    ...                        %   beliefs follow a formula without random numbers (use it to estimate)
+    'probability', 0.3, ...    % share of the agents who get news about a variable in a quarter, in (0, 1]
+    'size', 0.3, ...           % size of the news: standard deviation of the change it makes in the forecast, > 0
+    'by_var', struct(), ...    % free-form: by_var.<x> = size of the news about x
+    'unit', 'error', ...       % unit of size: 'error' (standard deviation of the forecast errors at the initial beliefs) |
+    ...                        %   'model' (the units of the model)
+    'memory', 0.8, ...         % agents compare discounted squared errors: weight memory^k for k quarters ago, in [0, 1)
+    'coefficients', 'all', ... % 'all' | 'constant' (the other PLM coefficients keep their initial values)
+    'seed', 0);                % random numbers (finite number of agents only)
 
 % Gain
 o.gain = struct( ...
